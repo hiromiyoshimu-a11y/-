@@ -1,17 +1,15 @@
 {
-  "updatedAt": "2026-11-27",
+  "updatedAt": "2026-11-30",
   "totalCount": 1395,
-  "newCount": 7,
+  "newCount": 3,
   "latestSyncInfo": {
-    "syncDate": "2026-11-27",
-    "newCount": 7,
+    "syncDate": "2026-11-30",
+    "newCount": 3,
     "journalCounts": {
-      "Heart Rhythm": 1,
-      "Europace": 2,
-      "J Cardiovasc Electrophysiol": 3,
-      "J Interv Card Electrophysiol": 1
+      "J Arrhythm": 2,
+      "Heart Rhythm": 1
     },
-    "message": "J Cardiovasc Electrophysiol (3件)、Europace (2件)、Heart Rhythm (1件) など4誌から新着論文 7件 を自動収集・要約しました！"
+    "message": "J Arrhythm (2件)、Heart Rhythm (1件)から新着論文 3件 を自動収集・要約しました！"
   },
   "papers": [
     {
@@ -5005,7 +5003,7 @@
       "titleJa": "心房細動に対する熱アブレーションと比較したパルスフィールドアブレーション後の脳卒中および一過性虚血発作のリスク: メタ分析",
       "summaryJa": "【背景】パルスフィールドアブレーション（PFA）が熱アブレーションとは異なる脳血管リスクを伴うかどうかは、判定されたコホートがPFAを使用した場合の脳卒中または一過性脳虚血発作（… (観察研究・その他 / N = 21,915例)\n【方法】まれなイベントにはあまり適していない。\n【結果】21,915 人の患者を含む 28 件の研究が含まれていました。\n【結論】PFA は、熱アブレーションよりも 30 日以内の脳卒中または TIA の発生率が約 2 倍高かった",
       "abstractJa": "背景：パルスフィールドアブレーション（PFA）が熱アブレーションとは異なる脳血管リスクを伴うかどうかは、判定されたコホートがPFAを使用した場合の脳卒中または一過性脳虚血発作（TIA）の30日間の発生率が高いと報告したため、疑問視されてきた。  以前のメタ分析では、この問題は副次的な結果としてのみ扱われ、プール手法は稀な事象にはあまり適していませんでした。  目的: 心房細動に対する PFA および熱アブレーション後の脳卒中または TIA の発生率を比較すること。  方法：心房細動（AF）に対するPFAと熱アブレーションを比較した研究について、2026年9月までPubMed、Embaseおよびコクランライブラリを検索した。 主要エンドポイントは、30日以内の脳卒中またはTIAの複合でした。副次評価項目は、30 日以内の脳卒中と TIA であり、完全な追跡期間にわたるすべての評価項目でした。  効果は変量効果のペト オッズ比 (OR) としてプールされました。  結果: 21,915 人の患者を含む 28 件の研究が含まれました。  30日以内に、PFA後は6,688人中24人、熱アブレーション後は10,973人中17人で脳卒中またはTIAが発生した(OR 2.18; 95% CI 1.13-4.22; I = 0%)。  発作性 AF では、推定値は同じ方向でしたが、有意ではありませんでした (OR 2.76; 95% CI 0.85-8.93)。  脳卒中（OR 1.43; 95% CI 0.36-5.73）とTIA（OR 2.09; 95% CI 0.37-11.67）には差異はなく、完全な追跡期間にわたるどのエンドポイントにも差異はありませんでした。 結論: PFA は、熱アブレーションよりも 30 日以内の脳卒中または TIA の発生率が約 2 倍高かった。  この結果は仮説生成とみなされるべきです。  体系的な神経学的評価を伴う前向き研究が正当化されます。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-11-27"
     },
     {
@@ -5599,7 +5597,7 @@
       "titleJa": "PVI が「成功」したのはいつですか?継続的なリズムモニタリングによる OCEAN/ALONE-AF 登録基準の特徴付け",
       "summaryJa": "【背景】と目的: OCEAN/ALONE-AF 試験は、次のような人々の脳卒中リスクが低いことを実証しました (観察研究・その他 / N = 5,000例)\n【方法】SINGLE-SHOT CHAMPION および COMPARE-CRYO は、アブレーションを受けている発作性 AF 患者を対象としたランダム化試験で、継続的なリズムモ…\n【結果】411 人の患者のうち、232 人が適格であった (クライオバルーン アブレーション 172 人、パルスフィールド アブレーション 60 人)。\n【結論】OCEAN/ALONE-AF 基準により ATA がないとみなされた患者の約 3 分の 1 は、ICM で検出されなかった ATA 再発があり、ATA 負荷は非常に低かった (<0…",
       "abstractJa": "背景と目的: OCEAN/ALONE-AF 試験は、間欠的なホルター モニタリングを使用して、アブレーション後 12 か月で AF がないとみなされた患者における脳卒中リスクが低いことを実証しました。  これらの患者が真の心房細動の自由を持っていたのか、それとも検出されずに心房細動があったのかは不明のままである。  我々は、この登録戦略によって選択されたリズム表現型を特徴付けました。  方法: SINGLE-SHOT CHAMPION と COMPARE-CRYO は、アブレーションを受けている発作性 AF 患者を対象としたランダム化試験で、継続的なリズムモニタリングに植込み型心臓モニター (ICM) が使用されます。  この事後分析には、12 か月以内に臨床的心房性頻脈性不整脈 (ATA) の再発がなく、CHA2DS2-VA ≥1 の患者が含まれていました。 個人レベルの ICM データを使用したモンテカルロ シミュレーション (n=5,000) は、OCEAN/ALONE-AF の適格基準を再現しました (2 つのシミュレートされた 48 時間ホルター)。  誤分類率と ATA 負荷が定量化されました。  結果: 411 人の患者のうち、232 人が適格でした (クライオバルーン アブレーション 172 人、パルスフィールド アブレーション 60 人)。  模擬断続的ホルターモニタリングはATAフリーとして分類された患者223名（96.1%、95%シミュレーション間隔[SI] 94.4-97.8%）。ただし、67 人の患者 (30.0% 95% SI 28.8-31.3%) は ICM で ATA を患っていました。  これら 223 人の患者のうち、ATA 負荷は 0.7% で非常に低かった (1.0%)。  探索的分析では、CHA2DS2-VA≧3の患者で誤分類が数値的に高かった(33.4% vs. 27.4%)。  結果は感度分析全体にわたって堅牢でした。 結論: OCEAN/ALONE-AF 基準で ATA がないとみなされた患者の約 3 分の 1 は、ICM で検出されなかった ATA 再発があり、ATA 負荷は非常に低かった (<0.1%)。  これらの所見は、OCEAN/ALONE-AFにおける低脳卒中率は、不整脈の完全な根絶ではなく、不整脈負荷の抑制に成功したことを反映している可能性があり、間欠的なホルターモニタリングが低負荷状態の実用的な代用として機能することを示唆している。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-11-27"
     },
     {
@@ -9431,28 +9429,6 @@
       "firstSeen": "2026-11-12"
     },
     {
-      "pmid": "41974363",
-      "title": "Left atrial ablation using the dual-energy, lattice-tip catheter in the SAFE-Ablation Registry: How to avoid procedure-related stroke?",
-      "pubDate": "2026-Apr-11",
-      "journal": "Heart rhythm",
-      "journalAbbr": "Heart Rhythm",
-      "volumeIssuePage": "23(10):e2376-e2388",
-      "authors": "Oates CP, Power J, Whang W, Turagam MK, Koruth JS, Musikantow D, et al.",
-      "citation": "Oates CP, Power J, Whang W, Turagam MK, Koruth JS, Musikantow D, et al.. Left atrial ablation using the dual-energy, lattice-tip catheter in the SAFE-Ablation Registry: How to avoid procedure-related stroke?. Heart Rhythm. 2026 Apr 11;23(10):e2376-e2388. doi: 10.1016/j.hrthm.2026.04.001 doi.",
-      "doi": "10.1016/j.hrthm.2026.04.001 doi",
-      "url": "https://pubmed.ncbi.nlm.nih.gov/41974363/",
-      "abstract": "BACKGROUND:\nThe dual-energy, lattice-tip catheter delivers either pulsed field ablation (PFA) or radiofrequency (RF) ablation (RFA) to treat atrial fibrillation. In both first-in-human and United States Food and Drug Administration pivotal trials, in which the catheter delivered both PFA and RFA, the system proved to be effective and safe-including no strokes. However, pivotal trials often do not reflect real-world clinical practice, such as the inclusion of patients with significant comorbidities and atrial scarring-factors that could promote procedure-related stroke.\n\nOBJECTIVE:\nThis study aimed to study the neurovascular safety of lattice-tip ablation of atrial arrhythmias in an unselected \"real-world\" population.\n\nMETHODS:\nThe Stroke AFter LatticE-Tip Ablation (SAFE-Ablation) registry is a single-center retrospective registry of consecutive patients undergoing left atrial ablation using the lattice-tip catheter. There were 2 sequential timeframes: Period-1 (using \"default\" PFA and RFA power settings) and Period-2 (preferential left atrial PFA or decreased RFA [RFA] settings: target temperature [68°C] and current limit [∼65%]).\n\nRESULTS:\nCatheter ablation was performed in 507 patients-both de novo and redo-ablation (54.4%). During Period-1 (n = 294), 4 patients (1.4%) developed procedure-related stroke-all when using PFA+RFA (n = 164) vs PFA-only (n = 130) (2.4% vs 0%, P = .073). During Period-2, 213 procedures were performed using PFA-only (n = 136) or PFA+RFA (n = 77)-all without stroke. Combining cohorts, stroke was significantly more likely to occur in patients receiving PFA+RFA using default RF settings compared with patients receiving PFA-only or PFA+RFA (2.4% vs 0%; P = .004).\n\nCONCLUSION:\nDuring left-sided RFA with the lattice-tip catheter, use of the default settings is associated with procedure-related stroke. Ablation is safest when employing PFA-only or RFA using attenuated energy settings.",
-      "designRank": 3,
-      "studyTypeLabel": "観察研究・その他",
-      "sampleSize": 294,
-      "isTargetJournal": true,
-      "titleJa": "SAFE-Ablation Registry のデュアルエネルギー格子先端カテーテルを使用した左心房アブレーション: 処置関連の脳卒中を回避するには?",
-      "summaryJa": "【背景】デュアルエネルギーの格子チップカテーテルは、心房細動を治療するためにパルスフィールドアブレーション（PFA）または高周波（RF）アブレーション（RFA）を提供する。 (観察研究・その他 / N = 294例)\n【方法】手術関連の脳卒中を促進する可能性のある重大な併存疾患や心房瘢痕化要因を伴う。\n\n目的:\nこの研究は、心房の格子先端アブレーションの神経血管の安全性を研究することを目的とした。\n【結果】カテーテルアブレーションは507人の患者に施行され、新規アブレーションと再アブレーションの両方(54.4%)が行われた。\n【結論】格子先端カテーテルを使用した左側 RFA では、デフォルト設定の使用は手技関連の脳卒中と関連している。",
-      "abstractJa": "背景:\nデュアル エネルギーの格子先端カテーテルは、パルスフィールド アブレーション (PFA) または高周波 (RF) アブレーション (RFA) のいずれかを行い、心房細動を治療する。カテーテルが PFA と RFA の両方を送達するファーストインヒューマン試験と米国食品医薬品局の重要な試験の両方で、このシステムは脳卒中を起こさないなど効果的で安全であることが証明された。しかし、重要な臨床試験は、手術に関連した脳卒中を促進する可能性のある重大な併存疾患や心房瘢痕化因子を有する患者が含まれていないなど、現実の臨床実践を反映していないことがよくある。\n\n目的:\nこの研究は、選択されていない「現実世界」の集団における心房性不整脈の格子先端アブレーションの神経血管の安全性を研究することを目的としていた。\n\n方法:\nStroke AFter LatticE-Tip Ablation (SAFE-Ablation) レジストリは、格子チップ カテーテルを使用して左心房アブレーションを受ける連続患者の単一施設の遡及的レジストリである。 2 つの連続した時間枠がありた: 期間-1 (「デフォルト」の PFA および RFA 電力設定を使用) と期間-2 (優先的な左心房 PFA または減少した RFA [RFA] 設定: 目標温度 [68°C] および電流制限 [〜65%])。\n\n結果:\nカテーテルアブレーションは 507 人の患者で、新規アブレーションと再アブレーションの両方 (54.4%) で実施された。期間-1 (n = 294) では、PFA+RFA を使用した場合 (n = 164) と PFA のみを使用した場合 (n = 130) で、4 人の患者 (1.4%) が処置に関連した脳卒中を発症した (2.4% 対 0%、P = 0.073)。期間 2 では、PFA のみ (n = 136) または PFA+RFA (n = 77) を使用して 213 件の手術が実施され、すべて脳卒中は発生しなかった。コホートを組み合わせると、PFAのみまたはPFA+RFAを受けている患者と比較して、デフォルトのRF設定を使用してPFA+RFAを受けている患者では脳卒中が発生する可能性が有意に高かった(2.4% vs 0%; P = 0.004)。\n\n結論:\n格子先端カテーテルを使用した左側 RFA では、デフォルト設定の使用は処置関連の脳卒中と関連付けられる。アブレーションは、PFA のみを使用する場合、または減衰エネルギー設定を使用する RFA を使用する場合に最も安全である。",
-      "isNew": false,
-      "firstSeen": "2026-11-12"
-    },
-    {
       "pmid": "42189093",
       "title": "Intracardiac Echocardiography and Coronary Angiography During Ventricular Ablation From the Aortic Cusps and Commissures: Marked Inter-Center Variability Without an Observed Coronary Injury Signal.",
       "pubDate": "2026-May-26",
@@ -12270,16 +12246,16 @@
     },
     {
       "pmid": "43014630",
-      "title": "Beyond Coronary Artery Disease: Etiologies and Outcomes of the Shark-Fin ECG Pattern: A Systematic Review.",
-      "pubDate": "2026-Nov-11",
+      "title": "Beyond coronary artery disease: Etiologies and outcomes of the shark-fin electrocardiographic pattern: A systematic review.",
+      "pubDate": "2026-Nov-12",
       "journal": "Heart rhythm",
       "journalAbbr": "Heart Rhythm",
       "volumeIssuePage": "",
       "authors": "Avidan Y, Arena R, Atwan H, Schliamser JE, Smith SW, Danon A, et al.",
-      "citation": "Avidan Y, Arena R, Atwan H, Schliamser JE, Smith SW, Danon A, et al.. Beyond Coronary Artery Disease: Etiologies and Outcomes of the Shark-Fin ECG Pattern: A Systematic Review.. Heart Rhythm. 2026 Nov 11;:. doi: 10.1016/j.hrthm.2026.10.068 doi.",
+      "citation": "Avidan Y, Arena R, Atwan H, Schliamser JE, Smith SW, Danon A, et al.. Beyond coronary artery disease: Etiologies and outcomes of the shark-fin electrocardiographic pattern: A systematic review.. Heart Rhythm. 2026 Nov 12;:. doi: 10.1016/j.hrthm.2026.10.068 doi.",
       "doi": "10.1016/j.hrthm.2026.10.068 doi",
       "url": "https://pubmed.ncbi.nlm.nih.gov/43014630/",
-      "abstract": "BACKGROUND:\nThe shark-fin sign (SFS) is a rare, high-risk electrocardiographic pattern reported in commonly linked with obstructive coronary artery disease (CAD).\n\nOBJECTIVE:\nTo characterize the electrocardiographic patterns, etiologies, and clinical outcomes associated with the SFS.\n\nMETHODS:\nWe systematically reviewed PubMed, EMBASE, Scopus, and Cochrane from inception through May 20, 2026, including all studies with participant-level data.\n\nRESULTS:\nEighty-five papers involving 104 patients were included; 66.3% had non-obstructive etiologies. The obstructive CAD patients were predominantly male (97.1%), while other etiologies were predominantly female (60.8%). Among CAD cases, the left main coronary artery (LMCA)/proximal left anterior descending artery (LAD) was the culprit in 75.0%, and SFS localization matched coronary anatomy in 91.4%. VT/VF and death each occurred in 37.1%, with adverse outcomes confined to those with LMCA/LAD lesions. Among other etiologies, Takotsubo syndrome (TTS, 31.7%), vasospasm (14.4%), myocarditis (6.7 %) and neurologic emergencies (4.8%) were the most frequently reported. VT/VF occurred in 43.4% and 27.5% died. Among patients with TTS, 63.6% experienced VT/VF or death, compared with ventricular arrhythmias in 66% of patients with vasospasm.\n\nCONCLUSION:\nSFS is a high-risk ECG pattern rather than a diagnosis and warrants urgent etiologic evaluation and cardiac monitoring. Most published data are derived from patients without established CAD. LMCA/LAD disease, TTS, and coronary vasospasm were associated with particularly high-risk hospitalizations. Primary non-cardiac causes should also be considered when clinically suspected.",
+      "abstract": "BACKGROUND:\nThe shark-fin sign (SFS) is a rare, high-risk electrocardiographic pattern commonly linked with obstructive coronary artery disease (CAD).\n\nOBJECTIVE:\nThe purpose of the study was to characterize the electrocardiographic patterns, etiologies, and clinical outcomes associated with the SFS.\n\nMETHODS:\nWe systematically reviewed PubMed, EMBASE, Scopus, and Cochrane from inception through May 20, 2026, including all studies with participant-level data.\n\nRESULTS:\n85 articles involving 104 patients were included; 66.3% had nonobstructive etiologies. The patients with obstructive CAD were predominantly male (97.1%), whereas those with other etiologies were predominantly female (60.8%). Among the CAD cases, the left main coronary artery (LMCA) or proximal left anterior descending artery (LAD) was the culprit in 75.0%, and SFS localization matched coronary anatomy in 91.4%. Ventricular tachycardia/ventricular fibrillation (VT/VF) and death each occurred in 37.1%, with adverse outcomes confined to those with LMCA/LAD lesions. Among the other etiologies, Takotsubo syndrome (TTS, 31.7%), vasospasm (14.4%), myocarditis (6.7 %), and neurologic emergencies (4.8%) were the most frequently reported. VT/VF occurred in 43.4% patients, and 27.5% patients died. Among the patients with TTS, 63.6% experienced VT/VF or death, compared with ventricular arrhythmias in 66% of the patients with vasospasm.\n\nCONCLUSION:\nSFS is a high-risk electrocardiogram pattern rather than a diagnosis and warrants urgent etiologic evaluation and cardiac monitoring. Most published data are derived from patients without established CAD. LMCA/LAD disease, TTS, and coronary vasospasm are associated with particularly high-risk hospitalizations. Primary noncardiac causes should also be considered when clinically suspected.",
       "designRank": 3,
       "studyTypeLabel": "観察研究・その他",
       "sampleSize": 104,
@@ -13189,7 +13165,7 @@
       "titleJa": "ペンタスプライン パルス フィールド アブレーション カテーテルを使用した僧帽弁周囲輪状心房粗動に対する線形アブレーションの安全性と有効性",
       "summaryJa": "【背景】心房細動を治療するためにペンタスプラインパルスフィールドアブレーション（PFA）カテーテルが広く使用されているにもかかわらず、僧帽弁周囲心房粗動（AFL）を治療するための… (観察研究・その他 / N = 80例)\n【方法】われわれは、僧帽弁周囲マクロリエントラントAFLを治療するためにペンタスプラインPFAカテーテルを使用したカテーテルアブレーションを受けている連続患者の単一施設の遡及的レ…\n【結果】合計 80 人の患者が臨床僧帽弁周囲 AFL に対してカテーテル アブレーションを受けました。\n【結論】ペンタスプライン カテーテルは、僧帽弁輪の線形アブレーションで僧帽弁周囲 AFL を治療する場合に、手技上の大幅な成功を収めることができるが、この治療戦略の長期的な有効性はそれほど…",
       "abstractJa": "背景: 心房細動を治療するためにペンタスプラインパルスフィールドアブレーション（PFA）カテーテルが広く使用されているにもかかわらず、僧帽弁周囲心房粗動（AFL）を治療するための線状病変の作成におけるその実現可能性、安全性、および有効性を裏付けるデータは限られています。  目的: 僧帽弁周囲 AFL の治療にペンタスプライン PFA カテーテルを使用する安全性と有効性を評価すること。  方法：僧帽弁周囲マクロリエントラントAFLを治療するためにペンタスプラインPFAカテーテルを使用したカテーテルアブレーションを受けている連続患者の単一施設の遡及的レビューを実施した。  結果: 合計 80 人の患者が臨床僧帽弁周囲 AFL に対してカテーテル アブレーションを受けました。  アブレーションはすべての患者において電気解剖学的マッピングによって誘導されました。 AFLは、38人の患者（47.5％）で側方僧帽弁ライン、31人の患者（38.8％）で前中隔僧帽弁ライン、6人の患者（7.5％）で中隔僧帽弁ライン、5人の患者（6.3％）で前外側僧帽弁ラインで治療された。  ペンタスプライン カテーテルを使用した患者 70 人 (87.5%) で急性処置の成功が達成されました。残りの 10 人の患者 (12.5%) は、手術を成功させるために追加の高周波アブレーションが必要でした。  急性合併症は 4 名 (5.0%) の患者で発生しました。2 名 (2.5%) の患者は左心耳の電気的隔離を維持し、1 名 (1.3%) には一過性の血尿があり、1 名 (1.3%) には心膜炎がありました。  中央値322日の追跡調査後(IQR 192-432)、42人の患者(52.5%)がAFLを再発した。 これらの患者のうち、26 人の患者が再度のアブレーション処置を受け、全員が以前の僧帽弁ラインを横切る電気的ブレークスルーを示しました。  結論: ペンタスプライン カテーテルは、僧帽弁輪の線形アブレーションを伴う僧帽弁周囲 AFL の治療において、手技上の大きな成功を収めることができますが、この治療戦略の長期的な有効性はそれほど高くありません。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-11-27"
     },
     {
@@ -15103,7 +15079,7 @@
       "titleJa": "VARIPULSE カテーテルを使用した心房細動アブレーション中の、リアルタイムの組織近接インジケーターの視覚化とパルス フィールド タグのカラーリングが病変送達と処置ワークフローに及ぼす影響",
       "summaryJa": "【背景】はじめに: 更新された VARIPULSE™ ソフトウェア (V8.1.1.944) には、リアルタイムの組織近接インジケーター、完全なアプリケーションと不完全なアプリケ… (観察研究・その他 / N = 30例)\n【方法】そして\n【結果】私たちは、連続 146 人の心房細動患者を対象に、更新されたソフトウェアで実行された 55 件の肺静脈隔離処置と、以前のバージョン (V8.1.0.325) で実行された 91 件の処置を比較しました。\n【結論】これらの所見は、関連するワークフローのペナルティを伴うことなく、修正された近接ガイドによる病変送達が可能であることを示唆している",
       "abstractJa": "はじめに: 更新された VARIPULSE™ ソフトウェア (V8.1.1.944) には、リアルタイムの組織近接インジケーター、完全なアプリケーションと不完全なアプリケーションの強化された VISITAG™ の区別、およびパルスフィールド アブレーション (PFA) 中の病変評価のためのグリッドベースのカラーコーディングが導入されています。  手術のワークフローと病変の伝達に対するその影響は、依然として不十分に定義されています。  方法と結果: 連続146人の心房細動患者を対象に、更新されたソフトウェアで実行された55の肺静脈隔離処置と、以前のバージョン(V8.1.0.325)で実行された91の処置を比較しました。  更新されたソフトウェアは、手順あたりの PFA アプリケーションの数が増加しました (19.76 ± 4.10 対 17.74±3.90; p < 0.001）、透視時間、放射線量、または処置時間の増加なしで、すべての肺静脈にわたってより多くの適用を行った（54.06 ± 14.99 対 56.64 ± 17.23 分; p = 0.046）。  30 症例の最初の学習曲線の後、処置時間はさらに短縮されました。  すべての肺静脈の初回通過分離は、手順の 83.6% 対 78.0% で達成されました (p = 0.41)。  結論: これらの発見は、関連するワークフローのペナルティを伴うことなく、修正された近接ガイドによる病変送達を示唆しています。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-11-27"
     },
     {
@@ -15899,6 +15875,28 @@
       "firstSeen": "2026-11-12"
     },
     {
+      "pmid": "43101328",
+      "title": "Systematic Three-Site Mapping for Redo Ablation of Outflow-Tract Premature Ventricular Contractions.",
+      "pubDate": "2026-Nov-25",
+      "journal": "Journal of arrhythmia",
+      "journalAbbr": "J Arrhythm",
+      "volumeIssuePage": "42(6):e70533",
+      "authors": "Marco A, Ramos-Jiménez J, Al-Mahdi ER, Borrego-Bernabé L, Gálvez LC, Caamaño MN, et al.",
+      "citation": "Marco A, Ramos-Jiménez J, Al-Mahdi ER, Borrego-Bernabé L, Gálvez LC, Caamaño MN, et al.. Systematic Three-Site Mapping for Redo Ablation of Outflow-Tract Premature Ventricular Contractions.. J Arrhythm. 2026 Nov 25;42(6):e70533. doi: 10.1002/joa3.70533 doi.",
+      "doi": "10.1002/joa3.70533 doi",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43101328/",
+      "abstract": "BACKGROUND:\nRecurrence after ablation of outflow-tract premature ventricular contractions (OT-PVCs) may reflect incomplete mapping, intramural sources, or inadequate lesion formation.\n\nOBJECTIVE:\nTo describe the feasibility, mapping findings, safety events, and clinical outcomes of a systematic three-site mapping protocol used within a comprehensive redo ablation strategy.\n\nMETHODS:\nConsecutive patients undergoing redo OT-PVC ablation between November 2022 and March 2025 were enrolled in a prospective, single-center, uncontrolled study. The protocol mandated coronary venous assessment, including accessible septal branches, and right and left ventricular outflow-tract mapping irrespective of ECG prediction. Ablation incorporated intracardiac echocardiography, response-guided remapping, and tailored RF delivery. Clinical success was defined as PVC burden < 5% on follow-up Holter monitoring performed at least 3 months after ablation.\n\nRESULTS:\nTwenty-three redo procedures were analyzed. The mapping protocol was completed in 22 patients (95.7%). Acute success was reported in 21 patients (91.3%), and 20 patients (87.0%) met the definition of clinical success at follow-up. No major complications were observed; one great cardiac vein dissection prevented completion of venous mapping. PVC burden decreased after the procedure.\n\nCONCLUSION:\nSystematic three-site mapping was feasible within a comprehensive redo OT-PVC ablation strategy. The observed outcomes cannot establish the independent contribution of mapping or demonstrate superiority over alternative approaches. Comparative studies are needed to assess its incremental diagnostic and clinical value.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 22,
+      "isTargetJournal": true,
+      "titleJa": "流出路心室性期外収縮のやり直しアブレーションのための系統的な 3 部位マッピング",
+      "summaryJa": "【背景】流出路心室性期外収縮（OT-PVC）のアブレーション後の再発は、不完全なマッピング、壁内発生源、または不適切な病変形成を反映している可能性がありる。 (観察研究・その他 / N = 22例)\n【方法】2022年11月から2025年3月までにやり直しOT-PVCアブレーションを受けた連続患者が、前向き単一施設非対照研究に登録された。\n【結果】23 のやり直し手順が分析された。\n【結論】体系的な 3 部位マッピングは、包括的なやり直し OT-PVC アブレーション戦略内で実現可能であった",
+      "abstractJa": "背景: 流出路心室性期外収縮 (OT-PVC) のアブレーション後の再発は、不完全なマッピング、壁内発生源、または不適切な病変形成を反映している可能性があります。  目的：包括的なやり直しアブレーション戦略内で使用される体系的な 3 部位マッピングプロトコルの実現可能性、マッピング所見、安全性事象、臨床転帰について説明すること。  方法：2022年11月から2025年3月までにOT-PVC再焼灼療法を受けた連続患者が、前向きの単一施設の非対照研究に登録された。  このプロトコルでは、ECG 予測に関係なく、アクセス可能な中隔枝と左右の心室流出路マッピングを含む冠状静脈の評価が義務付けられました。 アブレーションには、心臓内心エコー検査、反応に基づく再マッピング、およびカスタマイズされた RF 送達が組み込まれています。  臨床的成功は、アブレーション後少なくとも 3 か月後に行われた追跡ホルターモニタリングで PVC 負荷が 5% 未満であると定義されました。  結果: 23 のやり直し手順が分析されました。  マッピングプロトコルは 22 人の患者 (95.7%) で完了しました。  急性成功は 21 人の患者 (91.3%) で報告され、20 人の患者 (87.0%) が追跡調査で臨床成功の定義を満たしました。  重大な合併症は観察されませんでした。 1 回の大規模な心臓静脈の解剖により、静脈マッピングの完了が妨げられました。  処置後はPVCの負担が減少しました。  結論: 体系的な 3 部位マッピングは、包括的なやり直し OT-PVC アブレーション戦略内で実現可能でした。 観察された結果は、マッピングの独立した寄与を確立したり、代替アプローチに対する優位性を実証したりすることはできません。  その増分的な診断的および臨床的価値を評価するには、比較研究が必要です。",
+      "isNew": true,
+      "firstSeen": "2026-11-30"
+    },
+    {
       "pmid": "42774703",
       "title": "Nurse practitioner-led CIED monitoring during MRI in pediatric and adult patients with congenital heart disease.",
       "pubDate": "2026-Jun-09",
@@ -16379,28 +16377,6 @@
       "titleJa": "心房中隔欠損における発作性心房細動の特徴付け：左心房基質の寄与",
       "summaryJa": "【背景】心房中隔欠損症（ASD）は重度の右心房拡張を伴い、発作性心房細動（PAF）の根底にある不整脈誘発基質の一因となっている可能性がある。 (観察研究・その他 / N = 16例)\n【方法】PAFを使用。\n\n目的:\nこの研究の目的は、PAFを有する未矯正の成人ASD患者と治療中の成人ASD患者の間で、潜在的な分画と低電圧領域の有病率の違いを調査することであった。\n【結果】合計48名の患者（年齢：57±11歳、64.6％が男性）が含まれた。\n【結論】PAFを有する未矯正の成人ASD患者の電気的特性は、PAFを有する対照患者またはPAFを有しないASD患者と比較して、FPおよびLVAが有意に多いという特徴がある。",
       "abstractJa": "背景:\n心房中隔欠損症（ASD）は重度の右心房拡張と関連しており、これが発作性心房細動（PAF）の根底にある不整脈原性の原因となっている可能性がある。しかし、これらの PAF 患者の電気的特性の詳細な特性評価は全身的には行われていない。\n\n目的:\nこの研究の目的は、ASD患者におけるPAFの根底にある好発部位を解明するために、PAFを有する未矯正の成人ASD患者と対照患者の間の潜在的な分画領域と低電圧領域の有病率の違いを調査することであった。\n\n方法:\n右心房および左心房（LA）およびバックマン束の心外膜洞リズムマッピングは、心臓手術中に実行された。 PAFを有する成人ASD患者16名（ASD-PAF群）を、AFのないASD患者16名（ASD-AFなし群）および先天性心疾患はないがPAFのある患者16名（対照群）とマッチングした。単極電位は、単一電位、短い二重電位、長い二重電位、または分別電位 (FP) として分類された。振幅が 1.0 mV 未満の電位は、低電圧領域 (LVA) としてラベル付けされた。\n\n結果:\n合計48人の患者（年齢：57±11歳、64.6％が男性）が含まれた。心房全体において、ASD-PAF群ではASD-No-AF群や対照群よりもFPがより頻繁に観察された(4.6% [Q1-Q3: 3.3%-5.1%] vs 1.9% [Q1-Q3: 1.4%-3.1%] および 2.3% [Q1-Q3: 1.1%-3.3%]; すべてでP < 0.05)または LA では (4.3% [Q1-Q3: 2.5%-10.6%] vs 2.0% [Q1-Q3: 1.1%-2.6%]; P = 0.017 および 1.7% [Q1-Q3: 0.6%-3.6%]; P = 0.066)。さらに、右心房ではなくLAのみで、ASD-PAF群のLVA量が多かった(11.2% [Q1-Q3: 8.6%-19.4%] vs 4.1% [Q1-Q3: 2.6%-6.3%]および3.9% [Q1-Q3: 2.0%-8.2%]; すべてでP < 0.05)。\n\n結論:\nＰＡＦを有する未矯正の成人ＡＳＤ患者の電気的特性は、ＰＡＦを有する対照患者またはＰＡＦを有さないＡＳＤ患者と比較して、ＦＰおよびＬＶＡが有意に多いことを特徴とする。重要なことに、伝導異常におけるこれらの違いはLAに限定されており、右心型先天性心疾患におけるPAFの病態生理学におけるLAの役割を裏付けている。",
-      "isNew": false,
-      "firstSeen": "2026-11-12"
-    },
-    {
-      "pmid": "38427181",
-      "title": "Safety and performance of a novel subxiphoidal pacemaker system.",
-      "pubDate": "2024-Mar-01",
-      "journal": "Journal of interventional cardiac electrophysiology : an international journal of arrhythmias and pacing",
-      "journalAbbr": "J Interv Card Electrophysiol",
-      "volumeIssuePage": "69(7):1629-1634",
-      "authors": "Libbus I, Tholakanahalli V, Roukoz H, Knoper R, Verma V, Isac D, et al.",
-      "citation": "Libbus I, Tholakanahalli V, Roukoz H, Knoper R, Verma V, Isac D, et al.. Safety and performance of a novel subxiphoidal pacemaker system.. J Interv Card Electrophysiol. 2024 Mar 01;69(7):1629-1634. doi: 10.1007/s10840-024-01778-y doi.",
-      "doi": "10.1007/s10840-024-01778-y doi",
-      "url": "https://pubmed.ncbi.nlm.nih.gov/38427181/",
-      "abstract": "BACKGROUND:\nTraditional cardiac pacemakers commonly have a range of complications related to the presence of intracardiac leads. A new class of extravascular and leadless pacemakers has recently emerged with the potential to mitigate these complications and expand access to cardiac pacing. The objective of this study is to evaluate the implantation, short-term chronic safety, and performance of a novel subxiphoidal extracardiac pacemaker.\n\nMETHODS:\nNormal Yorkshire Cross swine (n = 16) were implanted with the subxiphoidal pacemaker. The pacemaker was inserted through a midline chest incision and clipped to the underside of the sternum, with the stimulation electrode placed on the anterior pericardium. Animals were chronically paced and followed for 90 days post-implant, with periodic measurement of pacing capture threshold (PCT) and electrode impedance.\n\nRESULTS:\nAll 16 animals were successfully implanted with the study device. At implant, a consistent average PCT of 2.2 ± 0.4 V at a pulse width of 1.0 ms was observed in all animals, with an average implant impedance of 648 ± 44 Ω. Chronic pacing was programmed at a rate of 60 bpm, an amplitude of 3.4 ± 0.7 V, and a pulse width of 1.0 ms. PCT rose to 4.6 ± 0.8 V at 14 days and stabilized; at 90 days, PCT was 3.8 ± 1.2 V and electrode impedance was 533 ± 105 Ω. All implanted animals completed the study with no clinically significant findings, no clinically significant abnormalities, and with no adverse events that affected animal welfare.\n\nCONCLUSIONS:\nThis study demonstrated the safety and feasibility of a novel subxiphoidal extracardiac pacemaker to deliver short-term chronic extravascular therapy. Further studies are required to assess the safety, feasibility, and long-term chronic pacing performance in human subjects.",
-      "designRank": 3,
-      "studyTypeLabel": "観察研究・その他",
-      "sampleSize": 16,
-      "isTargetJournal": true,
-      "titleJa": "新しい剣状突起下ペースメーカ システムの安全性とパフォーマンス",
-      "summaryJa": "【背景】従来の心臓ペースメーカでは、一般に心臓内リードの存在に関連してさまざまな合併症が発生する。 (観察研究・その他 / N = 16例)\n【方法】正常なヨークシャークロスブタ (n = 16) に剣状突起下ペースメーカを移植した。\n【結果】16頭すべての動物に研究用デバイスの移植が成功した。\n【結論】本研究は、短期間の慢性血管外治療を提供するための新しい剣状突起心外ペースメーカの安全性と実現可能性を実証した。",
-      "abstractJa": "背景:\n従来の心臓ペースメーカでは一般に、心臓内リードの存在に関連してさまざまな合併症が発生する。最近、これらの合併症を軽減し、心臓ペーシングへのアクセスを拡大する可能性を備えた新しいクラスの血管外およびリードレスペースメーカが登場した。この研究の目的は、新しい剣状突起心外ペースメーカの植込み、短期慢性安全性、および性能を評価することである。\n\n方法:\n正常なヨークシャークロスブタ (n = 16) に剣状突起下ペースメーカが埋め込まれた。ペースメーカを胸の正中線切開を通して挿入し、胸骨の下側にクリップで留め、刺激電極を前心膜に配置した。動物は慢性的にペーシングされ、移植後 90 日間追跡され、ペーシング捕捉閾値 (PCT) と電極インピーダンスが定期的に測定された。\n\n結果:\n16 匹すべての動物に研究用デバイスの移植が成功した。インプラントでは、パルス幅 1.0 ms で 2.2 ± 0.4 V の一貫した平均 PCT がすべての動物で観察され、インプラントの平均インピーダンスは 648 ± 44 Ωであった。慢性ペーシングは、60 bpm の速度、3.4 ± 0.7 V の振幅、および 1.0 ms のパルス幅でプログラムされた。 PCT は 14 日目に 4.6 ± 0.8 V まで上昇し、安定した。 90日後、PCTは3.8±1.2V、電極インピーダンスは533±105Ωであった。移植されたすべての動物は、臨床的に重要な所見や臨床的に重要な異常もなく、動物福祉に影響を与える有害事象もなく研究を完了した。\n\n結論:\nこの研究は、短期間の慢性血管外治療を提供するための新しい剣状突起心外ペースメーカの安全性と実現可能性を実証した。人間の被験者における安全性、実現可能性、および長期にわたる慢性ペーシングのパフォーマンスを評価するには、さらなる研究が必要である。",
       "isNew": false,
       "firstSeen": "2026-11-12"
     },
@@ -17901,28 +17877,6 @@
       "firstSeen": "2026-11-12"
     },
     {
-      "pmid": "35771400",
-      "title": "Ventricular nanosecond pulsed electric field delivery using active fixation leads: a proof-of-concept preclinical study.",
-      "pubDate": "2022-Jun-30",
-      "journal": "Journal of interventional cardiac electrophysiology : an international journal of arrhythmias and pacing",
-      "journalAbbr": "J Interv Card Electrophysiol",
-      "volumeIssuePage": "69(7):1617-1627",
-      "authors": "Tan NY, Ladas TP, Christopoulos G, Sugrue AM, van Zyl M, Ladejobi AO, et al.",
-      "citation": "Tan NY, Ladas TP, Christopoulos G, Sugrue AM, van Zyl M, Ladejobi AO, et al.. Ventricular nanosecond pulsed electric field delivery using active fixation leads: a proof-of-concept preclinical study.. J Interv Card Electrophysiol. 2022 Jun 30;69(7):1617-1627. doi: 10.1007/s10840-022-01268-z doi.",
-      "doi": "10.1007/s10840-022-01268-z doi",
-      "url": "https://pubmed.ncbi.nlm.nih.gov/35771400/",
-      "abstract": "BACKGROUND:\nMid-myocardial ventricular arrhythmias are challenging to treat. Cardiac electroporation via pulsed electric fields (PEFs) offers significant promise. We therefore tested PEF delivery using screw-in pacemaker leads as proof-of-concept.\n\nMETHODS:\nIn 5 canine models, we applied nanosecond PEF (pulse width 300 ns) across the right ventricular (RV) septum using a single lead bipolar configuration (n = 2) and between two leads (n = 3). We recorded electrograms (EGMs) prior to, immediately post, and 5 min after PEF. Cardiac magnetic resonance imaging (cMRI) and histopathology were performed at 2 weeks and 1 month.\n\nRESULTS:\nNanosecond PEF induced minimal extracardiac stimulation and frequent ventricular ectopy that terminated post-treatment; no canines died with PEF delivery. With 1 lead, energy delivery ranged from 0.64 to 7.28 J. Transient ST elevations were seen post-PEF. No myocardial delayed enhancement (MDE) was seen on cMRI. No lesions were noted on the RV septum at autopsy. With 2 leads, energy delivery ranged from 56.3 to 144.9 J. Persistent ST elevations and marked EGM amplitude decreases developed post-PEF. MDE was seen along the septum 2 weeks and 1 month post-PEF. There were discrete fibrotic lesions along the septum; pathology revealed dense connective tissue with < 5% residual cardiomyocytes.\n\nCONCLUSIONS:\nVentricular electroporation is feasible and safe with an active fixation device. Reversible changes were seen with lower energy PEF delivery, whereas durable lesions were created at higher energies.",
-      "designRank": 3,
-      "studyTypeLabel": "観察研究・その他",
-      "sampleSize": 2,
-      "isTargetJournal": true,
-      "titleJa": "アクティブ固定リードを使用した心室ナノ秒パルスフィールド送達: 概念実証の前臨床研究",
-      "summaryJa": "【背景】心筋中央部の心室性不整脈は治療が困難である。 (観察研究・その他 / N = 2例)\n【方法】5匹のイヌモデルにおいて、シングルリードバイポーラ構成（n = 2）を使用して右心室（RV）中隔を横切って、および2本のリード間（n = 3）にナノ秒PEF（パルス幅30…\n【結果】ナノ秒 PEF は最小限の心外刺激と頻繁な心室異所性を誘発し、治療後に終了しました。\n【結論】心室エレクトロポレーションは、能動的固定装置を使用すれば実行可能かつ安全である",
-      "abstractJa": "背景: 心筋中央部の心室性不整脈は治療が困難です。  パルスフィールド (PEF) による心臓エレクトロポレーションは、大きな可能性をもたらします。  したがって、概念実証としてねじ込み式ペースメーカ リードを使用して PEF 送達をテストしました。  方法：5頭のイヌモデルにおいて、シングルリード双極構成（n = 2）を使用して右心室（RV）中隔を横切り、および2つのリード間（n = 3）でナノ秒PEF（パルス幅300 ns）を適用しました。  PEF の前、直後、および PEF の 5 分後に心電図 (EGM) を記録しました。  心臓磁気共鳴画像法 (cMRI) と病理組織検査を 2 週間と 1 か月後に実施しました。  結果: ナノ秒 PEF は最小限の心外刺激と頻繁な心室異所性を誘発し、治療後に終了しました。 PEF分娩で死亡した犬はいなかった。 1 リードの場合、エネルギー送達は 0.64 ～ 7.28 J の範囲でした。PEF 後に一時的な ST 上昇が見られました。  cMRI では心筋遅延造影 (MDE) は見られませんでした。  剖検では右室中隔に病変は認められませんでした。  2 つのリード線の場合、エネルギー送達は 56.3 ～ 144.9 J の範囲でした。持続的な ST 上昇と顕著な EGM 振幅の減少が PEF 後に発生しました。  PEF の 2 週間後と 1 か月後に、中隔に沿って MDE が見られました。  中隔に沿って別個の線維性病変があった。病理検査により、残存心筋細胞が 5% 未満の高密度の結合組織が明らかになりました。  結論: 心室エレクトロポレーションは、能動的固定装置を使用すれば実行可能かつ安全です。  より低いエネルギーのPEF送達では可逆的な変化が見られたが、より高いエネルギーでは耐久性のある損傷が生成された。",
-      "isNew": true,
-      "firstSeen": "2026-11-27"
-    },
-    {
       "pmid": "42743395",
       "title": "Feasibility, Safety, and Efficacy of Pulsed Field Ablation for Ventricular Arrhythmias: Insights From a Large Health System Registry in the United States.",
       "pubDate": "2026-Sep-15",
@@ -17945,6 +17899,50 @@
       "firstSeen": "2026-11-12"
     },
     {
+      "pmid": "43106834",
+      "title": "Unmasking Intramural Preferential Propagation Using First-Deflection and Near-Field Annotation Mapping.",
+      "pubDate": "2026-Nov-27",
+      "journal": "Journal of arrhythmia",
+      "journalAbbr": "J Arrhythm",
+      "volumeIssuePage": "42(6):e70535",
+      "authors": "Sakai Y, Sakamoto Y, Osanai H, Izuchi T, Yoshida E",
+      "citation": "Sakai Y, Sakamoto Y, Osanai H, Izuchi T, Yoshida E. Unmasking Intramural Preferential Propagation Using First-Deflection and Near-Field Annotation Mapping.. J Arrhythm. 2026 Nov 27;42(6):e70535. doi: 10.1002/joa3.70535 doi.",
+      "doi": "10.1002/joa3.70535 doi",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43106834/",
+      "abstract": "Comparison of FD and NF annotation mapping revealed spatial and temporal dissociation between the presumed intramural PVC origin and endocardial activation. Wave speed mapping demonstrated regional differences in conduction velocity, with a similar distribution observed during sinus rhythm, indicating spatial heterogeneity in myocardial conduction properties. Combined analysis of FD/NF annotation mapping, activation vectors, and wave speed provided insights into intramural preferential propagation from the presumed PVC origin toward the endocardial exit.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 0,
+      "isTargetJournal": true,
+      "titleJa": "一次偏向およびニアフィールド注釈マッピングを使用した壁内優先伝播のマスク解除",
+      "summaryJa": "【背景】FD と NF アノテーション マッピングの比較により、推定される壁内 PVC 起源と心内膜活性化の間の空間的および時間的解離が明らかになりました (観察研究・その他 / 症例数: 不明)\n【方法】波速マッピングは、洞調律中に同様の分布が観察され、伝導速度の地域的な違いを示し、心筋伝導特性の空間的不均一性を示している\n【結果】波速マッピングは、洞調律中に同様の分布が観察され、伝導速度の地域的な違いを示し、心筋伝導特性の空間的不均一性を示している\n【結論】FD/NF アノテーション マッピング、活性化ベクトル、波速を組み合わせた解析により、推定 PVC 起点から心内膜出口に向かう壁内優先伝播についての洞察が得られました",
+      "abstractJa": "FD と NF アノテーション マッピングの比較により、推定される壁内 PVC 起源と心内膜活性化の間の空間的および時間的解離が明らかになりました。波速マッピングは、洞調律中に同様の分布が観察され、伝導速度の地域的な違いを示し、心筋伝導特性の空間的不均一性を示しています。 FD/NF アノテーション マッピング、活性化ベクトル、波速を組み合わせた解析により、推定 PVC 起点から心内膜出口に向かう壁内優先伝播についての洞察が得られました。",
+      "isNew": true,
+      "firstSeen": "2026-11-30"
+    },
+    {
+      "pmid": "43098332",
+      "title": "One Puncture, One Catheter: Upper-Extremity Venous Access With Robotic Magnetic Navigation for Right Atrial Ablation in Adults With Congenital or Complex Cardiac Anatomy.",
+      "pubDate": "2026-Nov-26",
+      "journal": "Heart rhythm",
+      "journalAbbr": "Heart Rhythm",
+      "volumeIssuePage": "",
+      "authors": "Seo J, Cambron C, Murphy T, McConkey N",
+      "citation": "Seo J, Cambron C, Murphy T, McConkey N. One Puncture, One Catheter: Upper-Extremity Venous Access With Robotic Magnetic Navigation for Right Atrial Ablation in Adults With Congenital or Complex Cardiac Anatomy.. Heart Rhythm. 2026 Nov 26;:. doi: 10.1016/j.hrthm.2026.11.041 doi.",
+      "doi": "10.1016/j.hrthm.2026.11.041 doi",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43098332/",
+      "abstract": "抄録なし (Abstract not available)",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 0,
+      "isTargetJournal": true,
+      "titleJa": "1 つの穿刺、1 本のカテーテル: 先天性または複雑な心臓の解剖学的構造を持つ成人の右心房アブレーションのためのロボット磁気ナビゲーションによる上肢静脈アクセス",
+      "summaryJa": "【背景】1 つの穿刺、1 本のカテーテル: 先天性または複雑な心臓の解剖学的構造を持つ成人の右心房アブレーションのためのロボット磁気ナビゲーションによる上肢静脈アクセス (観察研究・その他 / 症例数: 不明)\n【方法】対象介入・評価プロトコルに基づく検証\n【結果】1 つの穿刺、1 本のカテーテル: 先天性または複雑な心臓の解剖学的構造を持つ成人の右心房アブレーションのためのロボット磁気ナビゲーションによる上肢静脈アクセスの評価および成績解析\n【結論】1 つの穿刺、1 本のカテーテル: 先天性または複雑な心臓の解剖学的構造を持つ成人の右心房アブレーションのためのロボット磁気ナビゲーションによる上肢静脈アクセスにおける臨床的意義を評価",
+      "abstractJa": "PubMedに抄録が掲載されていません。リンク先の原文サイトを参照してください。",
+      "isNew": true,
+      "firstSeen": "2026-11-30"
+    },
+    {
       "pmid": "43094292",
       "title": "Patient Characteristics Associated with Size and Location of Left Atrial Low Voltage Areas in Atrial Fibrillation Patients Undergoing Pulmonary Vein Isolation.",
       "pubDate": "2026-Nov-26",
@@ -17963,7 +17961,7 @@
       "titleJa": "肺静脈隔離を受けている心房細動患者における左心房低電圧領域のサイズと位置に関連する患者の特徴",
       "summaryJa": "【背景】肺静脈隔離を受けている心房細動患者における左心房低電圧領域のサイズと位置に関連する患者の特徴 (観察研究・その他 / 症例数: 不明)\n【方法】対象介入・評価プロトコルに基づく検証\n【結果】肺静脈隔離を受けている心房細動患者における左心房低電圧領域のサイズと位置に関連する患者の特徴の評価および成績解析\n【結論】肺静脈隔離を受けている心房細動患者における左心房低電圧領域のサイズと位置に関連する患者の特徴における臨床的意義を評価",
       "abstractJa": "PubMedに抄録が掲載されていません。リンク先の原文サイトを参照してください。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-11-27"
     },
     {
@@ -17985,7 +17983,7 @@
       "titleJa": "心房細動の同時アブレーションと左心耳閉鎖のための 3D 心内心エコー検査の使用: ステップバイステップ ガイド",
       "summaryJa": "【背景】心内心エコー検査 (ICE) は伝統的に、心房細動 (AF) アブレーションおよび左心耳閉鎖 (LAAC) において二次的な役割を果たしており、経食道心エコー検査 (TE… (観察研究・その他 / 症例数: 不明)\n【方法】パルスフィールドアブレーション（PFA）の台頭により、リアルタイム接触評価のための補助ツールへの関心が高まっている一方、OPTION などの試験では、AF アブレーション…\n【結果】中隔交差と付属器の視覚化に関する実践的なトラブルシューティング戦略についても説明しる\n【結論】中隔交差と付属器の視覚化に関する実践的なトラブルシューティング戦略についても説明しる",
       "abstractJa": "心内心エコー検査 (ICE) は伝統的に、心房細動 (AF) アブレーションおよび左心耳閉鎖 (LAAC) において二次的な役割を果たしており、経食道心エコー検査 (TEE) が付属器イメージングの標準であり続けています。パルスフィールドアブレーション（PFA）の台頭により、リアルタイム接触評価のための補助ツールへの関心が高まっている一方、OPTION などの試験では、AF アブレーションと LAAC を 1 回の処置で組み合わせる臨床的理論的根拠が強調されています。この記事では、経中隔アクセス、PFA カテーテルの接触、LAAC デバイスのサイジングと展開をガイドする 4D ICE を使用した、同時アブレーションと LAAC の手順ワークフローについて段階的に説明します。中隔交差と付属器の視覚化に関する実践的なトラブルシューティング戦略についても説明します。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-11-27"
     },
     {
