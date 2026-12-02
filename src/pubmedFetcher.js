@@ -111,32 +111,36 @@ function formatAbstractStructured(absNode) {
 export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1500) {
   const keywordTerm = `("catheter ablation"[Title/Abstract] OR "pulsed field ablation"[Title/Abstract] OR "arrhythmia"[Title/Abstract] OR "arrhythmias"[Title/Abstract] OR "catheter ablation"[MeSH Terms] OR "pulsed field ablation"[MeSH Terms] OR "arrhythmias, cardiac"[MeSH Terms])`;
 
-  // 各主要雑誌グループ (全13グループ)
+  // 各主要雑誌グループ (不整脈専門誌はキーワード縛りなし＋Letter/Editorial/Comment除外で全原著を取得)
   const journalGroups = [
-    { name: 'European Heart Journal (EHJ)', query: '("European Heart Journal"[Journal] OR "Eur Heart J"[Journal])' },
-    { name: 'Circulation', query: '("Circulation"[Journal])' },
-    { name: 'Journal of Arrhythmia (JoA)', query: '("Journal of Arrhythmia"[Journal] OR "J Arrhythm"[Journal])' },
-    { name: 'Heart Rhythm', query: '("Heart Rhythm"[Journal])' },
-    { name: 'Heart Rhythm O2', query: '("Heart Rhythm O2"[Journal])' },
-    { name: 'EP Europace', query: '("Europace"[Journal])' },
-    { name: 'JACC EP', query: '("JACC Clin Electrophysiol"[Journal])' },
-    { name: 'Circ EP', query: '("Circ Arrhythm Electrophysiol"[Journal])' },
-    { name: 'JCE', query: '("J Cardiovasc Electrophysiol"[Journal])' },
-    { name: 'JICE', query: '("J Interv Card Electrophysiol"[Journal])' },
-    { name: 'Heart Rhythm Case Rep', query: '("Heart Rhythm Case Rep"[Journal])' },
-    { name: 'NEJM / Nat Med', query: '("N Engl J Med"[Journal] OR "Nat Med"[Journal])' },
-    { name: 'JAMA', query: '("JAMA"[Journal] OR "JAMA Cardiol"[Journal])' },
-    { name: '和文誌 心電図', query: '("Shin-denzu"[Journal] OR "Japanese Journal of Electrocardiology"[Journal] OR "Shinzo"[Journal])' }
+    { name: 'European Heart Journal (EHJ)', query: '("European Heart Journal"[Journal] OR "Eur Heart J"[Journal])', isEpSpecialty: false },
+    { name: 'Circulation', query: '("Circulation"[Journal])', isEpSpecialty: false },
+    { name: 'Journal of Arrhythmia (JoA)', query: '("Journal of Arrhythmia"[Journal] OR "J Arrhythm"[Journal])', isEpSpecialty: true },
+    { name: 'Heart Rhythm', query: '("Heart Rhythm"[Journal])', isEpSpecialty: true },
+    { name: 'Heart Rhythm O2', query: '("Heart Rhythm O2"[Journal])', isEpSpecialty: true },
+    { name: 'EP Europace', query: '("Europace"[Journal])', isEpSpecialty: true },
+    { name: 'JACC EP', query: '("JACC Clin Electrophysiol"[Journal])', isEpSpecialty: true },
+    { name: 'Circ EP', query: '("Circ Arrhythm Electrophysiol"[Journal])', isEpSpecialty: true },
+    { name: 'JCE', query: '("J Cardiovasc Electrophysiol"[Journal])', isEpSpecialty: true },
+    { name: 'JICE', query: '("J Interv Card Electrophysiol"[Journal])', isEpSpecialty: true },
+    { name: 'Heart Rhythm Case Rep', query: '("Heart Rhythm Case Rep"[Journal])', isEpSpecialty: true },
+    { name: 'NEJM / Nat Med', query: '("N Engl J Med"[Journal] OR "Nat Med"[Journal])', isEpSpecialty: false },
+    { name: 'JAMA', query: '("JAMA"[Journal] OR "JAMA Cardiol"[Journal])', isEpSpecialty: false },
+    { name: '和文誌 心電図', query: '("Shin-denzu"[Journal] OR "Japanese Journal of Electrocardiology"[Journal])', isEpSpecialty: true },
+    { name: '和文誌 心臓', query: '("Shinzo"[Journal])', isEpSpecialty: false }
   ];
 
   console.log(`[PubMed Fetcher] 全${journalGroups.length}の対象主要雑誌から過去${daysPast}日間の論文を網羅的に収集します...`);
 
-  let allIds = [];
+  const groupIdLists = [];
   const searchUrl = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi';
+  const excludeTypesTerm = 'NOT ("Letter"[Publication Type] OR "Editorial"[Publication Type] OR "Comment"[Publication Type] OR "Published Erratum"[Publication Type])';
 
   for (const group of journalGroups) {
     try {
-      const searchTerm = `${keywordTerm} AND ${group.query}`;
+      const searchTerm = group.isEpSpecialty
+        ? `${group.query} ${excludeTypesTerm}`
+        : `${keywordTerm} AND ${group.query}`;
       const searchDays = daysPast;
       const res = await axios.get(searchUrl, {
         params: {
@@ -145,13 +149,13 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
           reldate: searchDays,
           datetype: 'pdat',
           sort: 'pub_date',
-          retmax: 200,
+          retmax: 150,
           retmode: 'json'
         }
       });
       const ids = res.data?.esearchresult?.idlist || [];
       console.log(`[PubMed Fetcher] ${group.name}: ${ids.length}件ヒット`);
-      allIds.push(...ids);
+      groupIdLists.push(ids);
     } catch (err) {
       console.warn(`[PubMed Fetcher] ${group.name} 取得エラー:`, err.message);
     }
@@ -159,8 +163,15 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
     await new Promise(resolve => setTimeout(resolve, 350));
   }
 
-  // 重複IDの除去
-  let idList = Array.from(new Set(allIds));
+  // 全雑誌から均等に最新論文を取り込めるようラウンドロビンで結合し、重複IDを除去
+  const interleavedIds = [];
+  const maxGroupLen = Math.max(0, ...groupIdLists.map(l => l.length));
+  for (let i = 0; i < maxGroupLen; i++) {
+    for (const list of groupIdLists) {
+      if (i < list.length) interleavedIds.push(list[i]);
+    }
+  }
+  let idList = Array.from(new Set(interleavedIds));
 
   // ヒットが少ない場合の全体補完
   if (idList.length < 50) {
