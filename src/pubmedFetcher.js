@@ -1,5 +1,53 @@
 import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
+import { fetchCrossrefPreprints } from './crossrefFetcher.js';
+
+/**
+ * タイトル・抄録・PubTypeから研究デザインと症例数(N)を判定
+ */
+export function classifyStudyDesignAndSampleSize(lowerTitle, lowerAbs, pubTypeNames = []) {
+  let designRank = 3;
+  let studyTypeLabel = '観察研究・その他';
+
+  const isCaseReport = pubTypeNames.some(pt => pt.includes('case report')) ||
+    lowerTitle.includes('case report') || lowerTitle.includes('a case of') || lowerTitle.includes('case series') ||
+    lowerTitle.startsWith('case ') || lowerAbs.includes('presenting a case');
+
+  const isRCT = pubTypeNames.some(pt => pt.includes('randomized controlled trial') || pt.includes('clinical trial')) ||
+    lowerTitle.includes('randomized') || lowerTitle.includes('randomised') || lowerAbs.includes('randomized controlled') || lowerAbs.includes('randomised controlled');
+
+  const isProspective = lowerTitle.includes('prospective') || lowerAbs.includes('prospective study') || lowerAbs.includes('prospectively enrolled') || lowerAbs.includes('prospective registry');
+
+  if (isCaseReport) {
+    designRank = 99;
+    studyTypeLabel = '症例報告 (Case Report)';
+  } else if (isRCT) {
+    designRank = 1;
+    studyTypeLabel = '無作為化比較試験 (RCT)';
+  } else if (isProspective) {
+    designRank = 2;
+    studyTypeLabel = '前向き研究 (Prospective)';
+  }
+
+  let sampleSize = 0;
+  if (!isCaseReport) {
+    const nMatch = lowerAbs.match(/\bn\s*=\s*(\d+[\d,]*)\b/) ||
+      lowerAbs.match(/\b(\d+[\d,]*)\s*(patients|subjects|cases|participants|individuals)\b/) ||
+      lowerAbs.match(/\benrolled\s+(\d+[\d,]*)\b/);
+
+    if (nMatch) {
+      const numStr = nMatch[1].replace(/,/g, '');
+      const val = parseInt(numStr, 10);
+      if (!isNaN(val) && val < 1000000) {
+        sampleSize = val;
+      }
+    }
+  } else {
+    sampleSize = 1;
+  }
+
+  return { designRank, studyTypeLabel, sampleSize };
+}
 
 /**
  * xml2js でパースされたネスト型オブジェクト/配列からプレーンテキストノードを再帰的に抽出
@@ -358,46 +406,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
 
       // 研究デザイン判定 & 症例数 (N) 抽出
       const lowerAbs = abstractText.toLowerCase();
-
-      let designRank = 3;
-      let studyTypeLabel = '観察研究・その他';
-
-      const isCaseReport = pubTypeNames.some(pt => pt.includes('case report')) ||
-        lowerTitle.includes('case report') || lowerTitle.includes('a case of') || lowerTitle.includes('case series') ||
-        lowerTitle.startsWith('case ') || lowerAbs.includes('presenting a case');
-
-      const isRCT = pubTypeNames.some(pt => pt.includes('randomized controlled trial') || pt.includes('clinical trial')) ||
-        lowerTitle.includes('randomized') || lowerTitle.includes('randomised') || lowerAbs.includes('randomized controlled') || lowerAbs.includes('randomised controlled');
-
-      const isProspective = lowerTitle.includes('prospective') || lowerAbs.includes('prospective study') || lowerAbs.includes('prospectively enrolled') || lowerAbs.includes('prospective registry');
-
-      if (isCaseReport) {
-        designRank = 99;
-        studyTypeLabel = '症例報告 (Case Report)';
-      } else if (isRCT) {
-        designRank = 1;
-        studyTypeLabel = '無作為化比較試験 (RCT)';
-      } else if (isProspective) {
-        designRank = 2;
-        studyTypeLabel = '前向き研究 (Prospective)';
-      }
-
-      let sampleSize = 0;
-      if (!isCaseReport) {
-        const nMatch = lowerAbs.match(/\bn\s*=\s*(\d+[\d,]*)\b/) ||
-          lowerAbs.match(/\b(\d+[\d,]*)\s*(patients|subjects|cases|participants|individuals)\b/) ||
-          lowerAbs.match(/\benrolled\s+(\d+[\d,]*)\b/);
-
-        if (nMatch) {
-          const numStr = nMatch[1].replace(/,/g, '');
-          const val = parseInt(numStr, 10);
-          if (!isNaN(val) && val < 1000000) {
-            sampleSize = val;
-          }
-        }
-      } else {
-        sampleSize = 1;
-      }
+      const { designRank, studyTypeLabel, sampleSize } = classifyStudyDesignAndSampleSize(lowerTitle, lowerAbs, pubTypeNames);
 
       // 指定主要誌 (EP Europace, Heart Rhythm, JICE, JACC EP, Circ EP, Heart Rhythm Case Reports, JCE, Nature Medicine, NEJM, Journal of Arrhythmia, Circulation, European Heart Journal, 心電図/Shinzo) の判定
       const lowerJournal = journalTitle.toLowerCase();
@@ -433,6 +442,16 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
     }
   }
 
+  // 3. Crossref API から PubMed 未登録の先行公開 (Ahead of Print) 論文を補完
+  try {
+    const crossrefSupplements = await fetchCrossrefPreprints(resultPapers, classifyStudyDesignAndSampleSize);
+    if (crossrefSupplements.length > 0) {
+      resultPapers.push(...crossrefSupplements);
+    }
+  } catch (err) {
+    console.warn('[PubMed Fetcher] Crossref補完スキップ:', err.message);
+  }
+
   // 掲載順ソート:
   // 1. 研究デザイン (RCT:1 -> 前向き:2 -> 一般:3 -> 症例報告:99)
   // 2. 指定9主要誌優先
@@ -448,7 +467,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
     if (b.sampleSize !== a.sampleSize) {
       return b.sampleSize - a.sampleSize;
     }
-    return b.pmid - a.pmid;
+    return String(b.pmid || '').localeCompare(String(a.pmid || ''));
   });
 
   console.log(`[PubMed Fetcher] 抽出・整形完了論文数: ${resultPapers.length}件`);
