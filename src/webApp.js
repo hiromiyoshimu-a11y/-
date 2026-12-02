@@ -1092,11 +1092,15 @@ function renderJournalScheduleModal() {
       }
     }
 
+    const titleHtml = js.homepageUrl
+      ? `<a href="${escapeHtml(js.homepageUrl)}" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: none;"><span>📖</span> ${escapeHtml(js.name)} <span style="font-size: 11px; color: var(--accent-blue); font-weight: 600;">↗</span></a>`
+      : `<span>📖</span> ${escapeHtml(js.name)}`;
+
     return `
       <div class="schedule-card">
         <div class="schedule-card-header">
           <div class="schedule-card-title">
-            <span>📖</span> ${escapeHtml(js.name)}
+            ${titleHtml}
           </div>
           <span class="schedule-card-freq ${freqClass}">${escapeHtml(js.frequency)}</span>
         </div>
@@ -1114,6 +1118,7 @@ function renderJournalScheduleModal() {
           <span>🏛️ ${escapeHtml(js.publisher)}</span>
           ${js.impactFactor !== 'N/A' ? `<span>📈 IF: ${escapeHtml(js.impactFactor)}</span>` : ''}
           ${stats.count > 0 ? `<span style="color: var(--accent-blue); font-weight: 700;">📄 収録: ${stats.count}件 ${stats.latestDate ? `(最新: ${stats.latestDate})` : ''}</span>` : ''}
+          ${js.homepageUrl ? `<a href="${escapeHtml(js.homepageUrl)}" target="_blank" rel="noopener noreferrer" style="margin-left: auto; color: var(--accent-blue); font-weight: 700; text-decoration: none;">🌐 公式サイト ↗</a>` : ''}
         </div>
       </div>
     `;

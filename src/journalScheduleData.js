@@ -12,6 +12,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: 'カテーテルアブレーション・PFAの大規模RCT、新規抗不整脈薬の大規模臨床試験',
     impactFactor: '96.2',
     publisher: 'Massachusetts Medical Society',
+    homepageUrl: 'https://www.nejm.org/',
     badgeClass: 'badge-general'
   },
   {
@@ -24,6 +25,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: 'PFA/RFの主要RCT、心房細動ガイドライン、大規模レジストリ研究',
     impactFactor: '35.5',
     publisher: 'American Heart Association (LWW)',
+    homepageUrl: 'https://www.ahajournals.org/journal/circ',
     badgeClass: 'badge-major'
   },
   {
@@ -36,6 +38,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: 'ESCガイドライン、欧州多施設RCT、LAAO・PFA安全性比較',
     impactFactor: '37.6',
     publisher: 'Oxford University Press',
+    homepageUrl: 'https://academic.oup.com/eurheartj',
     badgeClass: 'badge-major'
   },
   {
@@ -48,6 +51,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: '心房細動と認知機能、抗凝固療法比較、アブレーション長期予後RCT',
     impactFactor: 'JAMA 63.1 / JAMA Cardiol 14.8',
     publisher: 'American Medical Association',
+    homepageUrl: 'https://jamanetwork.com/journals/jamacardiology',
     badgeClass: 'badge-general'
   },
   {
@@ -60,6 +64,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: 'PFAカテーテル技術、心室頻拍(VT)・心室性不整脈、新デバイス手技',
     impactFactor: '5.5',
     publisher: 'Heart Rhythm Society (Elsevier)',
+    homepageUrl: 'https://www.heartrhythmjournal.com/',
     badgeClass: 'badge-ep'
   },
   {
@@ -72,6 +77,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: '米国不整脈学会（HRS）のオープンアクセス公式誌。PFA・デバイス・臨床EP研究を幅広く掲載',
     impactFactor: '2.5',
     publisher: 'Heart Rhythm Society (Elsevier)',
+    homepageUrl: 'https://www.heartrhythmopen.com/',
     badgeClass: 'badge-ep'
   },
   {
@@ -84,6 +90,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: '欧州不整脈学会公式誌。PFA臨床成績、合併症、最新マッピング技術',
     impactFactor: '6.1',
     publisher: 'EHRA (Oxford University Press)',
+    homepageUrl: 'https://academic.oup.com/europace',
     badgeClass: 'badge-ep'
   },
   {
@@ -96,6 +103,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: 'カテーテルアブレーション臨床研究、Sphere-9、FARAPULSE等の実臨床データ',
     impactFactor: '7.0',
     publisher: 'American College of Cardiology (Elsevier)',
+    homepageUrl: 'https://www.jacc.org/toc/electrophysiology/0/0',
     badgeClass: 'badge-ep'
   },
   {
@@ -108,6 +116,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: '不整脈機序解明、最先端電気生理学解析、PFA心筋傷害メカニズム',
     impactFactor: '5.4',
     publisher: 'American Heart Association (LWW)',
+    homepageUrl: 'https://www.ahajournals.org/journal/circep',
     badgeClass: 'badge-ep'
   },
   {
@@ -120,6 +129,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: 'アブレーション手技の工夫、高周波ホットバルーン/クライオ/PFA比較',
     impactFactor: '2.6',
     publisher: 'Wiley',
+    homepageUrl: 'https://onlinelibrary.wiley.com/journal/15408167',
     badgeClass: 'badge-ep'
   },
   {
@@ -132,6 +142,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: 'カテーテルインターベンション手技、解剖学的アプローチ、デバイス臨床評価',
     impactFactor: '2.1',
     publisher: 'Springer',
+    homepageUrl: 'https://link.springer.com/journal/10840',
     badgeClass: 'badge-ep'
   },
   {
@@ -144,6 +155,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: '稀有な不整脈回路、合併症救命例、PFA後の特異な心電図変化',
     impactFactor: '0.8',
     publisher: 'Elsevier',
+    homepageUrl: 'https://www.heartrhythmcasereports.com/',
     badgeClass: 'badge-case'
   },
   {
@@ -156,6 +168,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: '日本不整脈心電学会公式英文誌。本邦多施設データ、アジア太平洋地域の知見',
     impactFactor: '2.5',
     publisher: 'Japanese Heart Rhythm Society (Wiley)',
+    homepageUrl: 'https://onlinelibrary.wiley.com/journal/18832148',
     badgeClass: 'badge-jhrs'
   },
   {
@@ -168,6 +181,7 @@ export const JOURNAL_SCHEDULES = [
     epRelevance: 'JHRSガイドライン日本語版、国内施設の手技解説・エキスパートコンセンサス',
     impactFactor: 'N/A',
     publisher: '日本不整脈心電学会 / 日本心臓病学会',
+    homepageUrl: 'https://new.jhrs.or.jp/',
     badgeClass: 'badge-jhrs'
   }
 ];
