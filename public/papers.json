@@ -1,20 +1,18 @@
 {
-  "updatedAt": "2026-12-03",
-  "totalCount": 1388,
-  "newCount": 63,
+  "updatedAt": "2026-12-04",
+  "totalCount": 1392,
+  "newCount": 16,
   "latestSyncInfo": {
-    "syncDate": "2026-12-03",
-    "newCount": 63,
+    "syncDate": "2026-12-04",
+    "newCount": 16,
     "journalCounts": {
-      "Circ Arrhythm Electrophysiol": 3,
-      "Heart Rhythm O2": 19,
-      "Heart Rhythm": 6,
-      "J Arrhythm": 4,
-      "JACC Clin Electrophysiol": 10,
-      "Heart Rhythm Case Rep": 19,
-      "Europace": 2
+      "Europace": 4,
+      "Circ Arrhythm Electrophysiol": 2,
+      "Heart Rhythm": 5,
+      "JACC Clin Electrophysiol": 4,
+      "J Arrhythm": 1
     },
-    "message": "Heart Rhythm O2 (19件)、Heart Rhythm Case Rep (19件)、JACC Clin Electrophysiol (10件) など7誌から新着論文 63件 を自動収集・要約しました！"
+    "message": "Heart Rhythm (5件)、Europace (4件)、JACC Clin Electrophysiol (4件) など5誌から新着論文 16件 を自動収集・要約しました！"
   },
   "papers": [
     {
@@ -60,6 +58,28 @@
       "abstractJa": "【背景】\n 心房細動（AF）に対するカテーテルアブレーション後の経口抗凝固療法（OAC）を継続するか中止するかの決定には、血栓塞栓と出血のリスクのバランスが必要であるが、処置が成功した後の長期のOACの必要性は依然として不明瞭である。  したがって、我々は、明らかに成功したAFアブレーション後の継続と比較して、OACを中止した場合の安全性を評価することを目的としている。  方法: PubMed、Embase、Cochrane Central、および Web of Science を検索し、OAC の中止と継続を比較したランダム化比較試験およびコホート研究を実施した。  適格な研究では、グループ割り当て前に AF 再発の証拠は必要なかった。 Hartung-Knapp-Sidik-Jonkman 調整による変量効果モデルを使用して、プールされたリスク比 (RR) とハザード比 (HR) を 95% 信頼区間 (CI) で推定した。  結果: 249,452 人の患者を対象とした 13 件の研究が含まれた。  血栓塞栓性イベントについては群間に差は観察されず（RR 0.932; 95% CI 0.624 ～ 1.393; GRADE: 証拠の質が非常に低い）、CHA2DS2-VASc ≧ 2（RR 1.289; 95% CI 0.673 ～ 2.469）または < 2（RR 0.786; 95% CI 0.353 ～ 1.751)。  大出血の場合、OAC の中止はイベントの大幅な減少と関連していた (RR 0.332; 95% CI 0.167 ～ 0.659; GRADE: 証拠の質が低い)。 最後に、全死因死亡率については、群間の差異は観察されなかった（HR 0.977; 95% CI 0.889 ～ 1.073; GRADE: 証拠の質が非常に低い）。  結論: AF アブレーションが成功した後に OAC を中止すると、血栓塞栓症のリスクは増加しないものの、大出血のリスクが軽減される可能性がある。  ただし、これらの関連性を確認するには、適切な設計によるさらなる研究が必要である。",
       "isNew": false,
       "firstSeen": "2026-11-12"
+    },
+    {
+      "pmid": "doi_10.1093_europace_euag346",
+      "title": "Effects of lifestyle and risk factor management on new-onset or recurrent atrial fibrillation - A Meta-analysis by the EHRA Scientific Initiatives Committee -",
+      "pubDate": "2026-Dec-04",
+      "journal": "Europace",
+      "journalAbbr": "Europace",
+      "volumeIssuePage": "Ahead of Print",
+      "authors": "Gunawardene MA, Shahmohamadi E, Mazurek M, Sultan A, Heeger CH, Duray GZ, et al.",
+      "citation": "Gunawardene MA, Shahmohamadi E, Mazurek M, Sultan A, Heeger CH, Duray GZ, et al.. Effects of lifestyle and risk factor management on new-onset or recurrent atrial fibrillation - A Meta-analysis by the EHRA Scientific Initiatives Committee -. Europace. 2026 Dec 04; doi: 10.1093/europace/euag346.",
+      "doi": "10.1093/europace/euag346",
+      "url": "https://doi.org/10.1093/europace/euag346",
+      "abstract": "Abstract\n                     Background\nLifestyle and risk-factor management (LRFM) has emerged as an important pillar of atrial fibrillation (AF) management. However, the impact of their collective effect has not been quantified.\n                     Objectives\nTo quantify the effect of LRFM on new-onset and recurrent AF (primary outcome), and on cardiovascular outcomes, quality of life, and the targeted risk-factors (secondary outcomes).\n                     Methods\nWe systematically searched PubMed and Embase for randomised controlled trials (RCTs) targeting the HEAD2TOES risk-factors (heart failure, exercise, arterial hypertension, diabetes, tobacco, obesity, ethanol, sleep apnoea) for the primary or secondary prevention of AF. Secondary prevention studies were further stratified by the presence of catheter ablation in the study design. Hazard ratios (HR) were pooled using random effects models with restricted maximum likelihood estimation and Knapp–Hartung adjustment (PROSPERO CRD420261450670).\n                     Results\nSixty-one trials comprising 153,210 patients were included, of which 53 contributed to the quantitative synthesis. In primary prevention, LRFM reduced new-onset AF (HR 0.85, 95%-CI 0.77–0.94), driven by pharmacological treatment of heart failure and arterial hypertension. In secondary prevention, AF recurrence was reduced in non-ablation RCTs (HR 0.84, 95%-CI 0.73–0.96) and when LRFM was added to ablation (HR 0.66, 95%-CI 0.59–0.75; I² = 0%), with both lifestyle/comprehensive and pharmacological/device-based interventions being effective. Stroke or transient ischaemic attack was unaffected (HR 0.92, 95%-CI 0.70–1.22).\n                     Conclusion\nLRFM reduced both new-onset and recurrent AF, and further reduced AF recurrence beyond catheter ablation alone. Whether LRFM affects cardiovascular endpoints requires further investigation.",
+      "designRank": 1,
+      "studyTypeLabel": "無作為化比較試験 (RCT)",
+      "sampleSize": 153210,
+      "isTargetJournal": true,
+      "titleJa": "心房細動の新規発症または再発に対するライフスタイルと危険因子管理の影響 - EHRA 科学的取り組み委員会によるメタ分析 -",
+      "summaryJa": "【背景】ライフスタイルとリスク因子の管理 (LRFM) は、心房細動 (AF) 管理の重要な柱として浮上している。 (無作為化比較試験 (RCT) / N = 153,210例)\n【方法】われわれは、AFの一次または二次予防を目的として、HEAD2TOESの危険因子（心不全、運動、動脈性高血圧、糖尿病、タバコ、肥満、エタノール、睡眠時無呼吸）を対象としたラ…\n【結果】153,210 人の患者を含む 61 件の試験が含まれており、そのうち 53 件が定量的合成に寄与しました。\n【結論】LRFM は、新規発症と再発性 AF の両方を減少させ、カテーテル アブレーション単独を超えて AF 再発をさらに減少させました",
+      "abstractJa": "抽象的な背景 ライフスタイルとリスク因子の管理 (LRFM) は、心房細動 (AF) 管理の重要な柱として浮上しています。  ただし、それらの集合的な効果の影響は定量化されていません。                       目的 新規発症および再発性 AF (一次アウトカム)、および心血管アウトカム、生活の質、および対象となる危険因子 (二次アウトカム) に対する LRFM の効果を定量化すること。                       方法 我々は、AFの一次または二次予防のためのHEAD2TOES危険因子（心不全、運動、動脈性高血圧、糖尿病、タバコ、肥満、エタノール、睡眠時無呼吸症候群）を対象としたランダム化比較試験（RCT）をPubMedとEmbaseで系統的に検索した。 二次予防研究は、研究デザインにおけるカテーテルアブレーションの存在によってさらに階層化されました。  ハザード比 (HR) は、制限された最尤推定と Knapp-Hartung 調整による変量効果モデルを使用してプールされました (PROSPERO CRD420261450670)。                       結果 153,210 人の患者を含む 61 件の試験が含まれ、そのうち 53 件が定量的合成に貢献しました。  一次予防では、LRFM は心不全および動脈性高血圧症の薬物治療により、新規発症 AF を減少させました (HR 0.85、95%-CI 0.77 ～ 0.94)。 二次予防では、AF再発は非アブレーションRCT（HR 0.84、95%-CI 0.73～0.96）およびアブレーションにLRFMを追加した場合（HR 0.66、95%-CI 0.59～0.75; I² = 0%）で減少し、ライフスタイル/包括的介入と薬理学的/デバイスベースの介入の両方が効果的でした。  脳卒中または一過性脳虚血発作は影響を受けなかった（HR 0.92、95%-CI 0.70～1.22）。                       結論 LRFM は、新規発症と再発性 AF の両方を減少させ、カテーテル アブレーション単独を超えて AF 再発をさらに減少させました。  LRFM が心血管エンドポイントに影響を及ぼすかどうかについては、さらなる調査が必要です。",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
     },
     {
       "pmid": "42364049",
@@ -1514,28 +1534,6 @@
       "firstSeen": "2026-11-26"
     },
     {
-      "pmid": "42203054",
-      "title": "Efficacy and safety of a novel size-adjustable cryoballoon vs conventional cryoballoon: Results from the CONTRAST-CRYO II randomized clinical trial.",
-      "pubDate": "2026-May-26",
-      "journal": "Heart rhythm",
-      "journalAbbr": "Heart Rhythm",
-      "volumeIssuePage": "23(11):e2771-e2777",
-      "authors": "Inamura Y, Miyazaki S, Nitta J, Nakamura K, Kobori A, Inaba O, et al.",
-      "citation": "Inamura Y, Miyazaki S, Nitta J, Nakamura K, Kobori A, Inaba O, et al.. Efficacy and safety of a novel size-adjustable cryoballoon vs conventional cryoballoon: Results from the CONTRAST-CRYO II randomized clinical trial.. Heart Rhythm. 2026 May 26;23(11):e2771-e2777. doi: 10.1016/j.hrthm.2026.05.037 doi.",
-      "doi": "10.1016/j.hrthm.2026.05.037 doi",
-      "url": "https://pubmed.ncbi.nlm.nih.gov/42203054/",
-      "abstract": "BACKGROUND:\nA size-adjustable cryoballoon (SACB, POLARxFIT, Boston Scientific), switching between 28-mm and 31-mm diameters, was introduced for atrial fibrillation ablation; however, its efficacy and safety compared with conventional cryoballoons (CCB, Arctic Front Advance) remain unknown.\n\nOBJECTIVE:\nThis study aimed to compare the efficacy and safety of SACB and CCB.\n\nMETHODS:\nPatients were randomized 1:1 to pulmonary vein (PV) isolation with CCB or SACB. In the SACB-group, the 31-mm balloon was the default. Follow-up was 12 months. The primary outcome was the incidence of phrenic nerve injury (PNI). Secondary end points included 1-year arrhythmia freedom, procedure-related adverse events, and procedural parameters.\n\nRESULTS:\nA total of 219 patients underwent ablation according to the allocation (CCB, 109; SACB 110). The cryoballoon PV isolation success was 97.9% with CCB and 98.8% with SACB (P = .42), with similar single-shot isolation rates (85.3% vs 85.7%). In the SACB-group, 378 of 433 PVs (87.3%) were isolated using the 31-mm balloon. Procedural parameters were largely comparable, except for significantly lower balloon temperatures with SACB. Procedure and fluoroscopy times were similar. PNI occurred more frequently with SACB (7.3% vs 0.9%, P = .02), primarily during right inferior PV ablation with the 31-mm balloon, but all patients recovered during follow-up. 1-year arrhythmia-free rates were 89.7% with CCB and 88.5% with SACB (log-rank, P = .74).\n\nCONCLUSION:\nContrary to our hypothesis, the PNI rate was significantly higher with SACB than with CCB, especially during right inferior PV ablation using the 31-mm balloon. Other safety outcomes and 1-year efficacy were comparable in groups.",
-      "designRank": 1,
-      "studyTypeLabel": "無作為化比較試験 (RCT)",
-      "sampleSize": 219,
-      "isTargetJournal": true,
-      "titleJa": "新しいサイズ調整可能なクライオバルーンと従来のクライオバルーンの有効性と安全性: CONTRAST-CRYO II ランダム化臨床試験の結果",
-      "summaryJa": "【背景】心房細動アブレーションには、直径28mmと31mmをとりあえずサイズ調整可能なクライオバルーン (SACB、POLARxFIT、Boston Scientif… (無作為化比較試験 (RCT) / N = 219例)\n【方法】患者は、CCBまたはSACBによる肺静脈(PV)隔離に1:1で無作為に割り付けられた。\n【結果】合計 219 人の患者が順調にアブレーションを受けた (CCB、109; SACB 110)。\n【結論】我々の予想に反して、特に31mmバルーンを使用した右下のPVアブレーション中、PNI率はCCBよりもSACBの方が意識的に高かった",
-      "abstractJa": "【背景】\n 直径 28 mm と 31 mm の間で切り替えられるサイズ調整可能なクライオバルーン (SACB、POLARxFIT、Boston Scientific) が、心房細動アブレーションのために導入された。しかし、従来のクライオバルーン（CCB、Arctic Front Advance）と比較したその有効性と安全性はまだ不明である。  【目的】\n この研究は、SACB と CCB の有効性と安全性を比較することを目的とした。  方法: 患者は、CCB または SACB による肺静脈 (PV) 隔離に 1:1 で無作為に割り付けられた。  SACB グループでは、31 mm バルーンがデフォルトであった。  追跡調査は12か月であった。  主要アウトカムは横隔神経損傷（PNI）の発生率であった。  副次エンドポイントには、1年間の不整脈の有無、処置に関連した有害事象、および処置パラメータが含まれた。 結果: 割り当てに従って合計 219 人の患者がアブレーションを受けました (CCB、109; SACB 110)。  クライオバルーン PV 分離成功率は CCB で 97.9%、SACB で 98.8% (P = 0.42) で、単発分離率も同様であった (85.3% vs 85.7%)。  SACB グループでは、433 件の PV のうち 378 件 (87.3%) が 31 mm バルーンを使用して隔離された。  SACB ではバルーン温度が大幅に低かったことを除いて、手順パラメータはほぼ同等であった。  処置時間と透視時間は同様であった。  PNI は SACB でより頻繁に発生した (7.3% vs 0.9%、P = 0.02)。主に 31 mm バルーンによる右下 PV アブレーション中に発生したが、追跡調査中にすべての患者が回復した。  1年間の不整脈のない率は、CCB群で89.7%、SACB群で88.5%であった（ログランク、P = 0.74）。 結論：我々の仮説に反して、特に 31 mm バルーンを使用した右下 PV アブレーション中、PNI 率は CCB よりも SACB の方が有意に高かった。  その他の安全性の結果と 1 年間の有効性はグループ間で同等であった。",
-      "isNew": false,
-      "firstSeen": "2026-11-12"
-    },
-    {
       "pmid": "42041224",
       "title": "Pulsed Field Ablation as Initial Therapy for Persistent Atrial Fibrillation.",
       "pubDate": "2026-Jun-25",
@@ -2654,7 +2652,7 @@
       "titleJa": "心房細動における脳卒中予防のための左心耳閉鎖と抗凝固療法：ランダム化比較試験のメタアナリシス",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (無作為化比較試験 (RCT) / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -2676,7 +2674,7 @@
       "titleJa": "強制的な CRT 適応を伴わない心不全患者における伝導系ペーシングによる運動能力の向上: ECSPAND ランダム化対照試験の理論的根拠とデザイン",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (無作為化比較試験 (RCT) / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -3272,28 +3270,6 @@
       "abstractJa": "重要: 術後赤血球輸血ガイドラインでは、ヘモグロビン値が 7 g/dL 未満の場合に輸血を推奨しています。  しかし、大手術を受ける心臓イベントのリスクが高い患者に対するこの戦略の安全性は依然として不明である。  目的：大規模な血管手術や全身手術を受け、術後貧血を発症した心臓イベントのリスクが高い患者において、自由輸血戦略と制限輸血戦略と比較して、90日以内の死亡または重大な虚血イベントのリスクを評価すること。  デザイン、設定、および参加者: この平行した単盲検ランダム化臨床優位性試験には、大規模な血管手術または一般外科手術を受ける心臓リスクの高い退役軍人 (18 歳以上) 1,428 人が参加しました。 参加者は、2018年2月から2023年3月まで米国内の16の退役軍人医療センターに登録された。  介入: 術後ヘモグロビン値が 10 g/dL 未満の参加者 714 名が自由戦略 (ヘモグロビン値 <10 g/dL で輸血トリガー) にランダムに割り当てられ、714 名が制限戦略 (ヘモグロビン値 < 7 g/dL で輸血トリガー) に割り当てられました。  主な結果と測定: 主要エンドポイントは、無作為化後90日以内の全死因死亡、心筋梗塞、冠動脈血行再建術、急性腎不全、または虚血性脳卒中を組み合わせたものとした。  二次エンドポイントには、心筋梗塞以外の心臓合併症（不整脈、心不全、非致死性心停止）の複合が含まれた。 結果：分析対象となった退役軍人1,424人（平均年齢69.9[SD,7.9]歳、男性1,393人[97.8%]、黒人268人[18.8%]、ヒスパニック48人[4.1%]、白人1,071人[75.2%]）のうち、1,297人（91.1%）が血管外科手術を受けた。  輸血戦略間のヘモグロビンの平均差は、無作為化後 5 日目で 2.0 g/dL でした。  自由群の主要アウトカム率は9.1％（670人中61人）だったのに対し、制限群では10.1％（700人中71人）だった（相対リスク、0.90、95％CI、0.65～1.24）。  心筋梗塞を伴わない心臓合併症の二次評価項目は、5つの二次評価項目のうちの1つであり、自由群の患者の5.9%（647人中38人）、制限群の患者の9.9%（678人中67人）で発生した（相対リスク、0.59、99％CI、0.36-0.98）。 結論と関連性：心臓イベントのリスクが高い患者における大規模な血管手術または全身手術後、自由輸血戦略は制限的戦略と比較して90日死亡率または重度虚血転帰率を低下させることはなかった。  治験登録: ClinicalTrials.gov 識別子: NCT03229941。",
       "isNew": false,
       "firstSeen": "2026-12-02"
-    },
-    {
-      "pmid": "42550078",
-      "title": "Residual thromboembolic risk and outcomes of oral anticoagulation discontinuation after atrial fibrillation ablation: a target trial emulation.",
-      "pubDate": "2026-Aug-04",
-      "journal": "Europace : European pacing, arrhythmias, and cardiac electrophysiology : journal of the working groups on cardiac pacing, arrhythmias, and cardiac cellular electrophysiology of the European Society of Cardiology",
-      "journalAbbr": "Europace",
-      "volumeIssuePage": "28(8)",
-      "authors": "Peng X, He L, Wang J, Li S, Li Q, Zhao Z, et al.",
-      "citation": "Peng X, He L, Wang J, Li S, Li Q, Zhao Z, et al.. Residual thromboembolic risk and outcomes of oral anticoagulation discontinuation after atrial fibrillation ablation: a target trial emulation.. Europace. 2026 Aug 04;28(8):. doi: 10.1093/europace/euag197 doi.",
-      "doi": "10.1093/europace/euag197 doi",
-      "url": "https://pubmed.ncbi.nlm.nih.gov/42550078/",
-      "abstract": "AIMS:\nOptimal management of oral anticoagulation (OAC) after atrial fibrillation (AF) ablation remains uncertain. We evaluated thromboembolic and bleeding outcomes associated with OAC discontinuation vs. continuation at a clinically relevant 6-month post-ablation landmark.\n\nMETHODS AND RESULTS:\nThis target trial emulation used data from a multicentre prospective registry in China. Patients with CHA2DS2-VA scores ≥2, no prior thromboembolism, and no atrial arrhythmia recurrence within 6 months after ablation were classified according to OAC discontinuation or continuation at the 6-month landmark. The primary outcome was the composite of stroke, systemic embolism, and major bleeding. Inverse probability weighting was applied, with intention-to-treat as the primary analysis. Among 8339 patients (mean age 68 years; 40.5% women), 4406 discontinued and 3933 continued OAC. The risk of the primary outcome did not differ significantly between groups [weighted hazard ratio (HR) 0.93; 95% CI 0.67-1.29]. Thromboembolic risk was similarly comparable (HR 0.96; 95% CI 0.69-1.35). Clinically relevant non-major bleeding occurred less frequently after OAC discontinuation (HR 0.68; 95% CI 0.47-0.97). Findings were consistent in sensitivity analyses. Annualized thromboembolic rates after discontinuation were <1% in patients with CHA2DS2-VA scores 2-3 but 1.52% in those with scores ≥4.\n\nCONCLUSION:\nAmong patients without prior thromboembolism who remained arrhythmia-free at 6 months after AF ablation, OAC discontinuation was not associated with a difference in the composite outcome of stroke, systemic embolism and major bleeding compared with OAC continuation. Residual risk remained low in patients with CHA2DS2-VA scores 2-3 but exceeded conventional thresholds in those with scores ≥4.",
-      "designRank": 2,
-      "studyTypeLabel": "前向き研究 (Prospective)",
-      "sampleSize": 8339,
-      "isTargetJournal": true,
-      "titleJa": "心房細動アブレーション後の経口抗凝固薬中止の残存血栓塞栓リスクと転帰：目標試験エミュレーション",
-      "summaryJa": "【背景】心房細動（AF）アブレーション後の経口抗凝固療法（OAC）の最適な管理は依然として不確実である。 (前向き研究 (Prospective) / N = 8,339 例)\n【方法と結論】このターゲット試験エミュレーションでは、中国の多施設の前向きレジストリからのデータを使用した。  CHA2DS2-VA スコアが 2 以上で、血栓塞栓症の既往がなく、アブレーション後 6 か月以内に心房性不整脈の再発がない患者は、6 か月目の LA での OAC の中止または継続に従って分類された。\n【結論】血栓塞栓症の既往がなく、AF アブレーション後 6 ヵ月の時点でも不整脈がなかった患者では、OAC の中止は OAC の継続と比較して、脳卒中、全身性塞栓症、大出血の複合転帰に差は認められなかった。",
-      "abstractJa": "目的:\n心房細動（AF）アブレーション後の経口抗凝固療法（OAC）の最適な管理は依然として不確実である。われわれは、臨床的に関連するアブレーション後 6 か月のランドマークでの OAC 中止と継続に関連する血栓塞栓症および出血の転帰を評価した。\n\n【方法と結論】\nこのターゲット試験エミュレーションでは、中国の多施設の将来レジストリからのデータが使用された。 CHA2DS2-VA スコアが 2 以上、血栓塞栓症の既往がなく、アブレーション後 6 か月以内に心房性不整脈の再発がない患者は、6 か月のランドマークでの OAC の中止または継続に従って分類された。主な転帰は、脳卒中、全身性塞栓症、および大出血の複合であった。治療意図を主な分析として、逆確率重み付けが適用された。患者8,339人（平均年齢68歳、女性40.5％）のうち、4,406人がOACを中止し、3,933人がOACを継続した。主要アウトカムのリスクは群間で有意な差はなかった[加重ハザード比(HR) 0.93; 95% CI 0.67-1.29]。血栓塞栓リスクも同様に同等であった（HR 0.96; 95% CI 0.69-1.35）。臨床的に重要ではない出血は、OAC 中止後に発生する頻度が減少した (HR 0.68; 95% CI 0.47-0.97)。感度分析では結果は一貫していた。中止後の年間血栓塞栓率は、CHA2DS2-VA スコアが 2～3 の患者では 1% 未満であったが、スコアが 4 以上の患者では 1.52% であった。\n\n結論:\n血栓塞栓症の既往がなく、AF アブレーション後 6 ヵ月の時点でも不整脈がなかった患者では、OAC の中止は OAC の継続と比較して、脳卒中、全身性塞栓症、および大出血の複合転帰に差は見られなかった。 CHA2DS2-VA スコアが 2 ～ 3 の患者では残留リスクは低いままであったが、スコアが 4 以上の患者では従来の閾値を超えていた。",
-      "isNew": false,
-      "firstSeen": "2026-11-12"
     },
     {
       "pmid": "42488154",
@@ -4436,7 +4412,7 @@
       "titleJa": "ID: 4580925 持続性心房細動に対するノベルスター Apollo マップガイドによるやり直しアブレーションの 12 か月間のリズム結果: 前向き多施設研究",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (前向き研究 (Prospective) / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -8924,7 +8900,7 @@
       "titleJa": "増幅された P 波持続時間により、性別特異的な心房リモデリング表現型全体で PVI のみの反応者を特定しる",
       "summaryJa": "【背景】肺静脈隔離術（PVI）後の転帰は、左心房（LA）リモデリングの性特異的パターンを反映して、心房細動（AF）の女性と男性の間で異なりる。 (観察研究・その他 / N = 278例)\n【方法】私たちは、追加の基質修飾を行わずに初めて全周性 PVI を受けた 278 人の患者 (女性 100 人、男性 178 人) を研究しました。\n【結果】男性の LAV は大きく、女性の LVS は大きく、GMV は低かった。\n【結論】APWD は、男女ともに PVI のみの後の再発を非侵襲的に予測しる",
       "abstractJa": "背景: 肺静脈隔離術(PVI)後の転帰は、心房細動(AF)の女性と男性の間で異なり、左心房(LA)リモデリングの性特異的パターンを反映している。  ただし、侵襲性基質の特性評価は、アブレーション前に日常的に利用できるわけではありません。  心房伝導遅延の非侵襲性マーカーである増幅P波持続時間（APWD）は、心房拡張と低電圧基質の機能的影響を統合し、PVIのみに反応する可能性が高い患者を特定する可能性があります。  目的: APWD が PVI 単独後の不整脈再発を予測し、性特異的な左心房 (LA) リモデリング表現型を反映するかどうかを判断すること。  方法: 追加の基質修飾を行わずに初めて全周性 PVI を受けた 278 人の患者 (女性 100 人、男性 178 人) を研究しました。 洞調律中に高密度 LA 電圧マッピングが実行されました。  CARTO 由来の LA 体積 (LAV)、全平均双極性電圧 (GMV)、および低電圧基質 (LVS) を定量化しました。  APWD は、PVI の前にデジタル増幅された 12 誘導心電図から測定されました。  結果: 男性の LAV が大きかったのに対し、女性の LVS は大きく、GMV は低かった。  APWDは男女間で同様でした。  24か月時点での不整脈のない生存率は女性の方が低かった。  APWD は男女ともに再発を予測しました。  男性の場合、APWD 値 140 ～ 150、160 ～ 170、および 180 ～ 190 ミリ秒は、推定不整脈なし生存率の約 75%、50%、および 25% に相当します。  女性の場合、対応する APWD 範囲は 130 ～ 140、160 ～ 170、および 180 ～ 190 ミリ秒でした。 これらの APWD に基づくリスク勾配は、さまざまな性別階層化侵襲性リモデリング パターンと並行して観察され、男性では心房拡張、女性では低電圧基質の予後との関連性が高くなりました。  結論: APWD は、男女ともに PVI のみの後の再発を非侵襲的に予測します。  侵襲的リモデリングは性別によって異なりますが、APWD は PVI 後の調律結果を個別に推定するための共通のマーカーを提供し、PVI のみに反応する人の特定に役立つ可能性があります。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -9364,7 +9340,7 @@
       "titleJa": "心房細動アブレーション後の左心房石灰化は、その後の心不全入院と関連している",
       "summaryJa": "【背景】心房細動（AF）におけるアブレーション後の左心房石灰化（LAC）の予測因子と臨床的意義は依然として不明である。 (観察研究・その他 / N = 231例)\n【方法】私たちは、中央値 8.1 年にわたって高周波 AF アブレーションとフォローアップ CT を受けた 231 人の患者を分析しました。\n【結果】アブレーション後の LAC は、術後中央値 6.7 年で 71 人の患者 (30.7%) で検出され、主に外側僧帽弁輪 (44.6%) と前壁 (14.6%) で検出された。\n【結論】アブレーション後 LAC は、拡張した心房における広範なアブレーションによって引き起こされる後天的な構造変化であり、進行性心房疾患のマーカーとして、その後の HF 入院のリスク増加…",
       "abstractJa": "背景: 心房細動（AF）におけるアブレーション後の左心房石灰化（LAC）の予測因子と臨床的意義は依然として不明である。  私たちは、アブレーション後の LAC の決定要因と心不全 (HF) 入院との関連性を調査しました。  方法：高周波AFアブレーションと追跡CTを中央値8.1年間受けた231人の患者を分析した。  LAC の決定要因は、多変数ロジスティック回帰を使用して評価されました。  不滅の時間バイアスを防ぐために、Simon-Makuch 法と多変数時間依存 Cox モデルを使用して、アブレーション後の LAC とその後の HF 入院との関連性を評価しました。 結果: アブレーション後の LAC は、術後中央値 6.7 年で 71 人の患者 (30.7%) で検出され、主に外側僧帽弁輪 (44.6%) と前壁 (14.6%) で検出されました。  多変量ロジスティック回帰において、左心房径 > 50 mm (調整オッズ比 [aOR] 4.36、95% CI 1.69-11.25、= 0.002)、肺静脈外アブレーション (aOR 2.49、95% CI 1.11-5.58、= 0.027)、およびアブレーションの繰り返し (≧ 2 セッション: aOR 2.05、95% CI 1.00-4.19、= 0.050) は、LAC の発症を独立して予測しました。  LAC後の状態は、HF無入院生存率が有意に低いことを示しました（Simon-Makuch < 0.001）。 多変量時間依存性 Cox モデリングでは、不整脈の再発、年齢、駆出率、および重度の左心房拡張を調整した後でも、アブレーション後の LAC は HF 入院と独立した関連性を維持しました (調整後ハザード比 3.21、95% CI 1.18-8.72 = 0.022)。  結論: アブレーション後の LAC は、拡張した心房における広範なアブレーションによって引き起こされる後天的な構造変化であり、進行性心房疾患のマーカーとして、その後の HF 入院のリスク増加と独立して関連しています。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -9892,7 +9868,7 @@
       "titleJa": "一次予防植込み型除細動器を使用した日本人心不全患者における左室駆出率の改善と長期予後：J-Prime ICD 研究の分析",
       "summaryJa": "【背景】一次予防植込み型除細動器（ICD）植込み後の左室駆出率（LVEF）改善の長期予後および不整脈への影響は、日本では依然として不明である。 (観察研究・その他 / N = 165例)\n【方法】私たちは、日本の心臓デバイス治療レジストリを使用して、2011年から2022年の間に初めて一次予防ICD植込み術を受けた心不全患者を分析した。\n【結果】165 人の患者のうち、39 人 (24%) が LVEF の改善を示しました。\n【結論】一次予防植込み型除細動器（ICD）植込み後の左心室駆出率（LVEF）の改善については、日本では依然として不明である",
       "abstractJa": "要旨 背景 一次予防植込み型除細動器（ICD）植込み後の左心室駆出率（LVEF）改善の長期予後および不整脈への影響は、日本では依然として不明である。  1 年時点でのLVEFの改善が長期生存、心不全（HF）入院、適切なICDショックと関連しているかどうかを評価した。                       方法 日本の心臓デバイス治療レジストリを使用して、2011 年から 2022 年の間に初めて一次予防 ICD 植込み術を受けた心不全患者を分析した。ベースライン LVEF < 40% でペアの 1 年心エコー検査を受けた患者では、LVEF の改善は 40% 以上の回復と定義された。 1年ランドマークアプローチとCoxモデルを使用して、全死因死亡または心不全入院（主要評価項目）と、心室頻拍または細動に対する最初の適切なショック（副次評価項目）を比較した。                       結果 165 人の患者のうち、39 人 (24%) が LVEF の改善を示しました。  1年のランドマークから中央値3.5 年にわたって、改善群は主要評価項目（ハザード比[HR] 0.23、95%信頼区間[CI] 0.08-0.65; p = 0.002）、全死因死亡率（HR 0.16、95% CI）の割合が有意に低かった。 0.04～0.66）、心不全による入院（HR 0.22、95% CI 0.07～0.70）。 この利点は、年齢、性別、虚血性病因、ベースライン LVEF、B 型ナトリウム利尿ペプチドの調整後も持続しました (調整後 HR 0.28、95% CI 0.10 ～ 0.81)。  適切な ICD ショック率には差はありませんでした (HR 0.74、95% CI 0.20 ～ 2.65)。                       結論 一次予防 ICD を有する日本人の心不全患者では、1 年後に LVEF が 40% 以上に改善すると、生存率が大幅に向上し、心不全による入院がなくなるサブグループが特定されました。適切な ICD ショックは、LVEF が改善した患者と改善しなかった患者の間で有意な差はありませんでした。                       治験登録 UMIN 臨床試験登録 UMIN000051757 ( https://www.umin.ac.jp/ctr/ )",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -11326,6 +11302,28 @@
       "firstSeen": "2026-11-12"
     },
     {
+      "pmid": "doi_10.1161_circep.125.014367",
+      "title": "Effects of Septal Scar on the Clinical Outcomes of LBBAP in Nonischemic Cardiomyopathy",
+      "pubDate": "2026-Dec-04",
+      "journal": "Circulation. Arrhythmia and electrophysiology",
+      "journalAbbr": "Circ Arrhythm Electrophysiol",
+      "volumeIssuePage": "Ahead of Print",
+      "authors": "Subramanian M, Manukonda R, Gollapally DS, Bootla D, Soorampally V, Yalagudri S, et al.",
+      "citation": "Subramanian M, Manukonda R, Gollapally DS, Bootla D, Soorampally V, Yalagudri S, et al.. Effects of Septal Scar on the Clinical Outcomes of LBBAP in Nonischemic Cardiomyopathy. Circ Arrhythm Electrophysiol. 2026 Dec 04; doi: 10.1161/circep.125.014367.",
+      "doi": "10.1161/circep.125.014367",
+      "url": "https://doi.org/10.1161/circep.125.014367",
+      "abstract": "BACKGROUND:\nLeft bundle branch area pacing is an emerging alternative for cardiac resynchronization therapy. The objective of this study was to determine the impact of scar distribution, cause, and role of conduction system capture (CSC) on clinical outcomes of patients with nonischemic cardiomyopathy undergoing left bundle branch area pacing.\n                     METHODS:\nPatients with nonischemic cardiomyopathy (left ventricular ejection fraction &lt;35% and left bundle branch block) who underwent cardiac magnetic resonance imaging were included. Echocardiographic response was defined as a &gt;10% improvement in left ventricular ejection fraction at 6 months. The primary end point was a composite of heart failure hospitalization and ventricular arrhythmias during follow-up. Secondary end points included echocardiographic response, loss and complete loss of CSC.\n                     RESULTS:\n                      Among 96 patients (mean age, 61.1±8.3 years) 61% were male. Mean follow-up was 33.6±6.7 months. Septal scar was present in 22 (22.9%, Group I), with an average septal late gadolinium enhancement of 8.8±4.2%. Patients without a septal scar (77.1%, Group II) had a narrower paced QRS duration (109.8±15.6 versus 119.9±19.6 ms;\n                      P\n                      =0.029) and higher echocardiographic response (77.0% versus 54.5%;\n                      P\n                      =0.031) at 6 months. Heart failure hospitalization/ventricular arrhythmias were significantly more frequent in Group I versus Group II (27.3% versus 2.7%;\n                      P\n                      =0.001). Loss and complete loss of CSC (18.2% versus 4.1%;\n                      P\n                      =0.033) and (4.5% versus 0%;\n                      P\n                      =0.068), respectively, were high in Group I. Patients with transmural septal scars had a higher incidence of the primary end point (62.5% versus 14.3%;\n                      P\n                      =0.006), lower echocardiographic response (25% versus 71.4%;\n                      P\n                      =0.040), and increased loss of CSC (50% versus 0%;\n                      P\n                      =0.004) compared with those with mid-myocardial/endocardial scars. Higher scar burden (&gt;10% late gadolinium enhancement) was also noted in 8 Group I patients (36.4%). Causes of scar included cardiac sarcoidosis (35%), idiopathic (25%), genetic cardiomyopathies (25%), and cardiac tuberculosis (15%).\n                     CONCLUSIONS:\nPresence of a septal scar is associated with worse clinical outcomes and increased loss of CSC in nonischemic cardiomyopathy. Transmural scars and higher scar burden (&gt;10% late gadolinium enhancement) were linked to reduced echocardiographic improvement. These results highlight the need for detailed scar assessment to better predict response and guide therapy in this population.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 96,
+      "isTargetJournal": true,
+      "titleJa": "非虚血性心筋症におけるLBBAPの臨床転帰に対する中隔瘢痕の影響",
+      "summaryJa": "【背景】左脚枝領域ペーシングは、心臓再同期療法の新たな代替手段である。 (観察研究・その他 / N = 96例)\n【方法】心臓磁気共鳴画像法を受けた非虚血性心筋症（左心室駆出率<35%および左脚ブロック）の患者が含まれていた。\n【結果】96人の患者(平均年齢、61.1±8.3歳)のうち、61%が男性であった。\n【結論】非虚血性心筋症では、中隔瘢痕の存在は臨床転帰の悪化とCSC損失の増加に関連している",
+      "abstractJa": "背景: 左脚枝領域ペーシングは、心臓再同期療法の新たな代替手段です。  この研究の目的は、左脚領域ペーシングを受けている非虚血性心筋症患者の臨床転帰に対する、瘢痕の分布、原因、および伝導系捕捉（CSC）の役割の影響を判断することでした。                       方法：心臓磁気共鳴画像検査を受けた非虚血性心筋症（左心室駆出率<35%および左脚ブロック）の患者が含まれた。  心エコー検査の反応は、6 か月後の左心室駆出率の >10% 改善として定義されました。  主要評価項目は、心不全による入院と追跡調査中の心室性不整脈の組み合わせでした。 二次評価項目には、心エコー検査の反応、CSC の喪失および完全な喪失が含まれていました。                       結果: 96 人の患者 (平均年齢、61.1±8.3 歳) のうち、61% が男性でした。  平均追跡期間は33.6±6.7ヶ月でした。  中隔瘢痕は 22 人 (22.9%、グループ I) に存在し、平均中隔後期ガドリニウム増強率は 8.8±4.2% でした。  中隔瘢痕のない患者（77.1%、グループ II）は、6 か月時点でペース QRS 持続時間が短く（109.8±15.6 対 119.9±19.6 ミリ秒、P = 0.029）、心エコー検査の反応が高かった（77.0% 対 54.5%、P = 0.031）。 心不全入院/心室不整脈は、グループ I 対グループ II で有意に高頻度でした (27.3% 対 2.7%; P =0.001)。  CSCの喪失および完全喪失（18.2%対4.1%; P = 0.033）および（4.5%対0%; P = 0.068）は、それぞれグループIで高かった。 経壁中隔瘢痕のある患者は、中間心筋/心内膜瘢​​痕のある患者と比較して、主要エンドポイントの発生率が高く（62.5％対14.3％、P＝0.006）、心エコー検査の反応が低く（25％対71.4％、P＝0.040）、CSCの損失が増加していた（50％対0％、P＝0.004）。  より高い瘢痕負担（10%超の後期ガドリニウム増強）も、8人のグループI患者（36.4%）で認められた。  瘢痕の原因には、心臓サルコイドーシス (35%)、特発性 (25%)、遺伝性心筋症 (25%)、および心臓結核 (15%) が含まれます。 結論：中隔瘢痕の存在は、非虚血性心筋症における臨床転帰の悪化とCSC損失の増加に関連している。  貫壁瘢痕およびより高い瘢痕負荷（10%超の後期ガドリニウム増強）は、心エコー検査の改善低下と関連していた。  これらの結果は、この集団における反応をより適切に予測し、治療を導くための詳細な瘢痕評価の必要性を強調しています。",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
+    },
+    {
       "pmid": "42518667",
       "title": "Association Between Inferior Vena Cava Location and the Number of Deployments of a Leadless Pacemaker.",
       "pubDate": "2026-Jul-19",
@@ -12558,28 +12556,6 @@
       "firstSeen": "2026-11-12"
     },
     {
-      "pmid": "42217595",
-      "title": "Determinants and outcomes of late electrical storm in patients supported by left ventricular assist device.",
-      "pubDate": "2026-May-30",
-      "journal": "Heart rhythm",
-      "journalAbbr": "Heart Rhythm",
-      "volumeIssuePage": "23(11):e2893-e2903",
-      "authors": "Cherbi M, Groussin P, Galand V, Flecher E, Bode K, Efimova E, et al.",
-      "citation": "Cherbi M, Groussin P, Galand V, Flecher E, Bode K, Efimova E, et al.. Determinants and outcomes of late electrical storm in patients supported by left ventricular assist device.. Heart Rhythm. 2026 May 30;23(11):e2893-e2903. doi: 10.1016/j.hrthm.2026.05.046 doi.",
-      "doi": "10.1016/j.hrthm.2026.05.046 doi",
-      "url": "https://pubmed.ncbi.nlm.nih.gov/42217595/",
-      "abstract": "BACKGROUND:\nAlthough ventricular arrhythmias (VAs) are frequent after left ventricular assist device (LVAD) implantation, the characteristics and prognostic significance of late electrical storm (ES) remain incompletely understood.\n\nOBJECTIVE:\nThis study aimed to assess the incidence and clinical impact of late ES in LVAD recipients.\n\nMETHODS:\nThis international, multicenter, retrospective study included 1151 LVAD recipients implanted between 2006 and 2019. Late ES was defined as ≥ 3 sustained VA episodes within 24 hours occurring beyond 30 days after implantation. The primary outcome was 5-year all-cause mortality. The secondary endpoint was 5-year cardiac mortality.\n\nRESULTS:\nLate ES occurred in 49 patients (4.3%), with a median onset at 9.2 months after implantation. Patients with late ES experienced significantly higher 5-year all-cause mortality (adjusted hazard ratio [aHR] 2.87 [1.81-4.54]; P < .01) and cardiac mortality (aHR 3.47 [2.14-5.62]; P < .01). Notably, late VA without ES showed no prognostic impact. Multivariable analysis identified 4 independent predictors of late ES: left ventricular end-diastolic diameter of ≥80 mm before LVAD implantation (aHR 2.47 [1.29-4.87]), nonischemic cardiomyopathy (aHR 2.20 [1.10-4.40]), history of VAs (aHR 2.35 [1.27-4.32]), and implantable cardioverter-defibrillator before LVAD implantation (aHR 4.80 [1.12-20.85]). The late ES-LVAD score, based on these variables, demonstrated good discrimination (C-statistic 0.76) and stratified patients into low- (score 0-1), intermediate- (score 2-3), and high-risk groups (score 4-5), with corresponding late ES rates of 1.0%, 3.9%, and 7.8%.\n\nCONCLUSION:\nLate ES, but not isolated late VAs, is independently associated with substantially worse long-term outcomes in LVAD recipients. The late ES-LVAD score enables practical risk stratification, facilitating targeted therapeutic interventions in high-risk patients.",
-      "designRank": 3,
-      "studyTypeLabel": "観察研究・その他",
-      "sampleSize": 49,
-      "isTargetJournal": true,
-      "titleJa": "左心室補助装置によってサポートされている患者における後期電気的嵐の決定要因と結果",
-      "summaryJa": "【背景】左心室補助装置（LVAD）植込み後に心室不整脈（VA）は多発するが、晩期電気的嵐（ES）の特徴と予後意義は依然として不明（観察研究・その他 / N = 49例）\n【方法】この国際多施設後ろ向き研究には、2006年から2019年の間に移植されたLVADレシピエント1151人が含まれていた。\n【結果】後期ESは49人の患者(4.3%)で発生し、発症中央値は移植後9.2か月であった。\n【結論】後期 ES は、単独の後期 VA ではなく、独立して、LVAD レシピエントの実質的に悪い長期転帰と関連している。",
-      "abstractJa": "背景:\n心室不整脈（VA）は左心室補助装置（LVAD）植込み後に頻繁に発生するが、遅発性電気嵐（ES）の特徴と予後的重要性は依然として不完全に理解されている。\n\n目的:\nこの研究は、LVADレシピエントにおける後期ESの発生率と臨床的影響を評価することを目的としていた。\n\n方法:\nこの国際的な多施設共同後ろ向き研究には、2006年から2019年の間に移植されたLVADレシピエント1,151人が含まれていた。後期ESは、移植後30日を超えて発生する24時間以内の3回以上の持続的なVAエピソードとして定義された。主要アウトカムは5年全死因死亡率であった。二次評価項目は5年心臓死亡率であった。\n\n結果:\n後期 ES は 49 人の患者 (4.3%) で発生し、発症中央値は移植後 9.2 か月であった。後期ES患者では、5年全死因死亡率（調整ハザード比[aHR] 2.87 [1.81-4.54]; P < 0.01）および心臓死亡率（aHR 3.47 [2.14-5.62]; P < 0.01）が有意に高かった。特に、ESを伴わない後期VAは予後への影響を示さなかった。多変量解析により、後期ESの4つの独立した予測因子が特定された：LVAD移植前の左心室拡張末期径80mm以上（aHR 2.47 [1.29-4.87]）、非虚血性心筋症（aHR 2.20 [1.10-4.40]）、VAの既往（aHR 2.35 [1.27-4.32]）、移植可能LVAD 植込み前の除細動器 (aHR 4.80 [1.12-20.85])。これらの変数に基づく後期 ES-LVAD スコアは、良好な識別 (C 統計 0.76) を示し、患者を低リスク群 (スコア 0 ～ 1)、中間リスク群 (スコア 2 ～ 3)、および高リスク群 (スコア 4 ～ 5) に層別化し、対応する後期 ES 率は 1.0%、3.9%、および 7.8% であった。\n\n結論:\n後期 ES は、孤立した後期 VA ではなく、独立して、LVAD レシピエントにおける実質的に悪い長期転帰と関連している。後期 ES-LVAD スコアにより、実際的なリスク層別化が可能になり、高リスク患者に対する標的を絞った治療介入が容易になりる。",
-      "isNew": false,
-      "firstSeen": "2026-11-12"
-    },
-    {
       "pmid": "43018533",
       "title": "Association of Left Ventricular Epicardial Adipose Tissue and Lipomatous Metaplasia With Ventricular Tachycardia Circuitry and Recurrence Following Ablation in Patients With Non-Ischemic Cardiomyopathy.",
       "pubDate": "2026-Nov-03",
@@ -12732,6 +12708,28 @@
       "abstractJa": "背景:\n心室頻拍 (VT) 回路を特徴付けるために、3 次元双曲面モデルが提案されている。我々は、虚血性心筋症におけるVT回路に関与する、後期ガドリニウム増強心血管磁気共鳴に由来する生存回廊の幾何学的特徴を特徴づけようと努めた。\n\n方法:\nこの後ろ向きコホート研究では、2018年11月から2024年5月の間に最初のVTアブレーションの前に心血管磁気共鳴を受けた虚血性心筋症患者を分析した。後期ガドリニウム増強画像上の梗塞組織を横断する生存可能なコリドーは、エントレインメント/ペースマッピングによって特定されたVTコリドーの入口および出口部位の座標と同時記録された。 VT 通路の形状 (双曲面、漏斗、または円柱) の普及率、通路口の角度、幅、長さ、厚さ、体積、および処置中にアクセスするチャンバーからのアクセスのしやすさを測定した。\n\n結果:\nコホートには46人の患者（95.4％が男性、68±8歳）が含まれていた。 45 人の患者の廊下口に登録された 125 の VT 出口部位のうち、中央廊下は主に双曲線形状 (93.6%) を示し、4.8% は漏斗形状、1.6% は円筒形状を示した。 5 人の患者の廊下口に登録された 11 の VT 入口部位のうち、すべての中央廊下が双曲線形状を示した。 VT 出口における廊下口の平均角度は、反対側の口の角度よりも有意に大きかった (平均±SD、102.8°±34.1° 対 83.2°±29.5°; < 0.001)。\n\n結論:\n後期ガドリニウム増強磁気共鳴画像から得られ、マッピングによって検証された虚血性心筋症患者の VT コリドーのほとんどは双曲面であったが、漏斗や円柱の形状も見られた。中央の双曲線は、入口よりも出口の方が大きな開口角度を示す。",
       "isNew": false,
       "firstSeen": "2026-11-12"
+    },
+    {
+      "pmid": "43132202",
+      "title": "Benchmarking Ventricular Fibrillation Detection Across Implantable Cardioverter Defibrillators Using Human Signal Injection.",
+      "pubDate": "2026-Dec-03",
+      "journal": "Heart rhythm",
+      "journalAbbr": "Heart Rhythm",
+      "volumeIssuePage": "",
+      "authors": "Strik M, Ploux S, Dubois R, Tixier R, van Krimpen L, Monkhouse C, et al.",
+      "citation": "Strik M, Ploux S, Dubois R, Tixier R, van Krimpen L, Monkhouse C, et al.. Benchmarking Ventricular Fibrillation Detection Across Implantable Cardioverter Defibrillators Using Human Signal Injection.. Heart Rhythm. 2026 Dec 03;:. doi: 10.1016/j.hrthm.2026.10.073 doi.",
+      "doi": "10.1016/j.hrthm.2026.10.073 doi",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43132202/",
+      "abstract": "BACKGROUND:\nUndersensing of true ventricular fibrillation (VF) is rarely observable clinically and remains poorly characterized.\n\nOBJECTIVE:\nWe developed a standardized human-signal injection benchmark to compare VF detection performance across contemporary implantable cardioverter-defibrillators (ICDs).\n\nMETHODS:\nVF electrograms (≥10 s) from 45 patients were recorded from endocardial catheters during ventricular ablation and injected into ICDs from Abbott, Biotronik, Boston Scientific, Medtronic, and MicroPort using a CompactDAQ interface. Each signal was replayed at three amplitudes (100%, 50%, 10%) under two programming schemes: a comparable VF zone (185-188 bpm) and guideline-recommended settings. Outcomes included VF detection, corrected time-to-diagnosis (Adj-TTD), undersensed cycles per second (US/s), and long cycles per second (LC/s). Across 1350 injections (45 patients x 5 vendors x 3 gains x 2 VF zones), VF detection was 100% at physiologic signal amplitudes (100% and 50%) but declined at 10%.\n\nRESULTS:\nMicroPort achieved the shortest Adj-TTD across gains and programming modes (global p<0.001) and maintained stable performance as signal amplitude decreased. Medtronic showed low undersensing and long-cycle burden at full amplitude, whereas Abbott and Biotronik exhibited intermediate performance. Boston Scientific demonstrated prolonged detection under duration-based programming, particularly at higher VF thresholds. Between-vendor differences widened markedly at low amplitudes, identifying sensing robustness as the dominant determinant of VF detection.\n\nCONCLUSION:\nUsing real human VF electrograms injected under identical conditions, this benchmark reveals cross-vendor variability in VF detection. All devices detected VF at physiological amplitudes; MicroPort maintained robust VF recognition during low-amplitude stress testing.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 45,
+      "isTargetJournal": true,
+      "titleJa": "人間の信号注入を使用した植込み型除細動器の心室細動検出のベンチマーク",
+      "summaryJa": "【背景】真の心室細動 (VF) の過小感知は臨床的に観察されることはほとんどなく、特徴が十分に解明されていないままである。 (観察研究・その他 / N = 45例)\n【方法】45 人の患者の VF 心電図 (10 秒以上) は、心室アブレーション中に心内膜カテーテルから記録され、CompactDAQ インターフェイスを使用して Abbott、…\n【結果】MicroPort は、ゲインとプログラミング モード全体で最短の Adj-TTD (グローバル p<0.001) を達成し、信号振幅が減少しても安定したパフォーマンスを維持しました。\n【結論】このベンチマークは、同一条件下で注入された実際の人間の VF 心電図を使用して、VF 検出におけるベンダー間のばらつきを明らかにしる",
+      "abstractJa": "背景: 真の心室細動 (VF) の過小感知は臨床的に観察されることはほとんどなく、特徴が十分に解明されていないままです。  目的: 最新の植込み型除細動器 (ICD) の VF 検出性能を比較するために、標準化された人体信号注入ベンチマークを開発しました。  方法: 45 人の患者の VF 心電図 (10 秒以上) を心室アブレーション中に心内膜カテーテルから記録し、CompactDAQ インターフェイスを使用して Abbott、Biotronik、Boston Scientific、Medtronic、MicroPort の ICD に注入しました。  各信号は、同等の VF ゾーン (185 ～ 188 bpm) とガイドライン推奨設定の 2 つのプログラミング スキームの下で 3 つの振幅 (100%、50%、10%) で再生されました。 結果には、VF 検出、修正診断時間 (Adj-TTD)、過小評価された 1 秒あたりのサイクル数 (US/s)、および 1 秒あたりの長いサイクル数 (LC/s) が含まれます。  1,350 回の注射 (45 人の患者 x 5 ベンダー x 3 ゲイン x 2 VF ゾーン) 全体で、VF 検出は生理学的信号振幅 (100% および 50%) で 100% でしたが、10% で低下しました。  結果: MicroPort は、ゲインとプログラミング モード全体で最短の Adj-TTD (グローバル p<0.001) を達成し、信号振幅が減少しても安定したパフォーマンスを維持しました。  メドトロニックは、全振幅で低いアンダーセンシングと長いサイクル負荷を示しましたが、アボットとバイオトロニックは中間のパフォーマンスを示しました。  ボストン・サイエンティフィック社は、特に高い VF 閾値において、継続時間ベースのプログラミングの下で​​検出が延長されることを実証しました。 ベンダー間の差は低振幅で著しく拡大し、センシングの堅牢性が VF 検出の主要な決定要因であることが判明しました。  結論: 同一条件下で注入された実際の人間の VF 心電図を使用したこのベンチマークは、VF 検出におけるベンダー間のばらつきを明らかにします。  すべてのデバイスは生理学的振幅で VF を検出しました。 MicroPort は、低振幅ストレス テスト中に堅牢な VF 認識を維持しました。",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
     },
     {
       "pmid": "43116507",
@@ -14736,6 +14734,28 @@
       "firstSeen": "2026-12-02"
     },
     {
+      "pmid": "43132206",
+      "title": "Evaluating Structural and Functional Implications of RFA Scar Homogenization Treatment in a Swine Model of Ischemic Ventricular Tachycardia (VT) Using Native T1-weighted (NT1) and Late Gadolinium Enhancement (LGE) MRI.",
+      "pubDate": "2026-Dec-03",
+      "journal": "Heart rhythm",
+      "journalAbbr": "Heart Rhythm",
+      "volumeIssuePage": "",
+      "authors": "Escartin T, Sheagren C, Terricabras M, Cheung CC, Patel J, Krahn P, et al.",
+      "citation": "Escartin T, Sheagren C, Terricabras M, Cheung CC, Patel J, Krahn P, et al.. Evaluating Structural and Functional Implications of RFA Scar Homogenization Treatment in a Swine Model of Ischemic Ventricular Tachycardia (VT) Using Native T1-weighted (NT1) and Late Gadolinium Enhancement (LGE) MRI.. Heart Rhythm. 2026 Dec 03;:. doi: 10.1016/j.hrthm.2026.11.050 doi.",
+      "doi": "10.1016/j.hrthm.2026.11.050 doi",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43132206/",
+      "abstract": "BACKGROUND:\nMicrovascular obstruction (MVO) determined by late gadolinium enhancement (LGE) is currently the best imaging indicator of acute radiofrequency ablation (RFA) in ischemia-related ventricular tachycardia (VT). Non-contrast or native T1w MRI (NT1) has been shown to accurately characterize lethal thermal injury. However, most studies used NT1 and LGE MRI to investigate focal RFA lesions, which does not reflect clinical ablation methods.\n\nOBJECTIVE:\nUse 3D NT1 and LGE MRI to assess the predicted chronic changes of fibrosis volume indicated by MRI against VT inducibility in infarcted swine hearts.\n\nMETHODS:\nNT1 and LGE follow-up MRI were performed less than 72 hours and 4-6 weeks after ablation to measure acute NT1 and acute MVO volumes for comparison with fibrosis extent at the chronic phase. Ablation-induced fibrosis was determined as the difference in dense scar volume between 4-6 weeks and pre-ablation 3D LGE images. Predicted chronic scar maps were created by combining the pre-ablation scar maps with the manually segmented acute NT1 and MVO lesions. VT inducibility was performed at the chronic stage for comparison against predicted chronic scar maps.\n\nRESULTS:\nIn N = 12 animals, the acute NT1 lesion volume showed a strong positive correlation with the acute MVO volume. No statistically significant differences were shown between mean ablation-induced fibrosis and mean acute NT1 volume. NT1 predicted scar maps demonstrated better agreement with chronic VT inducibility status compared to MVO predicted scar maps.\n\nCONCLUSION:\nNT1 MRI provides a non-contrast imaging method to evaluate structural and func-tional implications of scar homogenization by RFA therapy in the infarcted swine heart.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 12,
+      "isTargetJournal": true,
+      "titleJa": "ネイティブ T1 強調 (NT1) および遅発ガドリニウム増強 (LGE) MRI を使用した虚血性心室頻拍 (VT) のブタモデルにおける RFA 瘢痕均質化治療の構造的および機能的意味の評価",
+      "summaryJa": "【背景】遅発ガドリニウム増強（LGE）によって決定される微小血管閉塞（MVO）は、現在、虚血関連心室頻拍（VT）における急性高周波アブレーション（RFA）の最良の画像指標である。 (観察研究・その他 / N = 12例)\n【方法】慢性期の線維症の程度と比較するために、急性 NT1 および急性 MVO 体積を測定するために、アブレーション後 72 時間未満および 4 ～ 6 週間後に NT1 および…\n【結果】N = 12 匹の動物では、急性 NT1 病変体積は急性 MVO 体積と強い正の相関を示しました。\n【結論】NT1 MRI は、梗塞したブタ心臓における RFA 療法による瘢痕均質化の構造的および機能的意味を評価するための非造影画像法を提供しる",
+      "abstractJa": "背景: 遅発ガドリニウム増強（LGE）によって判定される微小血管閉塞（MVO）は、現在、虚血関連心室頻拍（VT）における急性高周波アブレーション（RFA）の最良の画像指標である。  非造影またはネイティブ T1w MRI (NT1) は、致命的な熱傷害を正確に特徴付けることが示されています。  しかし、ほとんどの研究では局所 RFA 病変を調査するために NT1 および LGE MRI が使用されており、臨床的アブレーション方法は反映されていません。  目的: 3D NT1 および LGE MRI を使用して、梗塞したブタ心臓における VT 誘導性に対する MRI によって示される線維化量の予測される慢性変化を評価します。 方法：慢性期の線維症の程度と比較するために、急性NT1および急性MVO体積を測定するために、アブレーション後72時間以内および4～6週間以内にNT1およびLGE追跡MRIを実施した。  アブレーション誘発性線維症は、4 ～ 6 週間とアブレーション前の 3D LGE 画像の間の密な瘢痕体積の差として決定されました。  予測慢性瘢痕マップは、アブレーション前の瘢痕マップと手動でセグメント化された急性 NT1 および MVO 病変を組み合わせることによって作成されました。  予測された慢性瘢痕マップと比較するために、慢性期で VT 誘発性を実行しました。  結果: N = 12 匹の動物において、急性 NT1 病変体積は急性 MVO 体積と強い正の相関を示しました。 平均アブレーション誘発性線維症と平均急性 NT1 体積との間に統計的に有意な差は示されませんでした。  NT1 予測瘢痕マップは、MVO 予測瘢痕マップと比較して、慢性 VT 誘発状態とのより良い一致を示しました。  結論: NT1 MRI は、梗塞したブタ心臓における RFA 療法による瘢痕均質化の構造的および機能的意味を評価するための非造影画像法を提供します。",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
+    },
+    {
       "pmid": "42491663",
       "title": "Divergent Atrial Transcriptomic Signatures in Diabetic and Nondiabetic Atrial Fibrillation.",
       "pubDate": "2026-Jul-17",
@@ -15396,6 +15416,28 @@
       "firstSeen": "2026-11-12"
     },
     {
+      "pmid": "43134060",
+      "title": "Extravascular Implantable Cardioverter Defibrillator in patients with Hypertrophic Cardiomyopathy Feasibility and mid-term follow up of a multicenter experience.",
+      "pubDate": "2026-Dec-04",
+      "journal": "Europace : European pacing, arrhythmias, and cardiac electrophysiology : journal of the working groups on cardiac pacing, arrhythmias, and cardiac cellular electrophysiology of the European Society of Cardiology",
+      "journalAbbr": "Europace",
+      "volumeIssuePage": "",
+      "authors": "Gasperetti A, Biffi M, Breitenstein A, Quaranta A, Schiavone M, Graup V, et al.",
+      "citation": "Gasperetti A, Biffi M, Breitenstein A, Quaranta A, Schiavone M, Graup V, et al.. Extravascular Implantable Cardioverter Defibrillator in patients with Hypertrophic Cardiomyopathy Feasibility and mid-term follow up of a multicenter experience.. Europace. 2026 Dec 04;:. doi: 10.1093/europace/euag343 doi.",
+      "doi": "10.1093/europace/euag343 doi",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43134060/",
+      "abstract": "BACKGROUND:\nThe extravascular (EV) implantable cardioverter defibrillator (ICD) is a novel device that combines many of the advantages of both subcutaneous and transvenous ICDs. Its effectiveness in patients with hypertrophic cardiomyopathy (HCM) is unknown.\n\nOBJECTIVES:\nTo report real-world data on the effectiveness of EV-ICD in patients with HCM.\n\nMETHODS:\nPatients with HCM undergoing EV-ICD placement from 9 institutions were enrolled in the study. Baseline, procedural characteristics, and device-related outcomes (cardioversion rate during defibrillation testing (DFT), appropriate shocks, and inappropriate shocks) were collected and reported.\n\nRESULTS:\n57 patients with HCM (43.4±16.3 years, 54.5% male) underwent attempted EV-ICD placement. Procedural time was 71 [60-90] mins. Fifty-four patients underwent DFT. During first DFT, the rate of successful cardioversion was 85.2% (46/54). Of the 8 patients failing initial DFT, 7 achieved cardioversion after increase in output (n=5), inversion in polarity (n=1) or lead repositioning (n=1). Overall, DFT cardioversion rate was 98.2%. One patient with severe septal hypertrophy failed multiple DFTs and instead underwent subcutaneous ICD placement (overall success for EV-ICD in 56/57 pts). During 10.0 [7.1-14.5] months of follow-up after EV-ICD implantation, 9 appropriate therapies (n=3 ATP only; n=6 ATP + Shock) were observed. ICD interventions resolved all arrhythmic events. One inappropriate shock was observed, due to P-wave oversensing.\n\nCONCLUSIONS:\nThis real-world data reports high cardioversion rates during DFT and from appropriate therapies in HCM patients undergoing EV-ICD, supporting the role of EV-ICD for prevention of sudden death in this population.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 5,
+      "isTargetJournal": true,
+      "titleJa": "肥大型心筋症患者における血管外植込み型除細動器の実現可能性と多施設での経験の中期追跡調査",
+      "summaryJa": "【背景】血管外 (EV) 植込み型除細動器 (ICD) は、皮下 ICD と経静脈 ICD の両方の利点の多くを組み合わせた新しいデバイスである。その有効性は、 (観察研究・その他 / N = 5例)\n【方法】9つの施設からEV-ICD留置を受けているHCM患者が研究に登録された。\n【結果】57 人の HCM 患者（43.4±16.3 歳、54.5% 男性）が EV-ICD の留置を試みられました。\n【結論】この現実世界のデータは、EV-ICD を受けている HCM 患者における DFT 中および適切な治療による高い電気的ディオバージョン率を報告しており、この集団における突然死の予防に…",
+      "abstractJa": "背景: 血管外 (EV) 植込み型除細動器 (ICD) は、皮下 ICD と経静脈 ICD の両方の利点の多くを組み合わせた新しいデバイスです。  肥大型心筋症（HCM）患者に対するその有効性は不明です。  目的: HCM 患者における EV-ICD の有効性に関する実際のデータを報告すること。  方法: 9 つの施設から EV-ICD 留置を受けている HCM 患者が研究に登録されました。  ベースライン、手順の特徴、およびデバイス関連の結果 (除細動検査 (DFT) 中の電気的除細動率、適切なショック、および不適切なショック) が収集され、報告されました。  結果: 57 人の HCM 患者 (43.4±16.3 歳、54.5% 男性) が EV-ICD の留置を試みました。  手術時間は71[60-90]分でした。 54 人の患者が DFT を受けました。  最初の DFT では、カルディオバージョンの成功率は 85.2% (46/54) でした。  最初の DFT に失敗した 8 人の患者のうち、7 人は出力の増加 (n=5)、極性の反転 (n=1)、またはリードの再配置 (n=1) 後に電気的除細動を達成しました。  全体として、DFT 電気的除細動率は 98.2% でした。  重度の中隔肥大を有する 1 人の患者は、複数回の DFT に失敗し、代わりに皮下 ICD 留置術を受けました (EV-ICD は 56/57 点で全体的に成功)。  EV-ICD 移植後の 10.0 [7.1-14.5] か月間追跡調査中に、9 つの適切な治療法 (n=3 ATP のみ、n=6 ATP + ショック) が観察されました。  ICD介入により、すべての不整脈イベントが解決されました。  P 波のオーバーセンシングにより、不適切なショックが 1 回観察されました。 結論：この現実世界のデータは、EV-ICDを受けているHCM患者におけるDFT中および適切な治療による高い電気的ディオバージョン率を報告しており、この集団における突然死の予防におけるEV-ICDの役割を裏付けている。",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
+    },
+    {
       "pmid": "42623450",
       "title": "Mechanisms of Recurrent Arrhythmia in Patients With Prior Surgical Ablation of Atrial Fibrillation Who Undergo Catheter Ablation.",
       "pubDate": "2026-Aug-20",
@@ -15744,7 +15786,7 @@
       "titleJa": "マルチスケール RR 間隔ダイナミクスにより、LMNA 心筋症における初期の電気生理学的機能不全が明らかに",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -15766,8 +15808,52 @@
       "titleJa": "心室性不整脈アブレーションにおける非虚血性心筋瘢痕を検出するための後期ガドリニウム増強心臓磁気共鳴画像法と心臓内心エコー検査法",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
+    },
+    {
+      "pmid": "doi_10.1161_circep.126.015297",
+      "title": "Preoperative Prediction of Postoperative Junctional Ectopic Tachycardia: Calcium-Handling Proteins With ECG Correlates in Tetralogy of Fallot",
+      "pubDate": "2026-Dec-04",
+      "journal": "Circulation. Arrhythmia and electrophysiology",
+      "journalAbbr": "Circ Arrhythm Electrophysiol",
+      "volumeIssuePage": "Ahead of Print",
+      "authors": "Nash D, Mancuso CA, Frank BS, Wolfe K, Khailova L, Sajbel L, et al.",
+      "citation": "Nash D, Mancuso CA, Frank BS, Wolfe K, Khailova L, Sajbel L, et al.. Preoperative Prediction of Postoperative Junctional Ectopic Tachycardia: Calcium-Handling Proteins With ECG Correlates in Tetralogy of Fallot. Circ Arrhythm Electrophysiol. 2026 Dec 04; doi: 10.1161/circep.126.015297.",
+      "doi": "10.1161/circep.126.015297",
+      "url": "https://doi.org/10.1161/circep.126.015297",
+      "abstract": "BACKGROUND:\nJunctional ectopic tachycardia (JET) is the most frequent postoperative arrhythmia after Tetralogy of Fallot repair, associated with significant morbidity. Disruptions in intracellular calcium handling may correlate to postoperative JET. This study’s objectives were to assess the utility of preoperative serum calcium-handling protein levels in predicting postoperative JET/accelerated junctional rhythm (AJR) and to explore associated ECG waveforms.\n                     METHODS:\nThis case-control study included 37 infants (&lt;6 months) undergoing Tetralogy of Fallot surgical repair. Preoperative serum expression levels of selected calcium-handling proteins available in the Olink Explore proteomics panel were quantified. Protein levels and preoperative ECGs were compared between patients developing JET/AJR and controls, with predictive performance of protein levels assessed via receiver operating characteristic curves.\n                     RESULTS:\n                      Seven patients developed JET/AJR and 30 were used as controls. A predictive panel of 4 proteins (CASQ2 [calsequestrin-2], PMCA3 [plasma membrane calcium-transporting ATPase 3], FGF12 [fibroblast growth factor 12], and FGF19 [fibroblast growth factor 19]) demonstrated good discrimination for JET/AJR susceptibility (area under the curve, 0.89). Patients with this high-risk biomarker profile exhibited distinct preoperative ECG differences, notably inverted T-waves in lead V1 (lower signed peak amplitude,\n                      P\n                      =0.017) and higher amplitude T-waves with increased kurtosis in V5.\n                     CONCLUSIONS:\nIn our pilot study preoperative serum levels of specific calcium-handling proteins identified infants at high risk for postoperative JET/AJR following Tetralogy of Fallot repair. Associated preoperative ECG correlates offer a potential readily available, noninvasive screening tool to guide personalized perioperative management.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 0,
+      "isTargetJournal": true,
+      "titleJa": "術後接合部異所性頻脈の術前予測：ファロー四徴症におけるカルシウム処理タンパク質と心電図の相関性",
+      "summaryJa": "【背景】接合部異所性頻脈（JET）は、ファロー四徴症修復後に最も頻度の高い術後不整脈であり、重大な罹患率を伴いる。 (観察研究・その他 / 症例数: 不明)\n【方法】この症例対照研究には、ファロー四徴症の外科的修復を受ける 37 人の乳児 (生後 6 か月未満) が含まれていました。\n【結果】7人の患者がJET/AJRを発症し、30人が対照として使用された。\n【結論】私たちのパイロット研究では、特定のカルシウム処理タンパク質の術前の血清レベルにより、ファロー四徴症修復後の術後 JET/AJR のリスクが高い乳児が特定された",
+      "abstractJa": "背景: 接合部異所性頻脈 (JET) は、ファロー四徴症修復後に最も頻度の高い術後不整脈であり、重大な罹患率を伴います。  細胞内カルシウム処理の混乱は術後の JET と相関している可能性があります。  この研究の目的は、術後の JET/加速結合調律 (AJR) の予測における術前の血清カルシウム処理タンパク質レベルの有用性を評価し、関連する ECG 波形を調査することでした。                       方法: この症例対照研究には、ファロー四徴症の外科的修復を受ける 37 人の乳児 (生後 6 か月未満) が含まれていました。  Olink Explore プロテオミクス パネルで利用可能な選択されたカルシウム処理タンパク質の術前の血清発現レベルを定量しました。 タンパク質レベルと術前心電図は、JET/AJR を発症している患者と対照の間で比較され、タンパク質レベルの予測性能は受信者動作特性曲線によって評価されました。                       結果: 7 人の患者が JET/AJR を発症し、30 人が対照として使用されました。  4 つのタンパク質 (CASQ2 [カルセクエストリン-2]、PMCA3 [原形質膜カルシウム輸送 ATPase 3]、FGF12 [線維芽細胞増殖因子 12]、および FGF19 [線維芽細胞増殖因子 19]) の予測パネルは、JET/AJR 感受性の良好な識別を示しました (曲線下面積、0.89)。 この高リスクのバイオマーカー プロファイルを持つ患者は、明確な術前 ECG の差異、特に V1 誘導での反転 T 波 (符号付きピーク振幅が低く、P = 0.017) と、V5 誘導での尖度の増加を伴う高振幅 T 波を示しました。                       結論：私たちのパイロット研究では、特定のカルシウム処理タンパク質の術前の血清レベルにより、ファロー四徴症後の術後JET/AJRのリスクが高い乳児が特定されました。  関連する術前 ECG 相関は、個別化された周術期管理をガイドするための、容易に利用できる非侵襲性スクリーニング ツールとなる可能性を提供します。",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
+    },
+    {
+      "pmid": "doi_10.1093_europace_euag347",
+      "title": "Beyond surgical technique: the role of hemodynamic deterioration in late Fontan arrhythmias",
+      "pubDate": "2026-Dec-04",
+      "journal": "Europace",
+      "journalAbbr": "Europace",
+      "volumeIssuePage": "Ahead of Print",
+      "authors": "Kurath-Koller S, Kramer P, Sallmon H",
+      "citation": "Kurath-Koller S, Kramer P, Sallmon H. Beyond surgical technique: the role of hemodynamic deterioration in late Fontan arrhythmias. Europace. 2026 Dec 04; doi: 10.1093/europace/euag347.",
+      "doi": "10.1093/europace/euag347",
+      "url": "https://doi.org/10.1093/europace/euag347",
+      "abstract": "抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 0,
+      "isTargetJournal": true,
+      "titleJa": "手術技術を超えて：晩期フォンタン不整脈における血行動態悪化の役割",
+      "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
+      "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
     },
     {
       "pmid": "doi_10.1016_s2405-500x_26_01071-6",
@@ -15788,7 +15874,7 @@
       "titleJa": "全号 PDF",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -15810,52 +15896,96 @@
       "titleJa": "心室細動",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
-      "pmid": "doi_10.1016_j.jacep.2026.10.014",
-      "title": "Cutting to the Heart of CPVT",
-      "pubDate": "2026-Nov",
+      "pmid": "doi_10.1016_j.jacep.2026.10.024",
+      "title": "Goodness, Gracious, Great Balls of Fire",
+      "pubDate": "2026-Dec",
       "journal": "JACC. Clinical electrophysiology",
       "journalAbbr": "JACC Clin Electrophysiol",
       "volumeIssuePage": "Ahead of Print",
-      "authors": "Talishinsky A, Moore JP, Ajijola OA",
-      "citation": "Talishinsky A, Moore JP, Ajijola OA. Cutting to the Heart of CPVT. JACC Clin Electrophysiol. 2026 Nov; doi: 10.1016/j.jacep.2026.10.014.",
-      "doi": "10.1016/j.jacep.2026.10.014",
-      "url": "https://doi.org/10.1016/j.jacep.2026.10.014",
+      "authors": "Lloyd M, John K",
+      "citation": "Lloyd M, John K. Goodness, Gracious, Great Balls of Fire. JACC Clin Electrophysiol. 2026 Dec; doi: 10.1016/j.jacep.2026.10.024.",
+      "doi": "10.1016/j.jacep.2026.10.024",
+      "url": "https://doi.org/10.1016/j.jacep.2026.10.024",
       "abstract": "抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)",
       "designRank": 3,
       "studyTypeLabel": "観察研究・その他",
       "sampleSize": 0,
       "isTargetJournal": true,
-      "titleJa": "CPVT の核心に迫る",
+      "titleJa": "善良、慈悲深い、偉大な火の玉",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "isNew": true,
-      "firstSeen": "2026-12-03"
+      "firstSeen": "2026-12-04"
     },
     {
-      "pmid": "doi_10.1016_j.jacep.2026.10.013",
-      "title": "The Blanking Period after Pulsed Field Ablation",
-      "pubDate": "2026-Nov",
+      "pmid": "doi_10.1016_j.jacep.2026.10.023",
+      "title": "Long-Term Outcome and Arrhythmic Risk Stratification in Genotyped Patients With Left Ventricular Ring-Like Scar",
+      "pubDate": "2026-Dec",
       "journal": "JACC. Clinical electrophysiology",
       "journalAbbr": "JACC Clin Electrophysiol",
       "volumeIssuePage": "Ahead of Print",
-      "authors": "Barrio-Lopez MT",
-      "citation": "Barrio-Lopez MT. The Blanking Period after Pulsed Field Ablation. JACC Clin Electrophysiol. 2026 Nov; doi: 10.1016/j.jacep.2026.10.013.",
-      "doi": "10.1016/j.jacep.2026.10.013",
-      "url": "https://doi.org/10.1016/j.jacep.2026.10.013",
+      "authors": "Garofalo M, Ciabatti M, Gasperetti A, Raineri C, Barison A, Bauce B, et al.",
+      "citation": "Garofalo M, Ciabatti M, Gasperetti A, Raineri C, Barison A, Bauce B, et al.. Long-Term Outcome and Arrhythmic Risk Stratification in Genotyped Patients With Left Ventricular Ring-Like Scar. JACC Clin Electrophysiol. 2026 Dec; doi: 10.1016/j.jacep.2026.10.023.",
+      "doi": "10.1016/j.jacep.2026.10.023",
+      "url": "https://doi.org/10.1016/j.jacep.2026.10.023",
       "abstract": "抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)",
       "designRank": 3,
       "studyTypeLabel": "観察研究・その他",
       "sampleSize": 0,
       "isTargetJournal": true,
-      "titleJa": "パルスフィールドアブレーション後のブランキング期間",
+      "titleJa": "左心室輪状瘢痕を有する遺伝子型別患者における長期転帰と不整脈リスク層別化",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "isNew": true,
-      "firstSeen": "2026-12-03"
+      "firstSeen": "2026-12-04"
+    },
+    {
+      "pmid": "doi_10.1016_j.jacep.2026.10.019",
+      "title": "Durability of Linear Lesions Following Monopolar Focal Pulsed Field Ablation in Complex Atrial Arrhythmias",
+      "pubDate": "2026-Dec",
+      "journal": "JACC. Clinical electrophysiology",
+      "journalAbbr": "JACC Clin Electrophysiol",
+      "volumeIssuePage": "Ahead of Print",
+      "authors": "Ruwald MH, Haugdal M, Jøns C, Worck R, Alhede C, Johannessen A, et al.",
+      "citation": "Ruwald MH, Haugdal M, Jøns C, Worck R, Alhede C, Johannessen A, et al.. Durability of Linear Lesions Following Monopolar Focal Pulsed Field Ablation in Complex Atrial Arrhythmias. JACC Clin Electrophysiol. 2026 Dec; doi: 10.1016/j.jacep.2026.10.019.",
+      "doi": "10.1016/j.jacep.2026.10.019",
+      "url": "https://doi.org/10.1016/j.jacep.2026.10.019",
+      "abstract": "抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 0,
+      "isTargetJournal": true,
+      "titleJa": "複雑性心房性不整脈における単極焦点パルスフィールドアブレーション後の線状病変の耐久性",
+      "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
+      "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
+    },
+    {
+      "pmid": "doi_10.1016_j.jacep.2026.10.012",
+      "title": "Ventricular Tachycardia Mapping and Ablation in Active Inflammatory Cardiomyopathy",
+      "pubDate": "2026-Dec",
+      "journal": "JACC. Clinical electrophysiology",
+      "journalAbbr": "JACC Clin Electrophysiol",
+      "volumeIssuePage": "Ahead of Print",
+      "authors": "Siontis KC, Arai H",
+      "citation": "Siontis KC, Arai H. Ventricular Tachycardia Mapping and Ablation in Active Inflammatory Cardiomyopathy. JACC Clin Electrophysiol. 2026 Dec; doi: 10.1016/j.jacep.2026.10.012.",
+      "doi": "10.1016/j.jacep.2026.10.012",
+      "url": "https://doi.org/10.1016/j.jacep.2026.10.012",
+      "abstract": "抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 0,
+      "isTargetJournal": true,
+      "titleJa": "活動性炎症性心筋症における心室頻拍のマッピングとアブレーション",
+      "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
+      "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
     },
     {
       "pmid": "doi_10.1016_j.jacep.2026.08.036",
@@ -15876,7 +16006,7 @@
       "titleJa": "アスリートの心房細動リスク予測",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -15898,7 +16028,7 @@
       "titleJa": "女性における多嚢胞性卵巣症候群、アンドロゲン過剰症、不整脈のリスク",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -15920,7 +16050,7 @@
       "titleJa": "左心耳閉鎖と抗凝固療法",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -15942,7 +16072,7 @@
       "titleJa": "皮下 ICD 治療における性別特有の利点",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -15964,7 +16094,7 @@
       "titleJa": "生理的なものですか、それとも手順的なものですか？心臓神経アブレーションのエンドポイントを再考する",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -15986,7 +16116,7 @@
       "titleJa": "免疫老化と心房細動の遭遇",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16008,73 +16138,7 @@
       "titleJa": "二度目の遭遇の回避：アブレーションと左心耳閉塞の併用による安全上の利点の解釈",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
-      "firstSeen": "2026-12-03"
-    },
-    {
-      "pmid": "doi_10.1016_j.hrthm.2026.11.050",
-      "title": "Evaluating Structural and Functional Implications of RFA Scar Homogenization Treatment in a Swine Model of Ischemic Ventricular Tachycardia (VT) Using Native T1-weighted (NT1) and Late Gadolinium Enhancement (LGE) MRI",
-      "pubDate": "2026-Dec",
-      "journal": "Heart rhythm",
-      "journalAbbr": "Heart Rhythm",
-      "volumeIssuePage": "Ahead of Print",
-      "authors": "Escartin T, Sheagren C, Terricabras M, Cheung CC, Patel J, Krahn P, et al.",
-      "citation": "Escartin T, Sheagren C, Terricabras M, Cheung CC, Patel J, Krahn P, et al.. Evaluating Structural and Functional Implications of RFA Scar Homogenization Treatment in a Swine Model of Ischemic Ventricular Tachycardia (VT) Using Native T1-weighted (NT1) and Late Gadolinium Enhancement (LGE) MRI. Heart Rhythm. 2026 Dec; doi: 10.1016/j.hrthm.2026.11.050.",
-      "doi": "10.1016/j.hrthm.2026.11.050",
-      "url": "https://doi.org/10.1016/j.hrthm.2026.11.050",
-      "abstract": "抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)",
-      "designRank": 3,
-      "studyTypeLabel": "観察研究・その他",
-      "sampleSize": 0,
-      "isTargetJournal": true,
-      "titleJa": "ネイティブ T1 強調 (NT1) および遅発ガドリニウム増強 (LGE) MRI を使用した虚血性心室頻拍 (VT) のブタモデルにおける RFA 瘢痕均質化治療の構造的および機能的意味の評価",
-      "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
-      "firstSeen": "2026-12-03"
-    },
-    {
-      "pmid": "doi_10.1016_j.hrthm.2026.11.047",
-      "title": "Fatal Adverse Events and Arrhythmia-Related Deaths Following Pulsed Field Ablation Compared to Thermal Ablation for Atrial Fibrillation: Insights from the TiFFANY Study",
-      "pubDate": "2026-Dec",
-      "journal": "Heart rhythm",
-      "journalAbbr": "Heart Rhythm",
-      "volumeIssuePage": "Ahead of Print",
-      "authors": "Tilz RR, Markgraf M, Pürerfellner H, Castrejón S, Chun J, Catanzaro JN, et al.",
-      "citation": "Tilz RR, Markgraf M, Pürerfellner H, Castrejón S, Chun J, Catanzaro JN, et al.. Fatal Adverse Events and Arrhythmia-Related Deaths Following Pulsed Field Ablation Compared to Thermal Ablation for Atrial Fibrillation: Insights from the TiFFANY Study. Heart Rhythm. 2026 Dec; doi: 10.1016/j.hrthm.2026.11.047.",
-      "doi": "10.1016/j.hrthm.2026.11.047",
-      "url": "https://doi.org/10.1016/j.hrthm.2026.11.047",
-      "abstract": "抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)",
-      "designRank": 3,
-      "studyTypeLabel": "観察研究・その他",
-      "sampleSize": 0,
-      "isTargetJournal": true,
-      "titleJa": "パルスフィールドアブレーション後の致死的有害事象および不整脈関連死亡と心房細動に対する熱アブレーションの比較：TiFFANY研究からの洞察",
-      "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
-      "firstSeen": "2026-12-03"
-    },
-    {
-      "pmid": "doi_10.1016_j.hrthm.2026.11.045",
-      "title": "In Vivo Lesion Formation With a Next-Generation Variable-Loop Pulsed Field Ablation System: Effects of Tissue Contact and Repeat Dosing",
-      "pubDate": "2026-Dec",
-      "journal": "Heart rhythm",
-      "journalAbbr": "Heart Rhythm",
-      "volumeIssuePage": "Ahead of Print",
-      "authors": "Okumura Y, Watanabe R, Nagashima K, Masuda H, Byun E, Chen Q, et al.",
-      "citation": "Okumura Y, Watanabe R, Nagashima K, Masuda H, Byun E, Chen Q, et al.. In Vivo Lesion Formation With a Next-Generation Variable-Loop Pulsed Field Ablation System: Effects of Tissue Contact and Repeat Dosing. Heart Rhythm. 2026 Dec; doi: 10.1016/j.hrthm.2026.11.045.",
-      "doi": "10.1016/j.hrthm.2026.11.045",
-      "url": "https://doi.org/10.1016/j.hrthm.2026.11.045",
-      "abstract": "抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)",
-      "designRank": 3,
-      "studyTypeLabel": "観察研究・その他",
-      "sampleSize": 0,
-      "isTargetJournal": true,
-      "titleJa": "次世代可変ループパルスフィールドアブレーションシステムによる生体内病変形成：組織接触と反復投与の影響",
-      "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16096,7 +16160,7 @@
       "titleJa": "心臓植込み型電子機器の心エコー検査所見がない黄色ブドウ球菌による菌血症の摘出を重視しすぎている",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16118,7 +16182,7 @@
       "titleJa": "閉ループ刺激は、現実世界の二腔ペースメーカ集団における心拍数スコアの低下と独立して関連している",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16140,7 +16204,7 @@
       "titleJa": "心房細動に対するパルスフィールド・アブレーションにおけるレミマゾラム・フェンタニルのみの鎮静レジメン（REFER-PFA）",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16162,7 +16226,7 @@
       "titleJa": "長期繊維心電図モニタリングにおける心房細動負荷の正確性の解釈",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16184,7 +16248,7 @@
       "titleJa": "肥満、以前の肥満手術、および左心耳閉塞後の院内転帰：全国的分析",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16206,7 +16270,7 @@
       "titleJa": "可変ループ円形カテーテルによる組織近接誘導パルスフィールドアブレーション後の早期再発と長期リズムの結果",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16228,7 +16292,7 @@
       "titleJa": "INTEGRA-D IDE 臨床試験の設計: 新しい単一ユニットの植込み型心臓収縮性調節除細動器",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16250,7 +16314,7 @@
       "titleJa": "心房細動の発生率と有病率：現代の人口ベースの研究の体系的な文献レビュー",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16272,7 +16336,7 @@
       "titleJa": "心内心エコー検査 - デュアルエネルギー格子チップカテーテルによる大静脈三尖峡アブレーション中の初回ブロック障害のガイド付き評価",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16294,7 +16358,7 @@
       "titleJa": "ID: 4580975 パルスフィールドアブレーションの併用の有無にかかわらず、左心耳閉鎖のための次世代 4D 心内エコー検査のヒト初の実現可能性",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16316,7 +16380,7 @@
       "titleJa": "ID: 4580935 臨床 VT におけるマトリックス パラダイムに基づく予測可能なサイズの大きな病変の作成: 安全性と有効性を最適化するための翻訳的に検証された方法の初の適用",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16338,7 +16402,7 @@
       "titleJa": "ID: 4580181 心房細動に対するポイントごとの「即時」アブレーション: ヒトにおける初のフィールドパルス研究の 12 か月の結果",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16360,7 +16424,7 @@
       "titleJa": "ID: 4580940 パルスフィールドアブレーション後の心房性不整脈再発を軽減するウェアラブル刺激装置を使用した非侵襲的正中神経刺激 (MNS) (ニューロパルスパイロット)",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16382,7 +16446,7 @@
       "titleJa": "ID: 4575976 モジュラー ATP トライアルにおける同時移植とアップグレードの移植",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16404,7 +16468,7 @@
       "titleJa": "ID: 4580533 アクセスを改善し、入院を減らすためのクラス III 抗不整脈薬投与のソフトウェアガイドによるモニタリング",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16426,7 +16490,7 @@
       "titleJa": "ID: 4573656 血行動態モニタリング用の新しいセンシング技術を備えた血管外 ICD: 急性ヒトインプラント研究",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16448,7 +16512,7 @@
       "titleJa": "ID: 4580226 コンピューター断層撮影によるリードの位置特定: 左近位束をターゲットにすることで優れた生理学的ペーシングを促進",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16470,7 +16534,7 @@
       "titleJa": "ID: 4578384 LEAP2 早期実現可能性研究: 伝導系ペーシングのための新しいリードレスペースメーカからの 6 か月の最新情報",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16492,7 +16556,7 @@
       "titleJa": "浮遊橋を捉える: モデレータ バンド内の三重形態 PVC をナビゲートする",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16514,7 +16578,7 @@
       "titleJa": "肥満患者の嚥下誘発性心房性頻脈性不整脈は減量後に解消",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16536,7 +16600,7 @@
       "titleJa": "新規発症の完全右脚ブロックによって引き起こされる血管外 ICD における R 波の減衰",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16558,7 +16622,7 @@
       "titleJa": "投薬ミスによる小児ブルガダ症候群におけるキニジンの毒性",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16580,7 +16644,7 @@
       "titleJa": "マッピング不可能な心室頻拍に対する共感的なアプローチ",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16602,7 +16666,7 @@
       "titleJa": "4.7Fr ルーメンレス除細動リード: 小児インプラントにおけるゲームチェンジャー",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16624,7 +16688,7 @@
       "titleJa": "隠れた漸減房室副経路における逆説的な心室心房間隔の短縮：ギャップ現象のメカニズムを再考する",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16646,7 +16710,7 @@
       "titleJa": "先天的に大動脈と右心筋の転位が修正されたペーシング依存患者への血管外 ICD 移植",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16668,7 +16732,7 @@
       "titleJa": "スチームポップから安全停止まで：ウォルフ・パーキンソン・ホワイト症候群における格子先端パルスフィールド・アブレーションのやり直し",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16690,7 +16754,7 @@
       "titleJa": "長期にわたる超反応の後にCRT反応が遅れて消失した患者における左束分枝領域ペーシングのレスキュー",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16712,7 +16776,7 @@
       "titleJa": "修復されたファロー四徴症における患者固有の透視作業投影を使用した CT ガイド下経頸静脈的リードレスペースメーカ移植",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16734,7 +16798,7 @@
       "titleJa": "反射性失神を装った局所発症型自律神経発作",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16756,7 +16820,7 @@
       "titleJa": "若い男性の発作性高血圧を伴うアドレナリン過多作動性起立性頻脈症候群：自律神経検査と腎除神経からの診断と治療の洞察",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16778,7 +16842,7 @@
       "titleJa": "デュアルエネルギー格子チップカテーテルを使用した、洞三尖頭峡ポーチ内での高周波アブレーションに失敗した後、同一部位のレスキューパルスフィールドアブレーションによって急性三尖頭峡ブロックを達成",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16800,7 +16864,7 @@
       "titleJa": "PVC誘発性心筋症による心サルコイドーシスにおける心室機能不全の急速な発症",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16822,7 +16886,7 @@
       "titleJa": "壁内中隔心室頻拍における左脚ペーシングに関する注意点",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16844,30 +16908,118 @@
       "titleJa": "ペースマッピング中の突然の QRS 形態変化により、臨界地峡内でのグローバルな伝播を伴わない終了部位が特定される",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
-      "pmid": "doi_10.1002_joa3.70524",
-      "title": "Cardiovascular Implications of QTc Prolongation in Dialysis",
-      "pubDate": "2026-Nov-12",
+      "pmid": "doi_10.1002_joa3.70540",
+      "title": "Dynamic Coumel Phenomenon Captured in a Single Continuous Apple Watch Recording and Reproduced on 12‐Lead Electrocardiography During the Ablation Procedure",
+      "pubDate": "2026-Dec-04",
       "journal": "Journal of arrhythmia",
       "journalAbbr": "J Arrhythm",
       "volumeIssuePage": "42(6)",
-      "authors": "Mısgınova S, Görenek B",
-      "citation": "Mısgınova S, Görenek B. Cardiovascular Implications of QTc Prolongation in Dialysis. J Arrhythm. 2026 Nov 12; doi: 10.1002/joa3.70524.",
-      "doi": "10.1002/joa3.70524",
-      "url": "https://doi.org/10.1002/joa3.70524",
+      "authors": "Kasai Y, Kitai T, Mitsuishi K, Morita J, Satomi K",
+      "citation": "Kasai Y, Kitai T, Mitsuishi K, Morita J, Satomi K. Dynamic Coumel Phenomenon Captured in a Single Continuous Apple Watch Recording and Reproduced on 12‐Lead Electrocardiography During the Ablation Procedure. J Arrhythm. 2026 Dec 04; doi: 10.1002/joa3.70540.",
+      "doi": "10.1002/joa3.70540",
+      "url": "https://doi.org/10.1002/joa3.70540",
       "abstract": "抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)",
       "designRank": 3,
       "studyTypeLabel": "観察研究・その他",
       "sampleSize": 0,
       "isTargetJournal": true,
-      "titleJa": "透析におけるQTc延長の心血管への影響",
+      "titleJa": "Apple Watch の 1 回の連続記録で捕捉され、アブレーション処置中に 12 誘導心電図で再現された動的クーメル現象",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (観察研究・その他 / 症例数: 不明)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "isNew": true,
-      "firstSeen": "2026-12-03"
+      "firstSeen": "2026-12-04"
+    },
+    {
+      "pmid": "43134069",
+      "title": "Incremental Prognostic Value of Myocardial Deformation in Patients with Non-Ischemic Dilated Cardiomyopathy: A Feature-Tracking Cardiac Magnetic Resonance Study.",
+      "pubDate": "2026-Dec-04",
+      "journal": "Europace : European pacing, arrhythmias, and cardiac electrophysiology : journal of the working groups on cardiac pacing, arrhythmias, and cardiac cellular electrophysiology of the European Society of Cardiology",
+      "journalAbbr": "Europace",
+      "volumeIssuePage": "",
+      "authors": "Muser D, Santangeli P, Murdaca D, Morello M, Chahal AA, Enriquez A, et al.",
+      "citation": "Muser D, Santangeli P, Murdaca D, Morello M, Chahal AA, Enriquez A, et al.. Incremental Prognostic Value of Myocardial Deformation in Patients with Non-Ischemic Dilated Cardiomyopathy: A Feature-Tracking Cardiac Magnetic Resonance Study.. Europace. 2026 Dec 04;:. doi: 10.1093/europace/euag345 doi.",
+      "doi": "10.1093/europace/euag345 doi",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43134069/",
+      "abstract": "BACKGROUND:\nMyocardial deformation imaging using cardiac magnetic resonance feature-tracking (CMR-FT) provides prognostic information in patients with non-ischemic dilated cardiomyopathy (NIDCM). However, little is known about its value in predicting life-threatening ventricular arrhythmic events and refining the selection of candidates for primary prevention implantable cardioverter-defibrillator implantation (ICD). The aim of the present study was to assess the long-term prognostic value of CMR-FT derived global longitudinal strain (GLS) and mechanical dispersion (MD) in risk stratification of sudden cardiac death (SCD) and VA in a large cohort of NIDCM patients.\n\nMETHODS:\nThis retrospective multicenter observational study included 399 NIDCM patients who underwent contrast-enhanced CMR. The endpoint was time to the composite outcome of SCD, resuscitated cardiac arrest due to ventricular fibrillation or hemodynamically unstable ventricular tachycardia, or appropriate ICD shocks.\n\nRESULTS:\nAfter a median follow-up of 51 (34-70) months, 40 (10%) patients experienced a composite outcome. After multivariable adjustment, presence of late gadolinium enhancement (LGE: HR 1.43, 95% CI 1.06-7.39, p=0.02), GLS (HR 1.14, 95% CI 1.01-1.30, p=0.02) and MD (HR 1.16, 95% CI 1.08-1.43, p<0.001) were independently associated with the outcome event. The addition of GLS and MD to a risk model based on LVEF and LGE alone resulted in a significant improvement of the discriminatory power (C-statistics 0.83 to 0.89; p=0.003 and 0.83 to 0.93; p<0.001) with a continuous net reclassification improvement (NRI) of 0.78 and 1.49, respectively. The discriminatory power of the model based on MD was higher compared to the model containing GLS (p=0.02), having a continuous NRI of 1.41.\n\nCONCLUSIONS:\nIn this retrospective multicenter observational NIDCM cohort, CMR-FT-derived GLS and MD were associated with major ventricular arrhythmic events and improved in-sample discrimination beyond LVEF and LGE. These findings require independent prospective validation before informing ICD decisions.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 0,
+      "isTargetJournal": true,
+      "titleJa": "非虚血性拡張型心筋症患者における心筋変形の増分予後価値: 特徴追跡心臓磁気共鳴研究",
+      "summaryJa": "【背景】心臓磁気共鳴特徴追跡 (CMR-FT) を使用した心筋変形イメージングは​​、次のような予後情報を提供しる (観察研究・その他 / 症例数: 不明)\n【方法】この後ろ向き多施設観察研究には、造影CMRを受けた399人のNIDCM患者が含まれていた。\n【結果】追跡期間中央値51カ月（34～70カ月）後、40人（10％）の患者が複合転帰を経験した。\n【結論】この後ろ向き多施設観察NIDCMコホートでは、CMR-FT由来のGLSおよびMDは主要な心室不整脈イベントと関連しており、LVEFおよびLGEを超えてサンプル内識別が改善されていた",
+      "abstractJa": "背景: 心臓磁気共鳴特徴追跡 (CMR-FT) を使用した心筋変形イメージングは​​、非虚血性拡張型心筋症 (NIDCM) 患者の予後情報を提供します。  しかし、生命を脅かす心室不整脈イベントを予測し、一次予防植込み型除細動器植込み（ICD）の候補の選択を精緻化する上でのその価値についてはほとんど知られていません。  本研究の目的は、NIDCM 患者の大規模コホートにおける心臓突然死 (SCD) および VA のリスク層別化における CMR-FT 由来の全体縦方向ひずみ (GLS) および機械的分散 (MD) の長期予後価値を評価することでした。 方法：この後ろ向き多施設観察研究には、造影CMRを受けた399人のNIDCM患者が含まれていた。  エンドポイントは、SCD、心室細動または血行力学的に不安定な心室頻拍による蘇生心停止、または適切なICDショックの複合転帰までの時間であった。  結果: 中央値51(34-70)ヶ月の追跡調査後、40人(10%)の患者が複合的な転帰を経験した。  多変量調整後、後期ガドリニウム増強の存在 (LGE: HR 1.43、95% CI 1.06-7.39、p=0.02)、GLS (HR 1.14、95% CI 1.01-1.30、p=0.02)、および MD (HR 1.16、95% CI 1.08-1.43、 p<0.001) は独立して結果事象と関連していた。 LVEF および LGE のみに基づくリスク モデルに GLS および MD を追加すると、識別力が大幅に向上し (C 統計値 0.83 ～ 0.89; p=0.003 および 0.83 ～ 0.93; p<0.001)、それぞれ 0.78 および 1.49 の継続的な純再分類改善 (NRI) が得られました。  MD に基づくモデルの識別力は、GLS を含むモデルと比較して高く (p=0.02)、連続 NRI は 1.41 でした。  結論：この後ろ向き多施設観察NIDCMコホートでは、CMR-FT由来のGLSおよびMDは主要な心室不整脈イベントと関連しており、LVEFおよびLGEを超えてサンプル内識別が改善されていた。  これらの所見は、ICD の決定を通知する前に、独立した前向きの検証を必要とします。",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
+    },
+    {
+      "pmid": "43132205",
+      "title": "Fatal Adverse Events and Arrhythmia-Related Deaths Following Pulsed Field Ablation Compared to Thermal Ablation for Atrial Fibrillation: Insights from the TiFFANY Study.",
+      "pubDate": "2026-Dec-03",
+      "journal": "Heart rhythm",
+      "journalAbbr": "Heart Rhythm",
+      "volumeIssuePage": "",
+      "authors": "Tilz RR, Markgraf M, Pürerfellner H, Castrejón S, Chun J, Catanzaro JN, et al.",
+      "citation": "Tilz RR, Markgraf M, Pürerfellner H, Castrejón S, Chun J, Catanzaro JN, et al.. Fatal Adverse Events and Arrhythmia-Related Deaths Following Pulsed Field Ablation Compared to Thermal Ablation for Atrial Fibrillation: Insights from the TiFFANY Study.. Heart Rhythm. 2026 Dec 03;:. doi: 10.1016/j.hrthm.2026.11.047 doi.",
+      "doi": "10.1016/j.hrthm.2026.11.047 doi",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43132205/",
+      "abstract": "BACKGROUND:\nData on fatal adverse events associated with catheter ablation for atrial fibrillation (AF) using different energy sources remain limited.\n\nOBJECTIVE:\nThe present study aims to evaluate fatal adverse events following catheter ablation for AF, as reported in the worldwide FDA MAUDE database.\n\nMETHODS:\nThe MAUDE database was searched for reports of death following catheter ablation for AF between 2014 and 2025. Procedural volumes were obtained from public sources or manufacturers.\n\nRESULTS:\nA total of 422 fatal events were identified. Following the introduction of pulsed field ablation (PFA) in 2021, 287 fatal cases were reported, 36.6% after radiofrequency, 25.4% after cryoenergy ablation, and 38.0% after PFA. Approximately 1,548,500 cryoballoon procedures and 622,000 PFA procedures were performed during the study period, leading to an estimated reported death rate per procedural exposure of 0.0085% following cryoballoon ablation and 0.0174% following PFA. Cardiac tamponade was the leading death cause following radiofrequency (38.2%) and cryothermal ablation (41.4%), followed by esophageal complications, whereas arrhythmic events were the most common cause of death following PFA (32.4%), followed by cardiac tamponade. Arrhythmic deaths were disproportionately reported following PFA compared with other energy sources (ROR 9.77, 95% CI 3.60-26.50).\n\nCONCLUSIONS:\nSince its introduction in 2021, PFA has accounted for the largest number of reported fatal cases following AF ablation. Cardiac tamponade was the leading cause of death after thermal ablation, and arrhythmia after PFA. These findings highlight the need for standardized post-market surveillance to monitor rare but life-threatening complications of novel ablation technologies.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 0,
+      "isTargetJournal": true,
+      "titleJa": "心房細動に対する熱アブレーションと比較したパルスフィールドアブレーション後の致死的有害事象および不整脈関連死亡: TiFFANY 研究からの洞察",
+      "summaryJa": "【背景】さまざまなエネルギー源を使用した心房細動（AF）のカテーテルアブレーションに関連する致命的な有害事象に関するデータは、依然として限られている。 (観察研究・その他 / 症例数: 不明)\n【方法】MAUDE データベースで、2014 年から 2025 年までの AF に対するカテーテル アブレーション後の死亡報告が検索された。\n【結果】合計422件の死亡事故が確認した。\n【結論】2021 年の導入以来、PFA は AF アブレーション後に報告された死亡例の最大数を占めている",
+      "abstractJa": "背景: さまざまなエネルギー源を使用した心房細動 (AF) に対するカテーテルアブレーションに関連する致命的な有害事象に関するデータは、依然として限られています。  目的：本研究は、世界規模の FDA MAUDE データベースで報告されている、AF に対するカテーテルアブレーション後の致命的な有害事象を評価することを目的としています。  方法：MAUDE データベースで、2014 年から 2025 年までの AF に対するカテーテル アブレーション後の死亡報告が検索されました。手術に関する資料は公的情報源またはメーカーから入手しました。  結果: 合計 422 件の致命的な事象が確認されました。  2021年のパルスフィールドアブレーション（PFA）の導入後、287件の死亡例が報告され、その内訳は高周波アブレーション後36.6％、極低温エネルギーアブレーション後25.4％、PFA後38.0％でした。 研究期間中に約1,548,500件のクライオバルーン処置と622,000件のPFA処置が実施され、処置曝露当たりの推定報告死亡率はクライオバルーンアブレーション後0.0085%、PFA後0.0174%となった。  心タンポナーデは、高周波（38.2%）および冷凍熱アブレーション（41.4%）に続く主な死因であり、食道合併症がそれに続く一方、不整脈イベントは、PFA（32.4%）に次いで最も一般的な死因であり、心タンポナーデがそれに続く。  不整脈による死亡は、他のエネルギー源と比較して PFA 後に不均衡に報告されました (ROR 9.77、95% CI 3.60-26.50)。  結論：2021年の導入以来、PFAは心房細動アブレーション後に報告された死亡例の最大数を占めている。 心タンポナーデは熱アブレーション後の主な死因であり、PFA 後の不整脈は主な死因でした。  これらの発見は、新しいアブレーション技術のまれではあるが生命を脅かす合併症を監視するための標準化された市販後調査の必要性を浮き彫りにしています。",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
+    },
+    {
+      "pmid": "43132204",
+      "title": "In Vivo Lesion Formation With a Next-Generation Variable-Loop Pulsed Field Ablation System: Effects of Tissue Contact and Repeat Dosing.",
+      "pubDate": "2026-Dec-03",
+      "journal": "Heart rhythm",
+      "journalAbbr": "Heart Rhythm",
+      "volumeIssuePage": "",
+      "authors": "Okumura Y, Watanabe R, Nagashima K, Masuda H, Byun E, Chen Q, et al.",
+      "citation": "Okumura Y, Watanabe R, Nagashima K, Masuda H, Byun E, Chen Q, et al.. In Vivo Lesion Formation With a Next-Generation Variable-Loop Pulsed Field Ablation System: Effects of Tissue Contact and Repeat Dosing.. Heart Rhythm. 2026 Dec 03;:. doi: 10.1016/j.hrthm.2026.11.045 doi.",
+      "doi": "10.1016/j.hrthm.2026.11.045 doi",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43132204/",
+      "abstract": "BACKGROUND:\nCatheter-tissue contact influences pulsed field ablation (PFA), but its relationship with chronic lesion completeness requires characterization with shortened pulse sequences.\n\nOBJECTIVE:\nTo evaluate contact-dependent chronic atrial lesion formation and explore repeat dosing and interval effects on acute ventricular geometry with Sequence 2 (Seq2).\n\nMETHODS:\nSix swine underwent PFA; five completed three-week follow-up. Each ablation comprised four applications over approximately 3.8 seconds. Global contact was classified intraprocedurally; electrode-level coverage was assessed retrospectively using predefined grades. A terminal ventricular experiment compared one ablation, two consecutive ablations, and two separated by ten minutes, with assessment approximately two hours later.\n\nRESULTS:\nThirty-five chronic atrial lesions were analyzed. Transmurality was 63.6%, 100%, and 100% across no/minimum-contact, consistent-contact, and tissue-tenting groups (P=.013); gap-free rates were 40.0%, 61.5%, and 100% (P=.007). Adequate-contact coverage was higher in transmural and gap-free lesions. All 29 lesions with coverage ≥30% were transmural, and all 10 with coverage ≥70% were gap-free. Ventricular depth was evaluable in 16 lesions; width and length in 13. Median maximum widths were 9.0, 14.0, and 13.0 mm after single, consecutive repeat, and delayed repeat ablation, respectively (P=.022). Maximum depth did not differ significantly (P=.258), whereas exploratory serial-depth analysis suggested greater depth with repeat dosing (estimated difference, 0.74 mm; P=.041). No clear difference was detected between repeat schedules.\n\nCONCLUSION:\nElectrode-level contact coverage was associated with chronic atrial lesion completeness with Seq2. Repeat dosing was associated with greater acute ventricular width and a possible increase in depth, with no clear difference detected between consecutive and 10-minute-delayed delivery.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 0,
+      "isTargetJournal": true,
+      "titleJa": "次世代可変ループパルスフィールドアブレーションシステムによる生体内病変形成: 組織接触と反復投与の影響",
+      "summaryJa": "【背景】カテーテルと組織の接触はパルスフィールドアブレーション (PFA) に影響を与えますが、慢性病変の完全性との関係は、パルスシーケンスを短縮して特性評価する必要がありる。 (観察研究・その他 / 症例数: 不明)\n【方法】6頭のブタがPFAを受けた。 5人は3週間の追跡調査を完了した。各アブレーションは、約 3.8 秒間で 4 回の適用で構成される。グローバルな接触は手続き内で分類された。…\n【結果】Thirty-five chronic atrial lesions were analyzed.  Transmurality was 63.6%, 100%, and 100% across no/minimum-c…\n【結論】電極レベルの接触範囲は、Seq2 による慢性心房病変の完全性と関連していました",
+      "abstractJa": "背景: カテーテルと組織の接触はパルスフィールドアブレーション (PFA) に影響を与えますが、慢性病変の完全性との関係には、短縮されたパルスシーケンスによる特性評価が必要です。  目的:接触依存性の慢性心房病変形成を評価し、シーケンス 2 (Seq2) を使用して急性心室形状に対する反復投与と間隔の影響を調査します。  方法: 6 頭のブタが PFA を受けました。 5人は3週間の追跡調査を完了した。  各アブレーションは、約 3.8 秒間で 4 回の適用で構成されます。  グローバルな接触は手続き内で分類されました。電極レベルの被覆率は、事前に定義された等級を使用して遡及的に評価されました。 終末心室実験では、1 回のアブレーション、2 回の連続アブレーション、および 10 分間隔での 2 回のアブレーションを比較し、約 2 時間後に評価しました。  結果: 35 の慢性心房病変が分析されました。  経壁性は、非接触または最小限の接触、一貫した接触、および組織テント張りのグループ全体で 63.6%、100%、および 100% でした (P=.013)。ギャップフリー率は 40.0%、61.5%、100% (P=.007) でした。  適切な接触範囲は、貫壁病変およびギャップのない病変でより高かった。  被覆率 30% 以上の 29 病変はすべて貫壁性であり、被覆率 70% 以上の 10 病変はすべてギャップがありませんでした。  心室深さは 16 の病変で評価可能でした。最大幅の中央値は、単回アブレーション、連続反復アブレーション、および遅延反復アブレーション後、それぞれ 9.0、14.0、および 13.0 mm でした (P=.022)。 最大深さには有意な差はありませんでしたが（P=.258）、探索的な連続深さ分析では、反復投与により深さがより大きくなることを示唆しました（推定差、0.74 mm、P=.041）。  繰り返しスケジュール間に明確な違いは検出されませんでした。  結論: 電極レベルの接触範囲は、Seq2 による慢性心房病変の完全性と関連していました。  反復投与は急性心室幅の拡大と深さの増加の可能性と関連しており、連続分娩と 10 分遅延分娩の間に明確な差は検出されませんでした。",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
+    },
+    {
+      "pmid": "43132203",
+      "title": "Interpatient Variability of Cardiac Conduction System Anatomy and Cardiac Orientation: A Computed Tomography Mapping Study of 1,323 Patients.",
+      "pubDate": "2026-Dec-03",
+      "journal": "Heart rhythm",
+      "journalAbbr": "Heart Rhythm",
+      "volumeIssuePage": "",
+      "authors": "Tretter JT, Rodés-Cabau J, Westermann D, Pappone C, Calovic Z, Bedogni F, et al.",
+      "citation": "Tretter JT, Rodés-Cabau J, Westermann D, Pappone C, Calovic Z, Bedogni F, et al.. Interpatient Variability of Cardiac Conduction System Anatomy and Cardiac Orientation: A Computed Tomography Mapping Study of 1,323 Patients.. Heart Rhythm. 2026 Dec 03;:. doi: 10.1016/j.hrthm.2026.11.044 doi.",
+      "doi": "10.1016/j.hrthm.2026.11.044 doi",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43132203/",
+      "abstract": "BACKGROUND:\nThe cardiac conduction system is invisible on fluoroscopy, yet valve replacement must avoid it and conduction system pacing must reach it. Accurate localization depends on the patient's conduction system size, orientation, and the correlated fluoroscopic reference points from which operators determine device positioning.\n\nOBJECTIVE:\nTo quantify cardiac CT-based estimation of conduction system variability (size and orientation) relative to the atrioventricular node (Point A), and the additional variability of standard fluoroscopy working views relative to their clinical reference points.\n\nMETHODS:\n1,398 cardiac CT studies were analyzed. Anatomical variability was expressed as 5th-95th percentile spans relative to Point A (per-axis 90% search boxes), decomposed into orientation and size. Landmarks were projected into standard working views (validated C-arm model), yielding per-axis 90% boxes relative to each view's reference. Demographic contributions were tested.\n\nRESULTS:\nAnatomical search boxes of the His-left bundle axis measured 0.9 cm (Point B, His bundle course), 2.0 cm (Point C, left bundle origin), and roughly 50 cm (distal left bundle fascicle annotations). Orientation explained 60% of anatomical variance, size 15%, residual shape the remainder. Fluoroscopy added more: optimal views varied by 38°-44°, His-axis landmarks required 9-10 mm boxes, only 54%-58% of patients fit the pooled box, and 95% containment required 26×35 mm. Demographics explained at most 16.6% of any measure and changed search boxes by less than 2%.\n\nCONCLUSION:\nThree sources of conduction system variability-size, orientation, and reference fidelity-suggest population-based guidance is inadequate, with roughly every second patient falling outside such guidance. Future studies are required to investigate the potential benefits towards patient-specific navigation.",
+      "designRank": 3,
+      "studyTypeLabel": "観察研究・その他",
+      "sampleSize": 0,
+      "isTargetJournal": true,
+      "titleJa": "心臓伝導系の解剖学的構造と心臓の向きの患者間変動: 1,323 人の患者を対象としたコンピューター断層撮影マッピング研究",
+      "summaryJa": "【背景】心臓伝導系は透視検査では見えないが、弁置換によって心臓伝導系を回避し、伝導系ペーシングをそれに到達させる必要がありる。 (観察研究・その他 / 症例数: 不明)\n【方法】1,398 件の心臓 CT 研究が分析された。\n【結果】ヒス左束軸の解剖学的検索ボックスは、0.9 cm (ポイント B、ヒス束コース)、2.0 cm (ポイント C、左束起点)、およびおよそ 50 cm (遠位左束束の注釈) と測定された。\n【結論】伝導系のばらつきの 3 つの情報源、サイズ、向き、基準忠実度は、集団ベースの指導が不十分であり、およそ 2 人に 1 人の患者がそのような指導から外れていることを示唆している",
+      "abstractJa": "背景: 心臓伝導系は透視検査では見えませんが、弁置換では心臓伝導系を回避し、伝導系ペーシングで心臓伝導系に到達する必要があります。  正確な位置特定は、患者の伝導システムのサイズ、方向、およびオペレーターがデバイスの位置を決定するための相関する透視基準点に依存します。  目的: 房室結節 (ポイント A) に対する伝導系の変動 (サイズと方向) の心臓 CT ベースの推定と、臨床基準点に対する標準透視作業ビューの追加の変動を定量化すること。  方法: 1,398 件の心臓 CT 研究が分析されました。 解剖学的変動は、点 A (軸ごとの 90% 検索ボックス) に対する 5 ～ 95 パーセンタイルの範囲として表され、向きとサイズに分解されました。  ランドマークは標準作業ビュー (検証済み C アーム モデル) に投影され、各ビューの参照に対して軸ごとに 90% のボックスが生成されました。  人口統計上の寄与がテストされました。  結果: ヒス左束軸の解剖学的検索ボックスは、0.9 cm (ポイント B、ヒス束コース)、2.0 cm (ポイント C、左束起点)、およびおよそ 50 cm (遠位左束束の注釈) と測定されました。  解剖学的分散の 60% は向きによって説明され、サイズは 15%、残りは残存形状によって説明されます。 蛍光透視法ではさらに、最適なビューは 38° ～ 44° によって変化し、ヒス軸ランドマークには 9 ～ 10 mm のボックスが必要で、プールされたボックスに適合する患者は 54% ～ 58% のみで、95% の封じ込めには 26×35 mm が必要でした。  人口動態はあらゆる指標の最大 16.6% を説明し、検索ボックスの変化は 2% 未満でした。  結論: 伝導系のばらつきの 3 つの要因、サイズ、向き、基準忠実度は、集団ベースの指導が不十分であり、およそ 2 人に 1 人の患者がそのような指導から外れていることを示唆しています。  患者固有のナビゲーションに対する潜在的な利点を調査するには、今後の研究が必要です。",
+      "isNew": true,
+      "firstSeen": "2026-12-04"
     },
     {
       "pmid": "43127684",
@@ -16888,7 +17040,7 @@
       "titleJa": "相互扶助: 薬剤、機器、介入は、不整脈や心臓弁膜症の有無にかかわらず、心不全の治療に相乗的に作用しる",
       "summaryJa": "【背景】基礎医学療法（FMT）は心不全（HF）患者の予後を改善しましたが、死亡や入院の実質的な残留リスクは依然として残っている (観察研究・その他 / 症例数: 不明)\n【方法】FMT を超えて、デバイスや侵襲的介入によって対処できる可能性がありる\n【結果】薬物、デバイス、介入は補完的な戦略ではなく代替戦略として考慮されることが多く、水平的または循環的なアルゴリズムではなく、薬物とデバイスを順次利用する垂直的な段階的なアプローチが採用される。\n【結論】私たちは、心不全を治療する現代の心臓専門医のスキルは、薬と機器のどちらかを選択する能力によって定義されるのではなく、それらを統合する能力によって定義されると主張しる",
       "abstractJa": "基礎医学療法（FMT）は心不全（HF）患者の予後を改善しましたが、死亡や入院の実質的な残留リスクは依然として残っています。  FMT を超えて、デバイスや侵襲的介入によって対処できる可能性があります。  薬物、デバイス、介入は補完的な戦略ではなく代替戦略として考慮されることが多く、水平的または循環的なアルゴリズムではなく、薬物とデバイスを順次利用する垂直的な段階的なアプローチが採用されます。  このレビューでは、薬物、機器、介入療法の間のプラスの相互作用、つまり、FMT が介入療法の適応を支持または回避する方法、および機器が FMT 自体の実施を促進する方法に意図的に焦点を当てています。  We consider at least four broad categories. まず、遠隔モニタリングおよび/または侵襲的血行動態モニタリングを通じて FMT の実装を支援するデバイスです。  第二に、薬物と併用して忍容性と有効性を高めるデバイス、つまり心臓再同期療法（CRT）、心房細動に対するカテーテルアブレーション（CA）、二次性僧帽弁または三尖弁逆流に対する経カテーテル介入（SMR、STR）、および短期および長期の機械的循環サポートは、FMTの耐性を高める可能性があります。  第三に、植込み型除細動器の適応となる左心室駆出率の改善や、経カテーテル治療の SMR 退縮の場合のように、FMT は介入の適応を妨げる可能性があります。 第 4 に、CRT および/または CA は SMR および/または STR の重症度を軽減する可能性があるため、異なる侵襲的介入の間でも相互作用が発生する可能性があります。  私たちは、心不全を治療する現代の心臓専門医のスキルは、薬と機器のどちらかを選択する能力によって定義されるのではなく、それらを統合する能力によって定義されると主張します。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16910,7 +17062,7 @@
       "titleJa": "新しいアルファループ技術を使用した、基底右心室自由壁に起因する心室性期外収縮のカテーテルアブレーションに成功",
       "summaryJa": "【背景】右心室基底自由壁からの心室性期外収縮を伴う患者では、従来の C カーブ構成でも逆 C カーブ構成でも標的部位に到達しなかった (観察研究・その他 / 症例数: 不明)\n【方法】アブレーションカテーテルを右心房内でループさせて心室に進めると、アルファループ技術がその部位に到達し、不整脈が解消された\n【結果】アブレーションカテーテルを右心房内でループさせて心室に進めると、アルファループ技術がその部位に到達し、不整脈が解消された\n【結論】アブレーションカテーテルを右心房内でループさせて心室に進めると、アルファループ技術がその部位に到達し、不整脈が解消された",
       "abstractJa": "右心室基底自由壁からの心室性期外収縮を伴う患者では、従来の C カーブ構成でも逆 C カーブ構成でも標的部位に到達しませんでした。アブレーションカテーテルを右心房内でループさせて心室に進めると、アルファループ技術がその部位に到達し、不整脈が解消されました。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -16932,7 +17084,7 @@
       "titleJa": "ALKBH5 は CAMK2D mRNA を安定化することにより心房細動を促進しる",
       "summaryJa": "【背景】AlkB ホモログ 5 (ALKBH5) は心血管疾患において重要な役割を果たしていますが、心房細動 (AF) におけるその役割は依然として不明である (観察研究・その他 / 症例数: 不明)\n【方法】そして\n【結果】ALKBH5 の発現レベルは、持続性 AF 患者の左心耳 (LAA) および実験的 AF 動物モデルの左心房組織で評価した。\n【結論】ALKBH5 は AF の発症に寄与しており、治療介入の標的候補として研究される可能性がありる",
       "abstractJa": "目的: AlkB ホモログ 5 (ALKBH5) は心血管疾患において重要な役割を果たしていますが、心房細動 (AF) におけるその役割は依然として不明です。  この研究は、心房筋細胞における ALKBH5 と AF の関連を調査することを目的としています。  方法と結果：持続性AF患者の左心耳（LAA）および実験的AF動物モデルの左心房組織におけるALKBH5の発現レベルを評価した。  CaCl2-アセチルコリン(ACh)を注射したマウスをAF動物モデルとして使用した。  マウスの心筋層における AAV9 を介した ALKBH5 の特異的ノックダウンを in vivo で実施し、AF におけるその役割を評価しました。  パッチクランプ記録を使用して、マウスから単離された初代心房心筋細胞の活動電位、L 型カルシウム電流、および遅延後脱分極 (DAD) を調べました。 ALKBH5 が AF を制御する主要な経路を探索するために、RNA 配列決定が行われました。  ALKBH5 の下流標的遺伝子を検証するために、メチル化 RNA 免疫沈降と RNA 免疫沈降を実施しました。  我々は、AF患者の左心耳組織およびAFのマウスモデルの左心房組織において、ALKBH5発現の有意な上方制御を観察した。  機能研究では、ALKBH5 のノックダウンによりマウスの AF の誘導性と持続時間が著しく低下することが実証されました。  機構的には、ALKBH5 は細胞内カルシウム恒常性に影響を与えることにより AF を促進します。  これは、m6A 依存的な方法での CAMK2D 発現の直接制御によるものです。 結論：我々の発見は、ALKBH5がAFの発症に寄与しており、治療介入の標的候補として検討される可能性があることを示唆している。",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -24152,28 +24304,6 @@
       "firstSeen": "2026-12-02"
     },
     {
-      "pmid": "42549557",
-      "title": "Vectorcardiography reflects left ventricular reverse remodelling after cardiac resynchronization therapy for both left bundle branch area pacing and biventricular pacing.",
-      "pubDate": "2026-Aug-04",
-      "journal": "Europace : European pacing, arrhythmias, and cardiac electrophysiology : journal of the working groups on cardiac pacing, arrhythmias, and cardiac cellular electrophysiology of the European Society of Cardiology",
-      "journalAbbr": "Europace",
-      "volumeIssuePage": "28(8)",
-      "authors": "Smits KC, Klein F, Neyari LM, Bressi E, Grieco D, Meiburg R, et al.",
-      "citation": "Smits KC, Klein F, Neyari LM, Bressi E, Grieco D, Meiburg R, et al.. Vectorcardiography reflects left ventricular reverse remodelling after cardiac resynchronization therapy for both left bundle branch area pacing and biventricular pacing.. Europace. 2026 Aug 04;28(8):. doi: 10.1093/europace/euag203 doi.",
-      "doi": "10.1093/europace/euag203 doi",
-      "url": "https://pubmed.ncbi.nlm.nih.gov/42549557/",
-      "abstract": "抄録なし (Abstract not available)",
-      "designRank": 3,
-      "studyTypeLabel": "観察研究・その他",
-      "sampleSize": 0,
-      "isTargetJournal": true,
-      "titleJa": "ベクトル心電図検査は、左脚領域ペーシングと両心室ペーシングの両方に対する心臓再同期療法後の左心室逆リモデリングを反映しる",
-      "summaryJa": "【概要】ベクトル心電図検査は、左脚領域ペーシングと両心室ペーシングの両方に対する心臓再同期療法後の左心室逆リモデリングを反映しるにおける臨床効果の検証 (観察研究・その他 / 症例数: 不明)\n【方法】pmc ヨーロッパ ヨーロッパ 728 ヨーロッパ 100883649 ヨーロッパ ヨーロッパ 1099-5129 1532-2092 オックスフォード大学出版局 PMC13492213 PMC13492213.1 13492213 134...\n【結果】 25, Maastricht 6229 HX , The Netherlands 心臓病科、Catharina Ziekenhuis , Aindhoven 5623 EJ , The Netherlands https://orcid.org/0009-0005-3857-5...\n【結論】-7516-8540ガルニエ ジュリアン 心臓病科、MUMC+、CARIM、P. Debyelaan 25, Maastricht 6229 HX , The Netherlands https://orcid.org/0000-0001-...",
-      "abstractJa": "【背景】\npmc ヨーロッパ ヨーロッパ 728 ヨーロッパ 100883649 ヨーロッパ ヨーロッパ 1099-5129 1532-2092 オックスフォード大学出版局 PMC13492213 PMC13492213.1 13492213 13492213 42549557 10.1093/europace/euag203 euag203 1 Rapid Communication AcademicSubjects/MED00200 Eurheartj/1 Eurheartj/4 Eurheartj/27 Eurheartj/29 ベクトル心電図検査は、左脚領域ペーシングと両心室ペーシングの両方に対する心臓再同期療法後の左心室逆リモデリングを反映していますhttps://orcid.org/0000-0001-6352-5769 Smits Karin C 生理学教室、マーストリヒト大学医療センター + (MUMC+)、マーストリヒト心臓血管研究所 (CARIM) 、P. Debyelaan 25、マーストリヒト 6229 HX 、オランダhttps://orcid.org/0009-0001-7334-570X クライン・フロリエン心臓病科、MUMC+、CARIM、P. Debyelaan\n\n【方法】\n 25, Maastricht 6229 HX , The Netherlands 心臓病科、Catharina Ziekenhuis , Aindhoven 5623 EJ , The Netherlands https://orcid.org/0009-0005-3857-5904 Neyari Lisette、M 心臓病科、MUMC+、CARIM 、P. Debyelaan 25, Maastricht 6229 HX , The Netherlands https://orcid.org/0000-0002-8080-6842 Bressi Edardo 心臓病科, Policlinico Casilino , Rome 00169 , Italy https://orcid.org/0000-0002-3899-3023 Grieco Domenico心臓病科、Policlinico Casilino 、ローマ 00169 、イタリア https://orcid.org/0000-0002-6688-0915 Meiburg Roel アイントホーフェン工科大学生物医工学部、アイントホーフェン 5612 AZ 、オランダ https://orcid.org/0000-0002\n\n【結果】\n-7516-8540ガルニエ ジュリアン 心臓病科、MUMC+、CARIM、P. Debyelaan 25, Maastricht 6229 HX , The Netherlands https://orcid.org/0000-0001-5136-4830 Rijks Jesse H J 心臓病科、MUMC+、CARIM 、P. Debyelaan 25, Maastricht 6229 HX 、オランダhttps://orcid.org/0000-0002-6621-0727 van Stipdonk Antonius M W 心臓病科、MUMC+、CARIM、P. Debyelaan 25、Maastricht 6229 HX、オランダ https://orcid.org/0000-0001-9598-2286 Luermans Justin G L M 心臓病科、MUMC+、CARIM 、P. Debyelaan 25、マーストリヒト 6229 HX 、オランダ https://orcid.org/0000-0001-6106-7354 Rademakers Leonard M 心臓病科、Catharina Ziekenhuis 、アイントホーフェン 5623 EJ 、オランダ\n\n【結論】\nhttps://orcid.org/0000-0002-8818-5964 バーヌーイ ケビン 心臓病科、MUMC+、CARIM、P. Debyelaan 25, Maastricht 6229 HX , The Netherlands https://orcid.org/0000-0001-8917-9032 Prinzen Frits W 生理学教室、マーストリヒト大学医療センター + (MUMC+)、マーストリヒト心臓血管研究所 (CARIM) 、P. Debyelaan 25、 Maastricht 6229 HX , The Netherlands https://orcid.org/0000-0002-4836-2946 Nguyên Uyên Châu 心臓病科、MUMC+、CARIM 、P. Debyelaan 25、Maastricht 6229 HX 、オランダ 対応著者。  電話番号: +31(0)43-3877095、電子メールアドレス: u.nguyen@maastrichtuniversity.nl Karin C Smits と Florien Klein が同等に貢献しました。  利益相反: F.W. プリンゼンがメドトロニック、アボットからの研究助成金を報告",
-      "isNew": false,
-      "firstSeen": "2026-12-02"
-    },
-    {
       "pmid": "42549079",
       "title": "High-Density Electroanatomical Mapping of Alternating Short- and Long-RP Orthodromic Tachycardia With Identical Atrial Breakthrough.",
       "pubDate": "2026-Aug-03",
@@ -26594,28 +26724,6 @@
       "firstSeen": "2026-12-02"
     },
     {
-      "pmid": "42276268",
-      "title": "Reticular telangiectatic erythema: An underrecognized complication of cardiovascular implantable electronic devices.",
-      "pubDate": "2026-Jun-11",
-      "journal": "Heart rhythm",
-      "journalAbbr": "Heart Rhythm",
-      "volumeIssuePage": "23(11):2482-2483",
-      "authors": "Braud A, Lenormand C",
-      "citation": "Braud A, Lenormand C. Reticular telangiectatic erythema: An underrecognized complication of cardiovascular implantable electronic devices.. Heart Rhythm. 2026 Jun 11;23(11):2482-2483. doi: 10.1016/j.hrthm.2026.06.007 doi.",
-      "doi": "10.1016/j.hrthm.2026.06.007 doi",
-      "url": "https://pubmed.ncbi.nlm.nih.gov/42276268/",
-      "abstract": "抄録なし (Abstract not available)",
-      "designRank": 3,
-      "studyTypeLabel": "観察研究・その他",
-      "sampleSize": 0,
-      "isTargetJournal": true,
-      "titleJa": "網様毛細血管拡張性紅斑: 心臓血管の埋め込み型電子機器の合併症としてあまり認識されていない",
-      "summaryJa": "【概要】網様毛細血管拡張性紅斑: 心臓血管の埋め込み型電子機器の合併症としてあまり認識されていないにおける臨床効果の検証 (観察研究・その他 / 症例数: 不明)\n【方法】若い女性は、皮下除細動器の埋め込みから数週間後に、左胸に無症候性の進行性紅斑が現れました。彼女に...\n【結果】は特発性心室細動による心停止の既往歴があった。検査により、デバイスポケットのすぐ近くに周囲の紅斑...\n【結論】性のハローを伴う広範な樹枝状毛細血管拡張症が明らかになり、局所的な熱感や圧痛はなく、硝子体圧迫に...",
-      "abstractJa": "【背景】\n若い女性は、皮下除細動器の埋め込みから数週間後に、左胸に無症候性の進行性紅斑が現れました。彼女に\n\n【方法】\nは特発性心室細動による心停止の既往歴があった。検査により、デバイスポケットのすぐ近くに周囲の紅斑\n\n【結果】\n性のハローを伴う広範な樹枝状毛細血管拡張症が明らかになり、局所的な熱感や圧痛はなく、硝子体圧迫に\n\n【結論】\nより白くなっています（図1）。移植されたデバイスに続発する網状毛細血管拡張性紅斑の診断が確立された",
-      "isNew": false,
-      "firstSeen": "2026-12-02"
-    },
-    {
       "pmid": "42269998",
       "title": "Bipolar radiofrequency-assisted lead extraction using a novel pacemaker lead-catheter electrical configuration.",
       "pubDate": "2026-Jun-11",
@@ -27164,28 +27272,6 @@
       "abstractJa": "重要: カルシウム放出欠乏症候群 (CRDS) は、心臓リアノジン受容体 (RYR2) の機能喪失型変異によって引き起こされる最近報告された遺伝性不整脈です。  現在、診断には体外機能検査が必要であり、診断には利用可能性の限界がある。最近提案されたバーストペーシング誘発試験は潜在的な臨床診断ツールを提供しますが、その性能はまだ検証されていません。  目的: 新しい CRDS 誘発検査が、原因不明の突然心停止と死亡を起こした家族の診断を臨床的にどのように確立できるかを実証すること。 デザイン、設定、参加者: このケースシリーズでは、原因不明の突然の心停止と死の長い歴史を持つフランス系カナダ人の大家族の間で実施された、臨床、遺伝、および機能データを用いて 5 世代の家系図を調査します。  この研究は、カナダの三次紹介センターにある学際的な心臓遺伝学クリニックで実施されました。  データは、2024 年 6 月から 2025 年 3 月まで収集および分析されました。 暴露: バーストペーシングを伴う臨床的誘発および/または外来モニタリングで検出された自発性心房または心室不整脈。  主な転帰と測定：主な転帰は、バーストペーシングまたは自発性心房または心室不整脈後の診断用T波増強でした。 結果：この一連の症例では、RYR2変異保因者5名（女性2名[40%]、初回評価時の年齢範囲17～59歳）が、CRDSと一致するペーシングまたは自発性不整脈の後に診断用のT波増強を示した。  一時停止依存性は診断感度にとって不可欠でした。  新規RYR2-p.Glu336Gly変異体の機能研究により、それが機能喪失を引き起こすことが確認された。  これは、これまで機能獲得型の亜種に限定されていたホットスポット内で報告された最初の亜種とみられる。  結論と関連性: この症例シリーズは、原因不明の心臓突然死の病歴を持つ家族における CRDS 誘発検査の最初の臨床応用を提供します。 調査結果は、一時停止依存性の診断上の重要性を強調し、CRDS におけるリスク層別化の改善の必要性を強調しています。",
       "isNew": false,
       "firstSeen": "2026-12-02"
-    },
-    {
-      "pmid": "42190935",
-      "title": "Percutaneous stellate ganglion block in left ventricular assist device recipients with refractory electrical storm: Insights from the STAR registry.",
-      "pubDate": "2026-May-25",
-      "journal": "Heart rhythm",
-      "journalAbbr": "Heart Rhythm",
-      "volumeIssuePage": "23(11):e2908-e2910",
-      "authors": "Pittorru R, Dusi V, Baldi E, Angelini F, Currao A, Vecchio C, et al.",
-      "citation": "Pittorru R, Dusi V, Baldi E, Angelini F, Currao A, Vecchio C, et al.. Percutaneous stellate ganglion block in left ventricular assist device recipients with refractory electrical storm: Insights from the STAR registry.. Heart Rhythm. 2026 May 25;23(11):e2908-e2910. doi: 10.1016/j.hrthm.2026.05.032 doi.",
-      "doi": "10.1016/j.hrthm.2026.05.032 doi",
-      "url": "https://pubmed.ncbi.nlm.nih.gov/42190935/",
-      "abstract": "抄録なし (Abstract not available)",
-      "designRank": 3,
-      "studyTypeLabel": "観察研究・その他",
-      "sampleSize": 0,
-      "isTargetJournal": true,
-      "titleJa": "難治性電気嵐を伴う左心室補助装置装着者の経皮星状神経節ブロック：STAR レジストリからの洞察",
-      "summaryJa": "【背景】難治性電気嵐を伴う左心室補助装置装着者における経皮星状神経節ブロック: STAR レジストリからの洞察。 (観察研究・その他 / 症例数:不明)\n【方法】対象集団および治療介入プロトコル\n【結果】主要評価項目および臨床経過の観察\n【結論】難治性電気嵐を伴う左心室補助装置装着者の経皮星状神経節ブロック: STAR レジストリからの洞察。",
-      "abstractJa": "Percutaneous stellate ganglion block in left ventricular assist device recipients with refractory electrical storm: Insights from the STAR registry.。\n詳細な抄録本文はPubMed原文リンクをご参照ください。",
-      "isNew": false,
-      "firstSeen": "2026-11-12"
     },
     {
       "pmid": "42190931",
@@ -29780,7 +29866,7 @@
       "titleJa": "イーグル症候群に続発する再発性頭部運動誘発性失神: 病歴の重要性を強調する症例報告",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (症例報告 (Case Report) / N = 1例)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
@@ -29802,7 +29888,7 @@
       "titleJa": "末梢血管アクセスと遠隔磁気ナビゲーションを使用した房室結節の単一カテーテル アブレーション: 症例シリーズ",
       "summaryJa": "【背景】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます) (症例報告 (Case Report) / N = 1例)\n【方法】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結果】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)\n【結論】抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
       "abstractJa": "抄録準備中 (Crossref先行公開 / 翻訳リンクから詳細をご確認いただけます)",
-      "isNew": true,
+      "isNew": false,
       "firstSeen": "2026-12-03"
     },
     {
