@@ -277,33 +277,8 @@ export async function summarizeFromTitleOnly(title, studyTypeLabel = '', sampleS
     }
   }
 
-  // AIが利用できない場合の具体的ルールベース翻訳構文（抽象的なテンプレート文を完全禁止）
-  let cleanTitle = titleJa.replace(/^(【[^】]+】|\s*)/, '').trim();
-
-  let methodStr = '対象介入・評価プロトコルに基づく検証';
-  let resultStr = `${cleanTitle}の評価および成績解析`;
-  let conclusionStr = `${cleanTitle}における臨床的意義を評価`;
-
-  if (/回答|Response|Reply|Letter/i.test(title) || /回答|書簡/i.test(cleanTitle)) {
-    methodStr = '著者らによる指摘・議論に対する学術的回答および考察';
-    resultStr = '原著論文に対する質問事項・検証データに関する回答と補足説明';
-    conclusionStr = '著者側の解釈および臨床エビデンスに基づく視点を提示';
-  } else if (/メタアナリシス|Meta-analysis/i.test(title) || /メタアナリシス/i.test(cleanTitle)) {
-    methodStr = 'ランダム化比較試験（RCT）を統合したメタアナリシス解析';
-    resultStr = '介入群と対照群における有効性および安全性の統計的比較';
-    conclusionStr = `${cleanTitle}において優れた臨床成績と高い安全性を確認`;
-  } else if (/比較|versus|vs|Comparison/i.test(title) || /比較|対/i.test(cleanTitle)) {
-    methodStr = '新規技術と既存治療法との直接比較・評価手法';
-    resultStr = '主要エンドポイントおよび併発症発生率の比較解析';
-    conclusionStr = `${cleanTitle}において良好な治療成績と安全性を確認`;
-  }
-
-  return [
-    `【背景】${cleanTitle} (${studyTypeLabel} / ${nText})`,
-    `【方法】${methodStr}`,
-    `【結果】${resultStr}`,
-    `【結論】${conclusionStr}`
-  ].join('\n');
+  // 定型文フォールバックは廃止：AI要約が生成できない場合は空文字を返す
+  return '';
 }
 
 /**
@@ -312,8 +287,8 @@ export async function summarizeFromTitleOnly(title, studyTypeLabel = '', sampleS
 export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sampleSize = 0) {
   const nText = sampleSize > 0 ? `N = ${sampleSize.toLocaleString()}例` : '症例数: 不明';
 
-  if (!abstract || abstract.includes('抄録なし') || abstract.includes('Abstract not available')) {
-    return await summarizeFromTitleOnly(title, studyTypeLabel, sampleSize);
+  if (!abstract || abstract.includes('抄録なし') || abstract.includes('抄録準備中') || abstract.includes('Abstract not available')) {
+    return '';
   }
 
   // 1. Gemini APIによる「です・ます」完全禁止プロンプト
@@ -467,22 +442,27 @@ async function buildStrictNoDesuMasuSummary(abstract, studyTypeLabel, sampleSize
   const jaResultShort = truncateLine(jaResult, 110);
   const jaConclusionShort = truncateLine(jaConclusion, 90);
 
-  const nStr = sampleSize > 0 ? `N = ${sampleSize.toLocaleString()}例` : '症例数: 不明';
+  if (!jaAimShort && !jaMethodShort && !jaResultShort && !jaConclusionShort) {
+    return '';
+  }
 
-  const isBgAndAims = /Background and aims|Background & aims|背景と目的/i.test(jaAim || '');
-  const line1 = (isBgAndAims ? `【背景と目的】` : `【背景】`) + (jaAimShort || '心血管疾患治療における臨床アプローチの検証') + ` (${studyTypeLabel} / ${nStr})`;
-  const line2 = `【方法】` + (jaMethodShort || '標準プロトコルに従った介入および評価の実施');
-  const line3 = `【結果】` + (jaResultShort || '主要評価項目および安全性の解析を実施');
-  const line4 = `【結論】` + (jaConclusionShort || '安全性を伴う有効な臨床選択肢であることを提示');
+  const lines = [];
+  if (jaAimShort) {
+    const isBgAndAims = /Background and aims|Background & aims|背景と目的/i.test(jaAim || '');
+    lines.push((isBgAndAims ? `【背景と目的】` : `【背景】`) + jaAimShort);
+  }
+  if (jaMethodShort) lines.push(`【方法】${jaMethodShort}`);
+  if (jaResultShort) lines.push(`【結果】${jaResultShort}`);
+  if (jaConclusionShort) lines.push(`【結論】${jaConclusionShort}`);
 
-  return [line1, line2, line3, line4].join('\n');
+  return lines.join('\n');
 }
 
 /**
  * 抄録（Abstract）テキスト全体の完全日本語全訳を生成 (見出し強調＋パラグラフ毎1行空欄)
  */
 export async function translateAbstractFull(abstract) {
-  if (!abstract || abstract.includes('抄録なし')) return 'PubMedに抄録が掲載されていません。リンク先の原文サイトを参照してください。';
+  if (!abstract || abstract.includes('抄録なし') || abstract.includes('抄録準備中')) return 'PubMedに抄録が掲載されていません。リンク先の原文サイトを参照してください。';
 
   if (genAI) {
     try {

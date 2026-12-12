@@ -14,17 +14,149 @@ function parseFlexibleInt(numStr) {
 
 const NUM_TOKEN = '(?:\\d{1,3}(?:[,\\s]\\d{3})+|\\d+)';
 const SUBJECT_NOUN = '(?:patients|subjects|cases|participants|individuals)';
+const ANIMAL_NOUN = '(?:mice|mouse|rats|rat|pigs|pig|swine|porcine|dogs|dog|canines|rabbits|rabbit|sheep|animals)';
+const SPECIMEN_NOUN = '(?:hearts|samples|specimens|tissues|cells|preparations|atria|ventricles)';
+
+const EP_CORE_RE = /\b(?:atrial fibrillation|atrial flutter|atrial tachycardia|supraventricular tachycardia|ventricular tachycardia|ventricular fibrillation|premature (?:atrial|ventricular)(?:\s+(?:contractions?|complexes?|beats?))?|arrhythmias?|antiarrhythmics?|catheter ablation|pulsed[- ]field ablation|pulmonary vein isolation|radiofrequency ablation|cryoablation|cryoballoon|pacemakers?|pacing|defibrillators?|icds?|s-icd|ev-icd|crt-d|crt-p|cardiac resynchronization|conduction system pacing|left bundle branch|his bundle|leadless|lead extraction|left atrial appendage|laao|laac|electroanatomical|electrophysiolog(?:y|ic|ical)|brugada|long qt|cpvt|arvc|sudden cardiac death|cardioneuroablation|wolff-parkinson-white|wpw|avnrt|avrt|atrioventricular block|sick sinus|sinus node|channelopath(?:y|ies)|implantable cardiac monitors?|loop recorders?|syncope|electrocardiogra(?:ms?|phy)|ecg)\b/i;
+
+const OFF_TOPIC_EXCLUSION_RE = /\b(?:breast cancer|giredestrant|her2-negative|er-positive|car-t|chimeric antigen receptor|chemotherapy|immunotherapy|immune checkpoint|oncology|carcinoma|adenocarcinoma|melanoma|leukemia|lymphoma|blood-pressure-lowering|antihypertensive|acute kidney injury|renal replacement|dialysis|lvad|left ventricular assist device|mechanical circulatory support|heart transplantation|osteoarthritis|arthroplasty|psoriasis|rheumatoid|covid-19|sars-cov-2)\b/i;
+
+const ANIMAL_BASIC_TEXT_RE = /\b(?:mice|mouse|murine|rats|rat|porcine|swine|pig|pigs|canine|canines|dog|dogs|rabbit|rabbits|sheep|ovine|in vitro|ex vivo|cell line|cardiomyocyte|patch clamp|xenograft|knockout|transgenic|preclinical|animal model|large-animal model)\b/i;
+
+const DOMAIN_DEVICE_RE = /(ペースメーカ|ペースメーカー|\bICD\b|\bS-ICD\b|\bEV-ICD\b|\bCRT-D\b|\bCRT-P\b|左脚領域ペーシング|左脚ペーシング|ヒス束ペーシング|刺激伝導系ペーシング|\bLBBAP\b|\bLBBP\b|\bHBP\b|\bCSP\b|心臓再同期療法|両心室ペーシング|リードレス|Micra|Aveir|房室ブロック|洞不全症候群|徐脈|植込み型除細動器|植込み型心臓モニタ|\bICM\b|\bILR\b|ループレコーダ|リード抜去|デバイス感染|pacemaker|pacing|leadless|cardiac resynchronization|conduction system pacing|left bundle branch|his bundle|defibrillator|bradycardia|atrioventricular block|sick sinus|lead extraction|loop recorder)/gi;
+const DOMAIN_EP_RE = /(アブレーション|パルスフィールド|\bPFA\b|高周波|クライオ|冷凍凝固|電気生理学的検査|電気生理|\bEPS\b|マッピング|頻脈|頻拍|肺静脈隔離|\bPVI\b|心房細動|心房粗動|心房頻拍|上室|PSVT|AVNRT|AVRT|WPW|心室頻拍|心室細動|心室性期外収縮|心室期外収縮|左心耳|\bLAAO\b|\bLAAC\b|\bPVC\b|\bVT\b|\bVF\b|\bAF\b|\bAFL\b|ablation|pulsed[- ]field|electrophysiolog|mapping|pulmonary vein|tachycardia|fibrillation|flutter|arrhythmia|supraventricular|premature ventricular)/gi;
+const DOMAIN_SV_RE = /(心房細動|心房粗動|心房頻拍|発作性上室|上室性|上室頻拍|肺静脈隔離|左心耳|\bLAAO\b|\bLAAC\b|\bPVI\b|\bAF\b|\bAFL\b|\bAT\b|\bSVT\b|\bPSVT\b|\bAVNRT\b|\bAVRT\b|\bWPW\b|副伝導路|房室結節|atrial fibrillation|atrial flutter|atrial tachycardia|supraventricular|pulmonary vein|left atrial)/gi;
+const DOMAIN_V_RE = /(心室頻拍|心室細動|心室性期外収縮|心室期外収縮|心室性|心室不整脈|流出路|プルキンエ|乳頭筋|\bVT\b|\bVF\b|\bPVC\b|\bPVCs\b|\bRVOT\b|\bLVOT\b|ventricular tachycardia|ventricular fibrillation|premature ventricular|ventricular arrhythmia|outflow tract|brugada|ブルガダ|\bARVC\b)/gi;
 
 /**
- * タイトル・抄録から総症例数 (N) と信頼度 ('確定' | '推定' | '不明') を抽出
+ * 不整脈・EP・デバイス領域との関連性スコアを評価する
+ * @returns {{ relevanceScore: number, relevanceReason: string, isRelevant: boolean }}
+ */
+export function evaluateEpRelevance({ title = '', abstract = '', isEpSpecialty = false, meshTerms = [], majorMeshTerms = [] }) {
+  const titleStr = String(title || '');
+  const absStr = String(abstract || '');
+  const hasTitleEp = EP_CORE_RE.test(titleStr);
+  const hasAbsEp = EP_CORE_RE.test(absStr);
+  const hasMajorMeshEp = (majorMeshTerms || []).some(m => EP_CORE_RE.test(m));
+  const hasAnyMeshEp = (meshTerms || []).some(m => EP_CORE_RE.test(m));
+  const hasTitleOffTopic = OFF_TOPIC_EXCLUSION_RE.test(titleStr);
+
+  if (hasTitleOffTopic && !hasTitleEp) {
+    return {
+      relevanceScore: 5,
+      relevanceReason: 'excluded:off-topic-title',
+      isRelevant: false
+    };
+  }
+
+  if (isEpSpecialty) {
+    let score = 60;
+    if (hasTitleEp) score += 25;
+    if (hasAbsEp) score += 15;
+    return {
+      relevanceScore: Math.min(100, score),
+      relevanceReason: hasTitleEp ? 'ep-journal+title' : 'ep-journal',
+      isRelevant: score >= 40
+    };
+  }
+
+  // 非EP誌（NEJM/JAMA/EHJ/Circulation等）：タイトルまたはMeSH主要主題での一致を必須とする
+  if (hasTitleEp && hasMajorMeshEp) {
+    return { relevanceScore: 95, relevanceReason: 'non-ep-journal:title+major-mesh', isRelevant: true };
+  }
+  if (hasTitleEp) {
+    return { relevanceScore: 80, relevanceReason: 'non-ep-journal:title', isRelevant: true };
+  }
+  if (hasMajorMeshEp) {
+    return { relevanceScore: 70, relevanceReason: 'non-ep-journal:major-mesh', isRelevant: true };
+  }
+  if (hasAnyMeshEp && hasAbsEp) {
+    return { relevanceScore: 25, relevanceReason: 'excluded:secondary-mesh-only', isRelevant: false };
+  }
+  return { relevanceScore: 15, relevanceReason: 'excluded:no-title-or-major-mesh-ep', isRelevant: false };
+}
+
+/**
+ * 分野分類と根拠キーワードを算出する
+ */
+export function classifyDomainWithBasis(paper, isBasicStudy = false) {
+  const titleTxt = `${paper.title || ''} ${paper.titleJa || ''}`;
+  const bodyTxt = `${paper.summaryJa || ''} ${paper.abstractJa || ''} ${paper.abstract || ''}`;
+
+  if (isBasicStudy || ANIMAL_BASIC_TEXT_RE.test(titleTxt)) {
+    const basicMatches = titleTxt.match(ANIMAL_BASIC_TEXT_RE) || bodyTxt.match(ANIMAL_BASIC_TEXT_RE) || [];
+    return {
+      domainCategory: 'basic',
+      epRegion: null,
+      domainBasis: Array.from(new Set(basicMatches.map(s => s.toLowerCase()))).slice(0, 5)
+    };
+  }
+
+  const devTitle = titleTxt.match(DOMAIN_DEVICE_RE) || [];
+  const devBody = bodyTxt.match(DOMAIN_DEVICE_RE) || [];
+  const epTitle = titleTxt.match(DOMAIN_EP_RE) || [];
+  const epBody = bodyTxt.match(DOMAIN_EP_RE) || [];
+
+  const devScore = devTitle.length * 3 + devBody.length;
+  const epScore = epTitle.length * 3 + epBody.length;
+
+  if (devScore === 0 && epScore === 0) {
+    return { domainCategory: 'basic', epRegion: null, domainBasis: ['unclassified'] };
+  }
+
+  if (devScore > epScore) {
+    return {
+      domainCategory: 'device',
+      epRegion: null,
+      domainBasis: Array.from(new Set([...devTitle, ...devBody].map(s => s.toLowerCase()))).slice(0, 5)
+    };
+  }
+
+  const svScore = (titleTxt.match(DOMAIN_SV_RE) || []).length * 3 + (bodyTxt.match(DOMAIN_SV_RE) || []).length;
+  const vScore = (titleTxt.match(DOMAIN_V_RE) || []).length * 3 + (bodyTxt.match(DOMAIN_V_RE) || []).length;
+  const epRegion = vScore > svScore ? 'ventricular' : 'supraventricular';
+  return {
+    domainCategory: 'ep',
+    epRegion,
+    domainBasis: Array.from(new Set([...epTitle, ...epBody].map(s => s.toLowerCase()))).slice(0, 5)
+  };
+}
+
+/**
+ * タイトル・抄録から総症例数 (N)、単位 ('例' | '頭' | '検体')、信頼度 ('確定' | '推定' | '不明') を抽出
  */
 export function extractSampleSize(title = '', abstract = '', options = {}) {
-  const { isCaseReport = false, isCaseSeries = false } = options;
+  const { isCaseReport = false, isCaseSeries = false, isBasicStudy = false } = options;
   const titleStr = String(title || '');
   const absStr = String(abstract || '');
   const combined = `${titleStr}\n${absStr}`;
   const lowerCombined = combined.toLowerCase();
   const lowerAbs = absStr.toLowerCase();
+
+  // 動物・基礎研究の検体数/頭数を優先チェック
+  if (isBasicStudy) {
+    const animalRe = new RegExp(`\\b(${NUM_TOKEN})\\s+(?:adult\\s+|male\\s+|female\\s+)?${ANIMAL_NOUN}\\b`, 'gi');
+    const animalCands = [];
+    let am;
+    while ((am = animalRe.exec(lowerCombined)) !== null) {
+      const val = parseFlexibleInt(am[1]);
+      if (val > 0 && val < 10000) animalCands.push(val);
+    }
+    if (animalCands.length > 0) {
+      return { sampleSize: Math.max(...animalCands), sampleUnit: '頭', sampleSizeConfidence: '確定' };
+    }
+    const specRe = new RegExp(`\\b(${NUM_TOKEN})\\s+${SPECIMEN_NOUN}\\b`, 'gi');
+    const specCands = [];
+    let sm;
+    while ((sm = specRe.exec(lowerCombined)) !== null) {
+      const val = parseFlexibleInt(sm[1]);
+      if (val > 0 && val < 100000) specCands.push(val);
+    }
+    if (specCands.length > 0) {
+      return { sampleSize: Math.max(...specCands), sampleUnit: '検体', sampleSizeConfidence: '確定' };
+    }
+    return { sampleSize: 0, sampleUnit: '検体', sampleSizeConfidence: '不明' };
+  }
 
   // 1. 最優先：総数・ランダム化数・登録数・解析数を明示するパターン
   const highPriorityRegexes = [
@@ -46,9 +178,8 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
   }
 
   if (highCandidates.length > 0) {
-    // ランダム化数など複数の総数候補がある場合は最大値を採用（例: 209 vs 102）
     const best = Math.max(...highCandidates);
-    return { sampleSize: best, sampleSizeConfidence: '確定' };
+    return { sampleSize: best, sampleUnit: '例', sampleSizeConfidence: '確定' };
   }
 
   // 2. 次点：一般的な「N patients/subjects/cases/participants」表記
@@ -74,41 +205,38 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     if (val > 0) nEqValues.push(val);
   }
 
-  // 一般候補があり、かつ群別 n= の合計が一致する場合は確定
   if (generalCandidates.length > 0) {
     const maxGeneral = Math.max(...generalCandidates);
     if (nEqValues.length >= 2) {
       const sumArms = nEqValues.slice(0, 4).reduce((a, b) => a + b, 0);
       if (generalCandidates.includes(sumArms)) {
-        return { sampleSize: sumArms, sampleSizeConfidence: '確定' };
+        return { sampleSize: sumArms, sampleUnit: '例', sampleSizeConfidence: '確定' };
       }
     }
-    return { sampleSize: maxGeneral, sampleSizeConfidence: '確定' };
+    return { sampleSize: maxGeneral, sampleUnit: '例', sampleSizeConfidence: '確定' };
   }
 
-  // 総数表現がなく n= のみ存在する場合
   if (nEqValues.length >= 2) {
-    // 上位2群の合計を総数候補として推定（単一イベント数混入を避けるため 2 以上の値のみ対象）
     const armCandidates = nEqValues.filter(v => v >= 5);
     if (armCandidates.length >= 2 && armCandidates.length <= 4) {
       const sum = armCandidates.reduce((a, b) => a + b, 0);
-      return { sampleSize: sum, sampleSizeConfidence: '推定' };
+      return { sampleSize: sum, sampleUnit: '例', sampleSizeConfidence: '推定' };
     }
-    return { sampleSize: Math.max(...nEqValues), sampleSizeConfidence: '推定' };
+    return { sampleSize: Math.max(...nEqValues), sampleUnit: '例', sampleSizeConfidence: '推定' };
   }
   if (nEqValues.length === 1) {
-    return { sampleSize: nEqValues[0], sampleSizeConfidence: '推定' };
+    return { sampleSize: nEqValues[0], sampleUnit: '例', sampleSizeConfidence: '推定' };
   }
 
-  // 4. 症例報告・ケースシリーズ：case series で例数が取れなかった場合は 0（N不明）、単独症例報告のみ N=1
+  // 4. 症例報告・ケースシリーズ
   if (isCaseReport && !isCaseSeries) {
     const singleCaseSignals = /\b(?:a\s+case\s+(?:of|report)|we\s+(?:report|present)\s+a\s+case|\d+-year-old\s+(?:man|woman|male|female|patient))\b/i;
     if (singleCaseSignals.test(combined)) {
-      return { sampleSize: 1, sampleSizeConfidence: '確定' };
+      return { sampleSize: 1, sampleUnit: '例', sampleSizeConfidence: '確定' };
     }
   }
 
-  return { sampleSize: 0, sampleSizeConfidence: '不明' };
+  return { sampleSize: 0, sampleUnit: '例', sampleSizeConfidence: '不明' };
 }
 
 /**
@@ -117,12 +245,20 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
  * @param {string} abstractOrLower 抄録
  * @param {string[]} pubTypeNames PubMed PublicationTypeList
  */
-export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, pubTypeNames = []) {
+export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, pubTypeNames = [], meshTerms = []) {
   const title = String(titleOrLower || '');
   const abs = String(abstractOrLower || '');
   const lowerTitle = title.toLowerCase();
   const lowerAbs = abs.toLowerCase();
   const pts = (Array.isArray(pubTypeNames) ? pubTypeNames : []).map(pt => String(pt || '').toLowerCase());
+  const mesh = (Array.isArray(meshTerms) ? meshTerms : []).map(m => String(m || '').toLowerCase());
+
+  const hasAnimalsMesh = mesh.some(m => m === 'animals' || /\b(?:mice|rats|swine|dogs|rabbits|sheep)\b/.test(m));
+  const hasHumansMesh = mesh.some(m => m === 'humans');
+  const isBasicStudy =
+    (hasAnimalsMesh && !hasHumansMesh) ||
+    ANIMAL_BASIC_TEXT_RE.test(lowerTitle) ||
+    (/\b(?:preclinical|animal model|large-animal model|in vitro|ex vivo|cardiomyocyte)\b/i.test(lowerAbs) && !/\b\d+\s+patients\b/i.test(lowerAbs));
 
   let designRank = 3;
   let studyTypeLabel = '観察研究・その他';
@@ -226,12 +362,19 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     designBasis = 'text:prospective';
   }
 
-  const { sampleSize, sampleSizeConfidence } = extractSampleSize(title, abs, {
+  if (isBasicStudy && designRank >= 2) {
+    designRank = 3.5;
+    studyTypeLabel = '基礎研究';
+    designBasis = hasAnimalsMesh ? 'mesh:animals' : 'text:animal/basic';
+  }
+
+  const { sampleSize, sampleUnit, sampleSizeConfidence } = extractSampleSize(title, abs, {
     isCaseReport,
-    isCaseSeries
+    isCaseSeries,
+    isBasicStudy
   });
 
-  return { designRank, studyTypeLabel, designBasis, sampleSize, sampleSizeConfidence };
+  return { designRank, studyTypeLabel, designBasis, sampleSize, sampleUnit, sampleSizeConfidence, isBasicStudy };
 }
 
 /**
@@ -589,20 +732,56 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
 
       const url = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
 
-      // 研究デザイン判定 & 症例数 (N) 抽出
-      const { designRank, studyTypeLabel, designBasis, sampleSize, sampleSizeConfidence } = classifyStudyDesignAndSampleSize(title, abstractText, pubTypeNames);
+      // MeSH 用語 & MajorTopic 抽出
+      const rawMeshList = citationObj.MeshHeadingList?.MeshHeading;
+      const meshArr = Array.isArray(rawMeshList) ? rawMeshList : (rawMeshList ? [rawMeshList] : []);
+      const meshTerms = [];
+      const majorMeshTerms = [];
+      for (const mh of meshArr) {
+        const desc = mh?.DescriptorName;
+        const descText = cleanTextContent(desc).toLowerCase();
+        if (!descText) continue;
+        meshTerms.push(descText);
+        const quals = Array.isArray(mh?.QualifierName) ? mh.QualifierName : (mh?.QualifierName ? [mh.QualifierName] : []);
+        const isMajor = desc?.$?.MajorTopicYN === 'Y' || quals.some(q => q?.$?.MajorTopicYN === 'Y');
+        if (isMajor) majorMeshTerms.push(descText);
+      }
 
-      // 指定主要誌 (EP Europace, Heart Rhythm, JICE, JACC EP, Circ EP, Heart Rhythm Case Reports, JCE, Nature Medicine, NEJM, Journal of Arrhythmia, Circulation, European Heart Journal, 心電図/Shinzo) の判定
+      // 指定主要誌 / 不整脈専門誌の判定
       const lowerJournal = journalTitle.toLowerCase();
       const lowerAbbr = journalAbbr.toLowerCase();
-      const isTargetJournal = [
+      const isEpSpecialty = [
         'europace', 'heart rhythm', 'interventional cardiac electrophysiology',
-        'jacc', 'circulation', 'cardiovascular electrophysiology',
-        'nature medicine', 'nat med', 'new england journal', 'n engl j med', 'nejm',
-        'jama',
-        'journal of arrhythmia', 'j arrhythm', 'european heart journal', 'eur heart j',
-        'shin-denzu', 'shinzo', 'electrocardiology', '心電図'
+        'jacc. clinical electrophysiology', 'jacc clin electrophysiol',
+        'arrhythmia and electrophysiology', 'circ arrhythm electrophysiol',
+        'cardiovascular electrophysiology', 'journal of arrhythmia', 'j arrhythm',
+        'shin-denzu', 'electrocardiology', '心電図'
       ].some(jKey => lowerJournal.includes(jKey) || lowerAbbr.includes(jKey));
+
+      const isTargetJournal = isEpSpecialty || [
+        'jacc', 'circulation', 'nature medicine', 'nat med',
+        'new england journal', 'n engl j med', 'nejm', 'jama',
+        'european heart journal', 'eur heart j', 'shinzo'
+      ].some(jKey => lowerJournal.includes(jKey) || lowerAbbr.includes(jKey));
+
+      // EP関連性フィルタ（非EP誌はタイトルまたはMeSH主要主題一致のみ採用、除外語に該当する非関連論文は除外）
+      const { relevanceScore, relevanceReason, isRelevant } = evaluateEpRelevance({
+        title,
+        abstract: abstractText,
+        isEpSpecialty,
+        meshTerms,
+        majorMeshTerms
+      });
+      if (!isRelevant) {
+        console.log(`[PubMed Fetcher] 🚫 EP関連性低のため除外 (score=${relevanceScore}, ${relevanceReason}): PMID ${pmid} - ${title.slice(0, 60)}...`);
+        continue;
+      }
+
+      // 研究デザイン判定 & 症例数 (N) 抽出
+      const { designRank, studyTypeLabel, designBasis, sampleSize, sampleUnit, sampleSizeConfidence, isBasicStudy } = classifyStudyDesignAndSampleSize(title, abstractText, pubTypeNames, meshTerms);
+
+      // 分野分類 & 根拠キーワード
+      const { domainCategory, epRegion, domainBasis } = classifyDomainWithBasis({ title, abstract: abstractText }, isBasicStudy);
 
       resultPapers.push({
         pmid,
@@ -620,7 +799,14 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
         studyTypeLabel,
         designBasis,
         sampleSize,
+        sampleUnit,
         sampleSizeConfidence,
+        isBasicStudy,
+        relevanceScore,
+        relevanceReason,
+        domainCategory,
+        epRegion,
+        domainBasis,
         isTargetJournal
       });
     } catch (err) {
@@ -630,7 +816,11 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
 
   // 3. Crossref API から PubMed 未登録の先行公開 (Ahead of Print) 論文を補完
   try {
-    const crossrefSupplements = await fetchCrossrefPreprints(resultPapers, classifyStudyDesignAndSampleSize);
+    const crossrefSupplements = await fetchCrossrefPreprints(resultPapers, {
+      classifyFn: classifyStudyDesignAndSampleSize,
+      relevanceFn: evaluateEpRelevance,
+      domainFn: classifyDomainWithBasis
+    });
     if (crossrefSupplements.length > 0) {
       resultPapers.push(...crossrefSupplements);
     }

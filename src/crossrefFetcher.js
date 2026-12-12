@@ -91,7 +91,10 @@ function daysAgoIso(days) {
  * @param {Function} classifyFn 研究デザイン・症例数判定ヘルパー
  * @returns {Promise<Array>}
  */
-export async function fetchCrossrefPreprints(pubmedPapers, classifyFn) {
+export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) {
+  const classifyFn = typeof helpersOrClassifyFn === 'function' ? helpersOrClassifyFn : helpersOrClassifyFn?.classifyFn;
+  const relevanceFn = typeof helpersOrClassifyFn === 'object' ? helpersOrClassifyFn?.relevanceFn : null;
+  const domainFn = typeof helpersOrClassifyFn === 'object' ? helpersOrClassifyFn?.domainFn : null;
   const seenDois = new Set(pubmedPapers.map(p => normalizeDoi(p.doi)).filter(Boolean));
   const seenTitles = new Set(pubmedPapers.map(p => normalizeTitleKey(p.title)).filter(Boolean));
 
@@ -148,7 +151,13 @@ export async function fetchCrossrefPreprints(pubmedPapers, classifyFn) {
       seenTitles.add(titleKey);
 
       const abstractText = stripJatsXml(item.abstract);
-      const { designRank, studyTypeLabel, designBasis, sampleSize, sampleSizeConfidence } = classifyFn(title, abstractText, []);
+      if (relevanceFn) {
+        const rel = relevanceFn({ title, abstract: abstractText, isEpSpecialty: true });
+        if (!rel.isRelevant) continue;
+        item._relevance = rel;
+      }
+      const { designRank, studyTypeLabel, designBasis, sampleSize, sampleUnit, sampleSizeConfidence, isBasicStudy } = classifyFn(title, abstractText, []);
+      const domainInfo = domainFn ? domainFn({ title, abstract: abstractText }, isBasicStudy) : {};
 
       const pubDate = formatCrossrefDate(item);
       const authorsStr = formatAuthors(item.author);
@@ -176,7 +185,14 @@ export async function fetchCrossrefPreprints(pubmedPapers, classifyFn) {
         studyTypeLabel,
         designBasis,
         sampleSize,
+        sampleUnit: sampleUnit || '例',
         sampleSizeConfidence,
+        isBasicStudy: Boolean(isBasicStudy),
+        relevanceScore: item._relevance?.relevanceScore ?? 60,
+        relevanceReason: item._relevance?.relevanceReason ?? 'ep-journal',
+        domainCategory: domainInfo.domainCategory || 'ep',
+        epRegion: domainInfo.epRegion ?? null,
+        domainBasis: domainInfo.domainBasis || [],
         isTargetJournal: true
       });
       addedForJournal++;

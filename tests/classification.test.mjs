@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { classifyStudyDesignAndSampleSize, extractSampleSize } from '../src/pubmedFetcher.js';
+import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis } from '../src/pubmedFetcher.js';
+import { summarizeAbstract } from '../src/summarizer.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -101,4 +102,46 @@ test('Edge cases: protocol paper, case series count, uncertain N', () => {
   );
   assert.equal(unknownN.sampleSize, 0);
   assert.equal(unknownN.sampleSizeConfidence, '不明');
+});
+
+test('Relevance filter: excludes off-topic NEJM/EHJ/JAMA papers, keeps real EP papers', () => {
+  const breastCancer = evaluateEpRelevance({
+    title: 'Giredestrant in the Treatment of ER-Positive, HER2-Negative Early Breast Cancer.',
+    abstract: 'Atrial fibrillation occurred as an adverse event in 1% of patients.',
+    isEpSpecialty: false
+  });
+  assert.equal(breastCancer.isRelevant, false);
+
+  const bpMeta = evaluateEpRelevance({
+    title: 'Blood-Pressure-Lowering Treatment across the Cardiovascular Risk Spectrum.',
+    abstract: 'Secondary outcomes included atrial fibrillation.',
+    isEpSpecialty: false
+  });
+  assert.equal(bpMeta.isRelevant, false);
+
+  const icdCirc = evaluateEpRelevance({
+    title: 'International Experience With Implantable Cardioverter Defibrillators.',
+    abstract: 'Patients with ICDs were followed.',
+    isEpSpecialty: false
+  });
+  assert.equal(icdCirc.isRelevant, true);
+});
+
+test('Animal/basic study unit & domain classification, and no boilerplate summary fallback', async () => {
+  const porcine = classifyStudyDesignAndSampleSize(
+    'Epicardial pulsed field ablation across the intact pericardium in a porcine model.',
+    'Six pigs (6 pigs) underwent epicardial PFA.',
+    ['Journal Article'],
+    ['Animals', 'Swine']
+  );
+  assert.equal(porcine.isBasicStudy, true);
+  assert.equal(porcine.studyTypeLabel, '基礎研究');
+  assert.equal(porcine.sampleUnit, '頭');
+
+  const dom = classifyDomainWithBasis({ title: 'Epicardial PFA in a porcine model.' }, porcine.isBasicStudy);
+  assert.equal(dom.domainCategory, 'basic');
+  assert.ok(dom.domainBasis.length > 0);
+
+  const noAbsSummary = await summarizeAbstract('Some Title', '抄録なし (Abstract not available)', '観察研究・その他', 10);
+  assert.equal(noAbsSummary, '');
 });

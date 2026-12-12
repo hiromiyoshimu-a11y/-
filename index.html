@@ -96,13 +96,15 @@
             📝 ポイントあり
           </button>
         </div>
-        <!-- 分野・領域絞り込み（EP/アブレーション 上室性・心室性 / デバイス） -->
+        <!-- 分野・領域絞り込み（EP/アブレーション 上室性・心室性 / デバイス / 基礎・その他） -->
         <div id="domainFilterBar" class="domain-filter-bar" role="group" aria-label="分野・領域絞り込み">
           <button type="button" class="domain-pill-btn active" data-domain="all">すべて</button>
           <button type="button" class="domain-pill-btn" data-domain="ep">🔥 EP/アブレーション</button>
           <button type="button" class="domain-pill-btn" data-domain="ep_sv">🫀 上室性</button>
           <button type="button" class="domain-pill-btn" data-domain="ep_v">⚡ 心室性</button>
           <button type="button" class="domain-pill-btn" data-domain="device">🔋 デバイス</button>
+          <button type="button" class="domain-pill-btn" data-domain="basic">🧪 基礎・その他</button>
+          <button type="button" id="clinicalOnlyToggleBtn" class="domain-pill-btn" aria-pressed="false" title="動物・基礎研究を除外して臨床研究のみ表示">🏥 臨床研究のみ</button>
         </div>
       </div>
     </header>

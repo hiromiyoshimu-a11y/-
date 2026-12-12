@@ -11,6 +11,7 @@ let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
 let readPapers = JSON.parse(localStorage.getItem('ep_paper_read') || '[]');
 let currentFilterTab = 'all';
 let currentDomainFilter = localStorage.getItem('ep_paper_domain_filter') || 'all';
+let clinicalOnlyFilter = localStorage.getItem('ep_paper_clinical_only') === 'true';
 let selectedJournals = null; // Set of selected journal keys. null = initial state (all selected)
 let currentDetailPaper = null;
 
@@ -572,22 +573,72 @@ const EP_DOMAIN_RE = /(アブレーション|パルスフィールド|\bPFA\b|�
 const EP_SUPRAVENTRICULAR_RE = /(心房細動|心房粗動|心房頻拍|発作性上室|上室性|上室頻拍|肺静脈隔離|左心耳|\bLAAO\b|\bPVI\b|\bAF\b|\bAFL\b|\bAT\b|\bSVT\b|\bPSVT\b|\bAVNRT\b|\bAVRT\b|\bWPW\b|副伝導路|房室結節|atrial fibrillation|atrial flutter|atrial tachycardia|supraventricular|pulmonary vein|left atrial)/gi;
 const EP_VENTRICULAR_RE = /(心室頻拍|心室細動|心室性期外収縮|心室期外収縮|心室性|心室不整脈|流出路|プルキンエ|乳頭筋|\bVT\b|\bVF\b|\bPVC\b|\bPVCs\b|\bRVOT\b|\bLVOT\b|ventricular tachycardia|ventricular fibrillation|premature ventricular|ventricular arrhythmia|outflow tract|brugada|ブルガダ|\bARVC\b)/gi;
 
+const BASIC_DOMAIN_RE = /\b(?:mice|mouse|murine|rats|rat|porcine|swine|pig|pigs|canine|canines|dog|dogs|rabbit|rabbits|sheep|ovine|in vitro|ex vivo|cell line|cardiomyocyte|patch clamp|xenograft|knockout|transgenic|preclinical|animal model|large-animal model)\b/gi;
+
 function classifyPaperDomain(paper) {
   if (paper._domain) return;
+  if (paper.domainCategory) {
+    paper._domain = paper.domainCategory;
+    paper._epRegion = paper.epRegion || null;
+    paper._domainBasis = paper.domainBasis || [];
+    return;
+  }
   const titleTxt = `${paper.title || ''} ${paper.titleJa || ''}`;
   const bodyTxt = `${paper.summaryJa || ''} ${paper.abstractJa || ''}`;
+  if (paper.isBasicStudy || BASIC_DOMAIN_RE.test(titleTxt)) {
+    paper._domain = 'basic';
+    paper._epRegion = null;
+    paper._domainBasis = Array.from(new Set((titleTxt.match(BASIC_DOMAIN_RE) || []).map(s => s.toLowerCase())));
+    return;
+  }
+  const devMatches = [...(titleTxt.match(DEVICE_DOMAIN_RE) || []), ...(bodyTxt.match(DEVICE_DOMAIN_RE) || [])];
+  const epMatches = [...(titleTxt.match(EP_DOMAIN_RE) || []), ...(bodyTxt.match(EP_DOMAIN_RE) || [])];
   const devScore = (titleTxt.match(DEVICE_DOMAIN_RE) || []).length * 3 + (bodyTxt.match(DEVICE_DOMAIN_RE) || []).length;
   const epScore = (titleTxt.match(EP_DOMAIN_RE) || []).length * 3 + (bodyTxt.match(EP_DOMAIN_RE) || []).length;
 
-  if (devScore > epScore) {
+  if (devScore === 0 && epScore === 0) {
+    paper._domain = 'basic';
+    paper._epRegion = null;
+    paper._domainBasis = ['unclassified'];
+  } else if (devScore > epScore) {
     paper._domain = 'device';
     paper._epRegion = null;
+    paper._domainBasis = Array.from(new Set(devMatches.map(s => s.toLowerCase()))).slice(0, 5);
   } else {
     paper._domain = 'ep';
     const svScore = (titleTxt.match(EP_SUPRAVENTRICULAR_RE) || []).length * 3 + (bodyTxt.match(EP_SUPRAVENTRICULAR_RE) || []).length;
     const vScore = (titleTxt.match(EP_VENTRICULAR_RE) || []).length * 3 + (bodyTxt.match(EP_VENTRICULAR_RE) || []).length;
     paper._epRegion = (vScore > svScore) ? 'ventricular' : 'supraventricular';
+    paper._domainBasis = Array.from(new Set(epMatches.map(s => s.toLowerCase()))).slice(0, 5);
   }
+}
+
+function updateDomainChipCounts() {
+  const bar = document.getElementById('domainFilterBar');
+  if (!bar) return;
+  const base = clinicalOnlyFilter ? allPapers.filter(p => !p.isBasicStudy) : allPapers;
+  const counts = {
+    all: base.length,
+    ep: base.filter(p => p._domain === 'ep').length,
+    ep_sv: base.filter(p => p._domain === 'ep' && p._epRegion === 'supraventricular').length,
+    ep_v: base.filter(p => p._domain === 'ep' && p._epRegion === 'ventricular').length,
+    device: base.filter(p => p._domain === 'device').length,
+    basic: base.filter(p => p._domain === 'basic').length
+  };
+  const labels = {
+    all: 'すべて',
+    ep: '🔥 EP/アブレーション',
+    ep_sv: '🫀 上室性',
+    ep_v: '⚡ 心室性',
+    device: '🔋 デバイス',
+    basic: '🧪 基礎・その他'
+  };
+  bar.querySelectorAll('.domain-pill-btn[data-domain]').forEach(btn => {
+    const k = btn.dataset.domain;
+    if (labels[k] !== undefined) {
+      btn.textContent = `${labels[k]} (${counts[k] ?? 0})`;
+    }
+  });
 }
 
 /**
@@ -596,6 +647,7 @@ function classifyPaperDomain(paper) {
 function applyPaperData(data, skipPopup = false) {
   allPapers = data.papers || [];
   allPapers.forEach(classifyPaperDomain);
+  updateDomainChipCounts();
   updateJournalOptions();
   populatePeriodSelect();
   if (!skipPopup) {
@@ -1153,7 +1205,7 @@ function setupEventListeners() {
 
   const domainFilterBar = document.getElementById('domainFilterBar');
   if (domainFilterBar) {
-    const pills = Array.from(domainFilterBar.querySelectorAll('.domain-pill-btn'));
+    const pills = Array.from(domainFilterBar.querySelectorAll('.domain-pill-btn[data-domain]'));
     const syncActivePill = (val) => {
       pills.forEach(btn => btn.classList.toggle('active', btn.dataset.domain === val));
     };
@@ -1166,6 +1218,22 @@ function setupEventListeners() {
         renderPapers();
       });
     });
+
+    const clinicalBtn = document.getElementById('clinicalOnlyToggleBtn');
+    if (clinicalBtn) {
+      const syncClinicalBtn = () => {
+        clinicalBtn.classList.toggle('active', clinicalOnlyFilter);
+        clinicalBtn.setAttribute('aria-pressed', clinicalOnlyFilter ? 'true' : 'false');
+      };
+      syncClinicalBtn();
+      clinicalBtn.addEventListener('click', () => {
+        clinicalOnlyFilter = !clinicalOnlyFilter;
+        try { localStorage.setItem('ep_paper_clinical_only', clinicalOnlyFilter ? 'true' : 'false'); } catch (_) {}
+        syncClinicalBtn();
+        updateDomainChipCounts();
+        renderPapers();
+      });
+    }
   }
 
   const newCountBadge = document.getElementById('newCountBadge');
@@ -2152,9 +2220,12 @@ function renderPapers() {
     if (currentFilterTab === 'case' && paper.designRank !== 99) return false;
     if (currentFilterTab === 'bookmarks' && !isBookmarked) return false;
 
-    // 分野・領域フィルター（EP/アブレーション 上室性・心室性 / デバイス）
+    // 分野・領域フィルター（EP/アブレーション 上室性・心室性 / デバイス / 基礎・その他）
+    if (clinicalOnlyFilter && paper.isBasicStudy) return false;
+
     if (currentDomainFilter && currentDomainFilter !== 'all') {
       if (currentDomainFilter === 'device' && paper._domain !== 'device') return false;
+      if (currentDomainFilter === 'basic' && paper._domain !== 'basic') return false;
       if (currentDomainFilter === 'ep' && paper._domain !== 'ep') return false;
       if (currentDomainFilter === 'ep_sv' && (paper._domain !== 'ep' || paper._epRegion !== 'supraventricular')) return false;
       if (currentDomainFilter === 'ep_v' && (paper._domain !== 'ep' || paper._epRegion !== 'ventricular')) return false;
@@ -2224,15 +2295,25 @@ function renderPapers() {
     else if (paper.designRank === 2) designBadgeClass = 'prospective';
     else if (paper.designRank === 99) designBadgeClass = 'case';
 
-    const sampleStr = paper.sampleSize > 0 ? `N=${paper.sampleSize.toLocaleString()}例` : 'N不明';
+    const sampleUnit = paper.sampleUnit || '例';
+    const sampleStr = paper.sampleSize > 0 ? `N=${paper.sampleSize.toLocaleString()}${sampleUnit}` : 'N不明';
+    const isNoAbstract = !paper.abstract || paper.abstract.includes('抄録なし') || paper.abstract.includes('抄録準備中') || paper.abstract.includes('Abstract not available');
     let domainBadgeHtml = '';
-    if (paper._domain === 'device') {
+    if (paper._domain === 'basic') {
+      domainBadgeHtml = '<span class="domain-badge basic">🧪 基礎・その他</span>';
+    } else if (paper._domain === 'device') {
       domainBadgeHtml = '<span class="domain-badge device">🔋 デバイス</span>';
     } else if (paper._epRegion === 'ventricular') {
       domainBadgeHtml = '<span class="domain-badge ep-v">⚡ 心室性</span>';
     } else {
       domainBadgeHtml = '<span class="domain-badge ep-sv">🫀 上室性</span>';
     }
+
+    const summaryInnerHtml = isNoAbstract
+      ? ''
+      : ((paper.summaryJa || '').trim()
+          ? formatPaperPointsHtml(paper.summaryJa, true)
+          : '<div style="color: var(--text-muted); font-size: 12.5px;">要約未生成</div>');
 
     return `
       <div class="paper-card ${paper.isNew ? 'is-new' : ''} ${isRead ? 'is-read' : ''}" onclick="openDetail('${paper.pmid}')">
@@ -2241,6 +2322,7 @@ function renderPapers() {
             ${paper.isNew ? '<span class="new-badge">✨ NEW 新着</span>' : ''}
             ${domainBadgeHtml}
             <span class="design-badge ${designBadgeClass}">${paper.studyTypeLabel}</span>
+            ${isNoAbstract ? '<span class="domain-badge pending-abs">⏳ 抄録待ち</span>' : ''}
             <span class="sample-badge">👥 ${sampleStr}</span>
           </div>
           <div class="card-actions" onclick="event.stopPropagation();" onpointerdown="event.stopPropagation();" ontouchstart="event.stopPropagation();">
@@ -2257,7 +2339,7 @@ function renderPapers() {
         </div>
         <div class="card-title-ja">${escapeHtml(normalizeMedicalTerms(paper.titleJa || paper.title))}</div>
         <div class="card-title-en">(${escapeHtml(paper.title)})</div>
-        <div class="card-summary-box">${formatPaperPointsHtml(paper.summaryJa || '', true)}</div>
+        ${summaryInnerHtml ? `<div class="card-summary-box">${summaryInnerHtml}</div>` : ''}
         <div class="card-footer">
           <span>抄録全訳・原文を見る</span>
           <span>➔</span>
@@ -2346,7 +2428,7 @@ window.openDetail = function(pmid) {
     <div class="detail-meta-list">
       <div class="meta-item"><span class="meta-label">掲載日</span><span class="meta-value">${paper.pubDate}</span></div>
       <div class="meta-item"><span class="meta-label">雑誌名・巻号</span><span class="meta-value">${escapeHtml(getJournalDisplayName(paper))} ${escapeHtml(paper.volumeIssuePage || '')}</span></div>
-      <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value">${paper.studyTypeLabel} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + '例' : '不明'})</span></div>
+      <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value">${paper.studyTypeLabel} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'})</span></div>
       <div class="meta-item"><span class="meta-label">著者</span><span class="meta-value">${escapeHtml(paper.authors)}</span></div>
       <div class="meta-item"><span class="meta-label">DOI</span><span class="meta-value">${paper.doi ? `<a href="https://doi.org/${paper.doi}" target="_blank">${paper.doi}</a>` : 'N/A'}</span></div>
       <div class="meta-item"><span class="meta-label">出典フォーマット</span><span class="meta-value">${escapeHtml(paper.citation)}</span></div>

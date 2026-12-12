@@ -1954,6 +1954,18 @@ body.light-theme .ptr-indicator {
   border: 1px solid rgba(245, 158, 11, 0.35);
 }
 
+.domain-badge.basic {
+  background: rgba(148, 163, 184, 0.16);
+  color: #94A3B8;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.domain-badge.pending-abs {
+  background: rgba(100, 116, 139, 0.15);
+  color: #94A3B8;
+  border: 1px solid rgba(100, 116, 139, 0.3);
+}
+
 body.light-theme .domain-badge.ep-sv {
   color: #0284C7;
 }
@@ -1964,6 +1976,11 @@ body.light-theme .domain-badge.ep-v {
 
 body.light-theme .domain-badge.device {
   color: #059669;
+}
+
+body.light-theme .domain-badge.basic,
+body.light-theme .domain-badge.pending-abs {
+  color: #475569;
 }
 
 @media (max-width: 480px) {
