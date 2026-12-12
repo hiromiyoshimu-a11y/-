@@ -1,81 +1,83 @@
-# ⚡ カテーテル/パルスフィールドアブレーション & 不整脈 最新医学論文要約 & 自動化ワークフロー
+# ⚡ EP & PFA Papers（不整脈・カテーテルアブレーション最新論文ナビ）
 
-PubMed APIより過去3ヶ月に出版された「カテーテルアブレーション（Catheter Ablation）」「パルスフィールドアブレーション（Pulsed Field Ablation / PFA）」「不整脈（Arrhythmia/Arrhythmias）」に関する最新医学論文を取得し、研究デザイン（RCT/前向き/症例数）に応じて自動ソートの上、**日本語5行程度**で要約。リンク・掲載日・雑誌情報・参考論文コピペ用出典形式（Vancouver形式）をまとめたExcel（`.xlsx`）を自動出力・指定メールへ自動送信するツールです。
+不整脈・カテーテルアブレーション・パルスフィールドアブレーション（PFA）領域の主要14誌＋和文誌から最新論文を自動収集し、日本語の臨床ポイント（3〜4行）と抄録全訳を提供するアプリ（Web / PWA / iOS / Android）です。
 
----
-
-## 🌟 新機能 & 仕様
-
-1. **検索キーワードの拡張**:
-   - カテーテルアブレーション (`catheter ablation`)
-   - パルスフィールドアブレーション (`pulsed field ablation` / PFA)
-   - 不整脈全般 (`arrhythmia` / `arrhythmias`)
-2. **研究デザイン & 症例数による掲載順ソート**:
-   - **無作為化比較試験 (RCT)** や **前向き研究 (Prospective Study)** で **症例数（N）が多いものを上位**に配置
-   - **症例報告 (Case Report / Case Series)** は一番下（下位）に配置
-3. **日本語5行程度（約250文字）要約**:
-   - Google Gemini API（`gemini-1.5-flash`）を活用し、専門用語に対応した高品質な日本語5行要約（目的・対象・治療法・結果・臨床的結論）を自動生成。
-4. **GitHub Actions 毎週月曜日 朝6:00 (JST) 自動実行**:
-   - `cron: '0 21 * * 0'` (UTC 日曜日 21:00 = JST 月曜日 午前06:00) で定期全自動実行。
-5. **指定アドレスへのメール自動送付**:
-   - 生成されたExcelファイルを `NOTIFICATION_EMAIL` で指定したアドレスへ自動添付送信。
+- **Web版**: https://hiromiyoshimu-a11y.github.io/-/
+- **iOS版 (App Store)**: https://apps.apple.com/jp/app/ep-pfa-papers/id6827514368
+- **解説記事 (note)**: https://note.com/dreamy_weasel596/n/n862b06f366b9
 
 ---
 
-## 📁 ディレクトリ構造
+## 🏗️ 現行アーキテクチャ & データフロー
 
+```text
+[PubMed E-utilities API] ─┐
+                          ├─▶ src/pubmedFetcher.js (研究デザイン/関連性/症例数/重複集約)
+[Crossref API (先行公開)] ┘
+                          │
+                          ▼
+                  src/summarizer.js (Gemini API による日本語ポイント・抄録全訳)
+                          │
+                          ├─▶ public/papers.json (Web / PWA / iOS 配信用データ)
+                          ├─▶ outputs/*.xlsx (Excelレポート)
+                          └─▶ src/mailer.js + src/xDraftGenerator.js (メール通知 & X投稿下書き)
 ```
-Antigravity 論文要約/
-├── outputs/                                # 生成されたExcelファイル保存先
-│   ├── Catheter_Ablation_Papers_YYYY-MM-DD.xlsx
-│   └── latest_catheter_ablation_papers.xlsx  # 最新版ショートカット
-├── src/
-│   ├── pubmedFetcher.js                    # PubMed API検索・デザイン/症例数ソート
-│   ├── summarizer.js                       # AI日本語5行要約処理
-│   ├── excelGenerator.js                   # 研究デザインバッジ付きExcelJS整形
-│   ├── mailer.js                           # メール自動送信モジュール
-│   └── index.js                            # メイン実行ファイル
+
+### 対象14誌グループ
+- **総合医学・循環器トップ誌**（EP関連論文のみ抽出）: NEJM / Nat Med / JAMA / JAMA Cardiology / Circulation / European Heart Journal
+- **不整脈専門誌**（全原著を対象、Letter/Editorial/Comment除外）: Heart Rhythm / Heart Rhythm O2 / EP Europace / JACC: Clinical Electrophysiology / Circulation: Arrhythmia and Electrophysiology / JCE / JICE / Heart Rhythm Case Reports / Journal of Arrhythmia / 和文誌（心電図・心臓）
+
+---
+
+## 📁 主なディレクトリ構成
+
+```text
 ├── .github/workflows/
-│   └── weekly_pubmed.yml                   # GitHub Actions 毎週月曜朝6:00自動実行
-├── .env                                    # 設定ファイル (Gemini APIキー・メール送信先)
-├── run_weekly.bat                          # Windows タスクスケジューラ用実行バッチ
-├── package.json
-└── README.md
+│   ├── weekly_pubmed.yml       # 定期論文収集・要約・Excel出力・Pages公開（失敗時メール通知あり）
+│   └── build_android_apk.yml   # アプリ変更時のテスト・Webビルド・Android APK (Release) & Pages公開
+├── src/
+│   ├── index.js                # 収集・要約・JSON/Excel出力・メール送信のメインエントリーポイント
+│   ├── pubmedFetcher.js        # PubMed取得、PublicationType優先分類、EP関連性フィルタ、N抽出
+│   ├── crossrefFetcher.js      # Crossref API からの先行公開（Ahead of Print）補完
+│   ├── doiUtils.js             # DOI正規化、Vancouver出典生成、同一試験・テーマ集約
+│   ├── summarizer.js           # Gemini API 要約・全訳（文末完結チェック付き）
+│   ├── xDraftGenerator.js      # X（旧Twitter）投稿用下書き生成
+│   ├── webApp.js / webApp.css  # フロントエンドUI（Vite + Capacitor）
+│   └── jhrsTerms.json          # 不整脈専門用語辞書
+├── tests/
+│   └── classification.test.mjs # 研究デザイン・N抽出・関連性・DOI・重複集約の回帰テスト
+├── public/
+│   ├── papers.json             # 公開用論文データ
+│   ├── ogp.png                 # OGPカード画像 (1200x630)
+│   └── sw.js                   # PWA Service Worker
+└── ios/                        # Capacitor iOS プロジェクト
 ```
 
 ---
 
-## 🚀 スクリプトの即時実行
+## 🚀 開発・更新手順
 
-### 1. `.env` の設定
-`GEMINI_API_KEY` を `.env` に設定します。
-```env
-GEMINI_API_KEY=YOUR_GEMINI_API_KEY
-DAYS_PAST=90
-MAX_RESULTS=50
-NOTIFICATION_EMAIL=your_email@example.com
+### 1. セットアップとテスト
+```bash
+npm ci
+npm test        # 回帰テスト (node --test)
+npm run dev     # ローカル開発サーバー
 ```
 
-### 2. 実行コマンド
+### 2. Webビルド & iOS 同期
+```bash
+npm run build
+npx cap copy ios
+```
+
+### 3. 手動での論文収集（`.env` 設定時）
+`.env.example` を参考に `.env` を作成し、以下を実行します：
 ```bash
 node src/index.js
 ```
-実行後、`outputs/` に研究デザイン順にソートされたExcelファイルが生成されます。
 
----
-
-## ⏰ GitHub Actions での毎週月曜 朝6:00 (JST) 自動実行手順
-
-1. **GitHub リポジトリへ Push**:
-   本プロジェクトを GitHub のリポジトリに Push します。
-
-2. **GitHub Secrets の設定**:
-   GitHub リポジトリの `Settings` > `Secrets and variables` > `Actions` に以下を登録します。
-   - `GEMINI_API_KEY`: Google Gemini API キー
-   - `SMTP_HOST`: 例 `smtp.gmail.com`
-   - `SMTP_PORT`: 例 `587`
-   - `SMTP_USER`: 送信元メールアドレス (例: `your.email@gmail.com`)
-   - `SMTP_PASS`: Googleアカウントのアプリパスワード
-
-3. **自動実行スケジュール**:
-   毎週月曜日の朝 06:00 (JST) に自動でワークフローが起動し、PubMedから論文を取得・要約・ソートして `NOTIFICATION_EMAIL` 宛てにメール添付で届きます。
+### 4. GitHub Actions（自動運用）
+リポジトリの `Settings > Secrets and variables > Actions` に以下を登録して運用します：
+- `GEMINI_API_KEY`: Gemini API キー
+- `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS`: 通知メール用 SMTP 設定
+- `NOTIFICATION_EMAIL`: 週次レポートおよび失敗通知の送信先メールアドレス
