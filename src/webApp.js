@@ -677,6 +677,30 @@ function applyPaperData(data, skipPopup = false) {
   }
 
   renderPapers();
+  restorePaperFromUrl();
+}
+
+function getPaperAppUrl(pmid) {
+  return `https://hiromiyoshimu-a11y.github.io/-/?paper=${encodeURIComponent(String(pmid))}`;
+}
+
+function restorePaperFromUrl() {
+  try {
+    const param = new URLSearchParams(window.location.search).get('paper');
+    if (!param) return;
+    const modal = document.getElementById('detailModal');
+    if (modal && modal.style.display === 'flex' && currentDetailPaper && String(currentDetailPaper.pmid) === param) {
+      return;
+    }
+    const cleanParamDoi = normalizeDoi(param).toLowerCase();
+    const match = allPapers.find(p =>
+      String(p.pmid) === param ||
+      (cleanParamDoi && normalizeDoi(p.doi).toLowerCase() === cleanParamDoi)
+    );
+    if (match) {
+      window.openDetail(match.pmid, { skipHistory: true });
+    }
+  } catch (_) {}
 }
 
 /**
@@ -2423,10 +2447,32 @@ window.toggleBookmark = function(pmid) {
   pushUserStateToCloud(getSyncCode());
 };
 
-window.openDetail = function(pmid) {
+window.addEventListener('popstate', () => {
+  const param = new URLSearchParams(window.location.search).get('paper');
+  if (param) {
+    restorePaperFromUrl();
+  } else {
+    const modal = document.getElementById('detailModal');
+    if (modal && modal.style.display === 'flex') {
+      closeModal({ skipHistory: true });
+    }
+  }
+});
+
+window.openDetail = function(pmid, options = {}) {
   const paper = allPapers.find(p => String(p.pmid) === String(pmid));
   if (!paper) return;
   currentDetailPaper = paper;
+
+  if (!options.skipHistory && window.history?.pushState) {
+    try {
+      const nextUrl = new URL(window.location.href);
+      if (nextUrl.searchParams.get('paper') !== String(paper.pmid)) {
+        nextUrl.searchParams.set('paper', String(paper.pmid));
+        window.history.pushState({ paper: String(paper.pmid) }, '', nextUrl.toString());
+      }
+    } catch (_) {}
+  }
 
   // iOS Safari 対策: モーダル開閉時のフォントサイズクラス再確定
   loadFontSizePreference();
@@ -2499,10 +2545,21 @@ window.openDetail = function(pmid) {
   document.getElementById('detailModal').style.display = 'flex';
 };
 
-function closeModal() {
+function closeModal(options = {}) {
+  currentDetailPaper = null;
   const suggestBar = document.getElementById('selectionSuggestBar');
   if (suggestBar) suggestBar.style.display = 'none';
   document.getElementById('detailModal').style.display = 'none';
+
+  if (!options.skipHistory && window.history?.replaceState) {
+    try {
+      const nextUrl = new URL(window.location.href);
+      if (nextUrl.searchParams.has('paper')) {
+        nextUrl.searchParams.delete('paper');
+        window.history.replaceState({}, '', nextUrl.toString());
+      }
+    } catch (_) {}
+  }
 }
 
 const REPORT_NTFY_TOPIC = 'ep_pfa_translation_reports_y3liigs4';
@@ -2675,13 +2732,13 @@ window.sharePaper = async function(pmid) {
   if (!paper) return;
 
   const title = normalizeMedicalTerms(paper.titleJa || paper.title);
-  const url = paper.url || `https://pubmed.ncbi.nlm.nih.gov/${paper.pmid}/`;
+  const appPaperUrl = getPaperAppUrl(paper.pmid);
   const noteUrl = 'https://note.com/dreamy_weasel596/n/n862b06f366b9';
-  const shareText = `【最新医学論文】${title} (${getJournalDisplayName(paper)})\n\n📱 EP & PFA Papers アプリ詳細\n${noteUrl}`;
+  const shareText = `【最新医学論文】${title} (${getJournalDisplayName(paper)})\n\n💡 日本語ポイント・抄録全訳はこちら\n${appPaperUrl}\n\n📝 アプリ紹介 (note)\n${noteUrl}`;
   const shareData = {
     title: title,
     text: shareText,
-    url: url
+    url: appPaperUrl
   };
 
   if (navigator.share) {
@@ -2695,10 +2752,10 @@ window.sharePaper = async function(pmid) {
     }
   }
 
-  // フォールバック: クリップボードにURLコピー
+  // フォールバック: クリップボードにアプリ個別URLコピー
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(`${shareText}\nPubMed: ${url}`).then(() => {
-      showToast('🔗 論文リンクをクリップボードにコピーしました！');
+    navigator.clipboard.writeText(shareText).then(() => {
+      showToast('🔗 論文の個別URLをクリップボードにコピーしました！');
     });
   }
 };
