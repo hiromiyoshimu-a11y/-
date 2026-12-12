@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { classifyStudyDesignAndSampleSize, extractSampleSize } from '../src/pubmedFetcher.js';
+
+const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
+const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
+
+function getPaperOrFail(pmid) {
+  const p = paperByPmid.get(String(pmid));
+  assert.ok(p, `Expected PMID ${pmid} to exist in public/papers.json`);
+  return p;
+}
+
+test('IDEAL-AF (42669133) -> RCT, N=209', () => {
+  const p = getPaperOrFail('42669133');
+  const res = classifyStudyDesignAndSampleSize(p.title, p.abstract, ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study']);
+  assert.equal(res.designRank, 1);
+  assert.equal(res.studyTypeLabel, '無作為化比較試験 (RCT)');
+  assert.equal(res.sampleSize, 209);
+  assert.equal(p.designRank, 1);
+  assert.equal(p.sampleSize, 209);
+});
+
+test('PIFPAF-PFA (42667231) -> RCT, N=206', () => {
+  const p = getPaperOrFail('42667231');
+  const res = classifyStudyDesignAndSampleSize(p.title, p.abstract, ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study', 'Equivalence Trial', 'Comparative Study']);
+  assert.equal(res.designRank, 1);
+  assert.equal(res.studyTypeLabel, '無作為化比較試験 (RCT)');
+  assert.equal(res.sampleSize, 206);
+  assert.equal(p.designRank, 1);
+  assert.equal(p.sampleSize, 206);
+});
+
+test('DARE-AF main (41206792) and extension (43160282) -> RCT, N=200', () => {
+  const mainPaper = getPaperOrFail('41206792');
+  const resMain = classifyStudyDesignAndSampleSize(mainPaper.title, mainPaper.abstract, ['Journal Article', 'Randomized Controlled Trial']);
+  assert.equal(resMain.designRank, 1);
+  assert.equal(resMain.studyTypeLabel, '無作為化比較試験 (RCT)');
+  assert.equal(resMain.sampleSize, 200);
+
+  const extPaper = getPaperOrFail('43160282');
+  const resExt = classifyStudyDesignAndSampleSize(extPaper.title, extPaper.abstract, ['Journal Article']);
+  assert.equal(resExt.designRank, 1);
+  assert.equal(resExt.studyTypeLabel, '無作為化比較試験 (RCT)');
+  assert.equal(resExt.sampleSize, 200);
+  assert.ok(resExt.designBasis.includes('randomization'));
+  assert.equal(extPaper.designRank, 1);
+  assert.equal(extPaper.sampleSize, 200);
+});
+
+test('LAAC vs OAC meta-analysis (42860016) -> メタ分析 (NOT RCT)', () => {
+  const p = getPaperOrFail('42860016');
+  const res = classifyStudyDesignAndSampleSize(p.title, p.abstract, ['Journal Article']);
+  assert.equal(res.studyTypeLabel, 'メタ分析');
+  assert.notEqual(res.designRank, 1);
+  assert.equal(res.sampleSize, 7004);
+  assert.equal(p.studyTypeLabel, 'メタ分析');
+  assert.notEqual(p.designRank, 1);
+});
+
+test('Single-arm first-in-human clinical trial (42859373) -> NOT RCT', () => {
+  const p = getPaperOrFail('42859373');
+  const res = classifyStudyDesignAndSampleSize(p.title, p.abstract, ['Clinical Trial', 'Journal Article']);
+  assert.equal(res.studyTypeLabel, '臨床試験（単群等）');
+  assert.notEqual(res.designRank, 1);
+  assert.equal(res.sampleSize, 35);
+  assert.notEqual(p.designRank, 1);
+});
+
+test('Anticoagulation discontinuation meta-analysis (43144559) -> メタ分析, N=250605', () => {
+  const p = getPaperOrFail('43144559');
+  const res = classifyStudyDesignAndSampleSize(p.title, p.abstract, ['Journal Article', 'Review']);
+  assert.equal(res.studyTypeLabel, 'メタ分析');
+  assert.notEqual(res.designRank, 1);
+  assert.equal(res.sampleSize, 250605);
+  assert.equal(p.studyTypeLabel, 'メタ分析');
+  assert.equal(p.sampleSize, 250605);
+});
+
+test('Edge cases: protocol paper, case series count, uncertain N', () => {
+  const proto = classifyStudyDesignAndSampleSize(
+    'Substrate ablation as concomitant treatment: rationale and study design.',
+    'This multicenter randomized trial will enroll 300 patients.',
+    ['Journal Article']
+  );
+  assert.equal(proto.studyTypeLabel, '試験プロトコル');
+  assert.notEqual(proto.designRank, 1);
+
+  const series = classifyStudyDesignAndSampleSize(
+    'Pulsed field ablation for epicardial VT: a case series.',
+    'We report a case series of 12 patients treated with PFA.',
+    ['Case Reports']
+  );
+  assert.equal(series.studyTypeLabel, '症例報告 (Case Report)');
+  assert.equal(series.sampleSize, 12);
+
+  const unknownN = extractSampleSize(
+    'Controversy: adjunctive ablation lesions beyond pulmonary vein isolation.',
+    'Adjunctive ablation remains debated in persistent atrial fibrillation.'
+  );
+  assert.equal(unknownN.sampleSize, 0);
+  assert.equal(unknownN.sampleSizeConfidence, '不明');
+});

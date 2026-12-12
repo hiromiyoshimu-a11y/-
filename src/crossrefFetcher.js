@@ -148,9 +148,7 @@ export async function fetchCrossrefPreprints(pubmedPapers, classifyFn) {
       seenTitles.add(titleKey);
 
       const abstractText = stripJatsXml(item.abstract);
-      const lowerTitle = title.toLowerCase();
-      const lowerAbs = abstractText.toLowerCase();
-      const { designRank, studyTypeLabel, sampleSize } = classifyFn(lowerTitle, lowerAbs, []);
+      const { designRank, studyTypeLabel, designBasis, sampleSize, sampleSizeConfidence } = classifyFn(title, abstractText, []);
 
       const pubDate = formatCrossrefDate(item);
       const authorsStr = formatAuthors(item.author);
@@ -176,7 +174,9 @@ export async function fetchCrossrefPreprints(pubmedPapers, classifyFn) {
         abstract: abstractText || '抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)',
         designRank,
         studyTypeLabel,
+        designBasis,
         sampleSize,
+        sampleSizeConfidence,
         isTargetJournal: true
       });
       addedForJournal++;

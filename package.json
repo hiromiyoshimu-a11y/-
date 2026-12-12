@@ -9,7 +9,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "export-reports": "node src/exportTranslationReports.js"
+    "export-reports": "node src/exportTranslationReports.js",
+    "export-rules": "node src/exportTranslationRules.js",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/cli": "^8.5.3",

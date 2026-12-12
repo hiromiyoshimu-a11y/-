@@ -3,50 +3,235 @@ import { parseStringPromise } from 'xml2js';
 import { fetchCrossrefPreprints } from './crossrefFetcher.js';
 
 /**
- * タイトル・抄録・PubTypeから研究デザインと症例数(N)を判定
+ * カンマ・スペース区切りを含む数値文字列を整数へ変換 (例: "250 605" -> 250605, "7,004" -> 7004)
  */
-export function classifyStudyDesignAndSampleSize(lowerTitle, lowerAbs, pubTypeNames = []) {
-  let designRank = 3;
-  let studyTypeLabel = '観察研究・その他';
+function parseFlexibleInt(numStr) {
+  if (!numStr) return 0;
+  const cleaned = String(numStr).replace(/[,\s]/g, '');
+  const val = parseInt(cleaned, 10);
+  return !isNaN(val) && val > 0 && val < 10000000 ? val : 0;
+}
 
-  const isCaseReport = pubTypeNames.some(pt => pt.includes('case report')) ||
-    lowerTitle.includes('case report') || lowerTitle.includes('a case of') || lowerTitle.includes('case series') ||
-    lowerTitle.startsWith('case ') || lowerAbs.includes('presenting a case');
+const NUM_TOKEN = '(?:\\d{1,3}(?:[,\\s]\\d{3})+|\\d+)';
+const SUBJECT_NOUN = '(?:patients|subjects|cases|participants|individuals)';
 
-  const isRCT = pubTypeNames.some(pt => pt.includes('randomized controlled trial') || pt.includes('clinical trial')) ||
-    lowerTitle.includes('randomized') || lowerTitle.includes('randomised') || lowerAbs.includes('randomized controlled') || lowerAbs.includes('randomised controlled');
+/**
+ * タイトル・抄録から総症例数 (N) と信頼度 ('確定' | '推定' | '不明') を抽出
+ */
+export function extractSampleSize(title = '', abstract = '', options = {}) {
+  const { isCaseReport = false, isCaseSeries = false } = options;
+  const titleStr = String(title || '');
+  const absStr = String(abstract || '');
+  const combined = `${titleStr}\n${absStr}`;
+  const lowerCombined = combined.toLowerCase();
+  const lowerAbs = absStr.toLowerCase();
 
-  const isProspective = lowerTitle.includes('prospective') || lowerAbs.includes('prospective study') || lowerAbs.includes('prospectively enrolled') || lowerAbs.includes('prospective registry');
+  // 1. 最優先：総数・ランダム化数・登録数・解析数を明示するパターン
+  const highPriorityRegexes = [
+    new RegExp(`\\bamong\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:consecutive\\s+)?(?:randomized|randomised|enrolled|included|eligible|adult)\\s+${SUBJECT_NOUN}\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN})\\s+(?:consecutive\\s+|adult\\s+)?${SUBJECT_NOUN}(?:\\s+[^.;]{1,70})?\\s+were\\s+(?:randomized|randomised|randomly\\s+assigned|randomly\\s+allocated)\\b`, 'gi'),
+    new RegExp(`\\b(?:a\\s+total\\s+of|total\\s+of|overall)\\s+(${NUM_TOKEN})\\s+(?:consecutive\\s+)?(?:adult\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
+    new RegExp(`\\b(?:including|involving|comprising|enrolled|randomized|randomised|included|analyzed|analysed)\\s+(${NUM_TOKEN})\\s+(?:consecutive\\s+|adult\\s+|eligible\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
+    new RegExp(`\\bmeta-analysis\\s+of\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b`, 'gi'),
+    new RegExp(`\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s*\\)`, 'gi')
+  ];
 
-  if (isCaseReport) {
-    designRank = 99;
-    studyTypeLabel = '症例報告 (Case Report)';
-  } else if (isRCT) {
-    designRank = 1;
-    studyTypeLabel = '無作為化比較試験 (RCT)';
-  } else if (isProspective) {
-    designRank = 2;
-    studyTypeLabel = '前向き研究 (Prospective)';
+  const highCandidates = [];
+  for (const re of highPriorityRegexes) {
+    let m;
+    while ((m = re.exec(lowerCombined)) !== null) {
+      const val = parseFlexibleInt(m[1]);
+      if (val > 0) highCandidates.push(val);
+    }
   }
 
-  let sampleSize = 0;
-  if (!isCaseReport) {
-    const nMatch = lowerAbs.match(/\bn\s*=\s*(\d+[\d,]*)\b/) ||
-      lowerAbs.match(/\b(\d+[\d,]*)\s*(patients|subjects|cases|participants|individuals)\b/) ||
-      lowerAbs.match(/\benrolled\s+(\d+[\d,]*)\b/);
+  if (highCandidates.length > 0) {
+    // ランダム化数など複数の総数候補がある場合は最大値を採用（例: 209 vs 102）
+    const best = Math.max(...highCandidates);
+    return { sampleSize: best, sampleSizeConfidence: '確定' };
+  }
 
-    if (nMatch) {
-      const numStr = nMatch[1].replace(/,/g, '');
-      const val = parseInt(numStr, 10);
-      if (!isNaN(val) && val < 1000000) {
-        sampleSize = val;
+  // 2. 次点：一般的な「N patients/subjects/cases/participants」表記
+  const generalRegexes = [
+    new RegExp(`\\b(${NUM_TOKEN})\\s+(?:consecutive\\s+|adult\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
+    new RegExp(`\\b(?:enrolled|included|studied|treated|evaluated|followed)\\s+(${NUM_TOKEN})\\b`, 'gi')
+  ];
+  const generalCandidates = [];
+  for (const re of generalRegexes) {
+    let m;
+    while ((m = re.exec(lowerCombined)) !== null) {
+      const val = parseFlexibleInt(m[1]);
+      if (val > 0) generalCandidates.push(val);
+    }
+  }
+
+  // 3. 群別の n= 表記を収集（例: (n = 102) ... (n = 107)）
+  const nEqValues = [];
+  const nEqRe = new RegExp(`\\bn\\s*=\\s*(${NUM_TOKEN})\\b`, 'gi');
+  let nm;
+  while ((nm = nEqRe.exec(lowerAbs)) !== null) {
+    const val = parseFlexibleInt(nm[1]);
+    if (val > 0) nEqValues.push(val);
+  }
+
+  // 一般候補があり、かつ群別 n= の合計が一致する場合は確定
+  if (generalCandidates.length > 0) {
+    const maxGeneral = Math.max(...generalCandidates);
+    if (nEqValues.length >= 2) {
+      const sumArms = nEqValues.slice(0, 4).reduce((a, b) => a + b, 0);
+      if (generalCandidates.includes(sumArms)) {
+        return { sampleSize: sumArms, sampleSizeConfidence: '確定' };
       }
     }
-  } else {
-    sampleSize = 1;
+    return { sampleSize: maxGeneral, sampleSizeConfidence: '確定' };
   }
 
-  return { designRank, studyTypeLabel, sampleSize };
+  // 総数表現がなく n= のみ存在する場合
+  if (nEqValues.length >= 2) {
+    // 上位2群の合計を総数候補として推定（単一イベント数混入を避けるため 2 以上の値のみ対象）
+    const armCandidates = nEqValues.filter(v => v >= 5);
+    if (armCandidates.length >= 2 && armCandidates.length <= 4) {
+      const sum = armCandidates.reduce((a, b) => a + b, 0);
+      return { sampleSize: sum, sampleSizeConfidence: '推定' };
+    }
+    return { sampleSize: Math.max(...nEqValues), sampleSizeConfidence: '推定' };
+  }
+  if (nEqValues.length === 1) {
+    return { sampleSize: nEqValues[0], sampleSizeConfidence: '推定' };
+  }
+
+  // 4. 症例報告・ケースシリーズ：case series で例数が取れなかった場合は 0（N不明）、単独症例報告のみ N=1
+  if (isCaseReport && !isCaseSeries) {
+    const singleCaseSignals = /\b(?:a\s+case\s+(?:of|report)|we\s+(?:report|present)\s+a\s+case|\d+-year-old\s+(?:man|woman|male|female|patient))\b/i;
+    if (singleCaseSignals.test(combined)) {
+      return { sampleSize: 1, sampleSizeConfidence: '確定' };
+    }
+  }
+
+  return { sampleSize: 0, sampleSizeConfidence: '不明' };
+}
+
+/**
+ * Publication Type 優先の研究デザイン判定と根拠 (designBasis) + 症例数抽出
+ * @param {string} titleOrLower タイトル
+ * @param {string} abstractOrLower 抄録
+ * @param {string[]} pubTypeNames PubMed PublicationTypeList
+ */
+export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, pubTypeNames = []) {
+  const title = String(titleOrLower || '');
+  const abs = String(abstractOrLower || '');
+  const lowerTitle = title.toLowerCase();
+  const lowerAbs = abs.toLowerCase();
+  const pts = (Array.isArray(pubTypeNames) ? pubTypeNames : []).map(pt => String(pt || '').toLowerCase());
+
+  let designRank = 3;
+  let studyTypeLabel = '観察研究・その他';
+  let designBasis = 'default:observational';
+
+  const hasPt = (kw) => pts.some(pt => pt.includes(kw));
+
+  const isMetaOrSysReviewPt = hasPt('meta-analysis') || hasPt('systematic review') || hasPt('network meta-analysis');
+  const isMetaOrSysReviewText =
+    /\b(?:meta-?analysis|meta-?regression|systematic\s+review|pooled\s+analysis)\b/i.test(lowerTitle) ||
+    /\b(?:systematic\s+review\s+and\s+meta-?analysis|network\s+meta-?analysis|inverse-variance\s+random-effects|pooled\s+using\s+a\s+random-effects|prisma\s+guid(?:ance|elines))\b/i.test(lowerAbs);
+
+  const isProtocolText =
+    /\b(?:rationale\s+and\s+(?:study\s+)?design|study\s+protocol|trial\s+protocol|design\s+and\s+rationale)\b/i.test(lowerTitle);
+
+  const isCaseSeries = /\bcase\s+series\b/i.test(lowerTitle) || /\bcase\s+series\b/i.test(lowerAbs);
+  const isCaseReport = hasPt('case reports') ||
+    /\b(?:case\s+report|a\s+case\s+of)\b/i.test(lowerTitle) ||
+    lowerTitle.startsWith('case ') ||
+    /\bpresenting\s+a\s+case\b/i.test(lowerAbs) ||
+    isCaseSeries;
+
+  // 抄録・タイトルでの「当該試験がランダム化比較試験である」明記チェック（non-randomized を除外）
+  const sanitizedAbs = lowerAbs.replace(/\bnon[- ]?randomi[sz](?:ed|ation)\b/gi, '');
+  const hasExplicitRandomizationInAbstract =
+    /\b(?:randomi[sz]ed\s+(?:clinical|controlled|comparative|crossover|open-label|double-blind|single-blind|multicenter|parallel-group)?\s*trial)\b/i.test(sanitizedAbs) ||
+    /\b(?:1\s*:\s*1\s+parallel-group\s+randomi[sz]ed|1\s*:\s*1\s+randomi[sz]ation)\b/i.test(sanitizedAbs) ||
+    /\b(?:patients|participants|subjects)\s+were\s+(?:randomi[sz]ed|randomly\s+(?:assigned|allocated|divided))\b/i.test(sanitizedAbs) ||
+    /\brandomly\s+(?:assigned|allocated|divided)\s+(?:1\s*:\s*1|in\s+a\s+1\s*:\s*1|to\s+receive)\b/i.test(sanitizedAbs) ||
+    /\b(?:this|present)\s+(?:prospective,\s+)?(?:open-label,\s+)?(?:multicenter,\s+)?(?:\d+\s*:\s*\d+\s+(?:parallel-group\s+)?)?randomi[sz]ed\b/i.test(sanitizedAbs);
+
+  const hasExplicitRandomizationInTitle =
+    !/\bnon[- ]?randomi[sz]ed\b/i.test(lowerTitle) &&
+    /\b(?:randomi[sz]ed\s+(?:clinical\s+|controlled\s+)?trial|randomi[sz]ed\s+comparison)\b/i.test(lowerTitle);
+
+  // 1. Meta-Analysis / Systematic Review 最優先
+  if (isMetaOrSysReviewPt || isMetaOrSysReviewText) {
+    designRank = 1.5;
+    studyTypeLabel = 'メタ分析';
+    designBasis = isMetaOrSysReviewPt ? 'pubType:Meta-Analysis/Systematic Review' : 'text:meta-analysis/systematic-review';
+  }
+  // 2. 試験プロトコル論文（RCTへ混入させない）
+  else if (isProtocolText) {
+    designRank = 5;
+    studyTypeLabel = '試験プロトコル';
+    designBasis = 'title:study-protocol';
+  }
+  // 3. Publication Type: Randomized Controlled Trial
+  else if (hasPt('randomized controlled trial')) {
+    designRank = 1;
+    studyTypeLabel = '無作為化比較試験 (RCT)';
+    designBasis = 'pubType:Randomized Controlled Trial';
+  }
+  // 4. Publication Type: Clinical Trial (Phase I-IV 含む) → ランダム化明記がある場合のみ RCT、なければ臨床試験（単群等）
+  else if (hasPt('clinical trial') || hasPt('equivalence trial') || hasPt('pragmatic clinical trial')) {
+    if (hasExplicitRandomizationInTitle || hasExplicitRandomizationInAbstract) {
+      designRank = 1;
+      studyTypeLabel = '無作為化比較試験 (RCT)';
+      designBasis = 'pubType:Clinical Trial+abstract:randomization';
+    } else {
+      designRank = 2.5;
+      studyTypeLabel = '臨床試験（単群等）';
+      designBasis = 'pubType:Clinical Trial(non-randomized)';
+    }
+  }
+  // 5. Publication Type: Guideline / Consensus
+  else if (hasPt('guideline') || hasPt('practice guideline') || hasPt('consensus development conference')) {
+    designRank = 4;
+    studyTypeLabel = 'ガイドライン・コンセンサス';
+    designBasis = 'pubType:Guideline';
+  }
+  // 6. Publication Type: Review
+  else if (hasPt('review')) {
+    designRank = 4;
+    studyTypeLabel = 'レビュー・総説';
+    designBasis = 'pubType:Review';
+  }
+  // 7. 症例報告 / ケースシリーズ
+  else if (isCaseReport) {
+    designRank = 99;
+    studyTypeLabel = '症例報告 (Case Report)';
+    designBasis = hasPt('case reports') ? 'pubType:Case Reports' : (isCaseSeries ? 'text:case-series' : 'text:case-report');
+  }
+  // 8. 上記以外（Journal Article 等）→ 抄録・タイトル中のランダム化表現等で判定し根拠を記録
+  else if (hasExplicitRandomizationInTitle || hasExplicitRandomizationInAbstract) {
+    designRank = 1;
+    studyTypeLabel = '無作為化比較試験 (RCT)';
+    designBasis = hasExplicitRandomizationInTitle ? 'title:randomized-trial' : 'abstract:randomization';
+  } else if (/\b(?:first[- ]in[- ]human|single[- ]arm)\b/i.test(lowerTitle) || /\b(?:first[- ]in[- ]human|single[- ]arm)\b/i.test(lowerAbs)) {
+    designRank = 2.5;
+    studyTypeLabel = '臨床試験（単群等）';
+    designBasis = 'text:single-arm/first-in-human';
+  } else if (
+    lowerTitle.includes('prospective') ||
+    lowerAbs.includes('prospective study') ||
+    lowerAbs.includes('prospectively enrolled') ||
+    lowerAbs.includes('prospective registry')
+  ) {
+    designRank = 2;
+    studyTypeLabel = '前向き研究 (Prospective)';
+    designBasis = 'text:prospective';
+  }
+
+  const { sampleSize, sampleSizeConfidence } = extractSampleSize(title, abs, {
+    isCaseReport,
+    isCaseSeries
+  });
+
+  return { designRank, studyTypeLabel, designBasis, sampleSize, sampleSizeConfidence };
 }
 
 /**
@@ -405,8 +590,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       const url = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
 
       // 研究デザイン判定 & 症例数 (N) 抽出
-      const lowerAbs = abstractText.toLowerCase();
-      const { designRank, studyTypeLabel, sampleSize } = classifyStudyDesignAndSampleSize(lowerTitle, lowerAbs, pubTypeNames);
+      const { designRank, studyTypeLabel, designBasis, sampleSize, sampleSizeConfidence } = classifyStudyDesignAndSampleSize(title, abstractText, pubTypeNames);
 
       // 指定主要誌 (EP Europace, Heart Rhythm, JICE, JACC EP, Circ EP, Heart Rhythm Case Reports, JCE, Nature Medicine, NEJM, Journal of Arrhythmia, Circulation, European Heart Journal, 心電図/Shinzo) の判定
       const lowerJournal = journalTitle.toLowerCase();
@@ -434,7 +618,9 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
         abstract: abstractText || '抄録なし (Abstract not available)',
         designRank,
         studyTypeLabel,
+        designBasis,
         sampleSize,
+        sampleSizeConfidence,
         isTargetJournal
       });
     } catch (err) {
