@@ -137,12 +137,12 @@ export function extractTrialAndGroupMetadata(paper) {
 
   const normalizedTitleKey = lowerTitle.replace(/[^a-z0-9]/g, '');
 
-  // 代表グループキーの決定優先順: 試験登録番号 > 試験名 > メタ分析テーマ > 正規化タイトル
+  // 代表グループキーの決定優先順: 試験名 > 試験登録番号 > メタ分析テーマ > 正規化タイトル
   let groupKey = '';
-  if (trialIds.length > 0) {
-    groupKey = `nct:${trialIds[0]}`;
-  } else if (trialName) {
+  if (trialName) {
     groupKey = `trial:${trialName}`;
+  } else if (trialIds.length > 0) {
+    groupKey = `nct:${trialIds[0]}`;
   } else if (metaTopicKey) {
     groupKey = metaTopicKey;
   } else if (normalizedTitleKey) {

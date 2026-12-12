@@ -264,7 +264,7 @@
       ],
       "trialName": "OPINION",
       "metaTopicKey": "",
-      "groupKey": "nct:CHICTR2100042238"
+      "groupKey": "trial:OPINION"
     },
     {
       "pmid": "42774368",
@@ -387,7 +387,7 @@
       ],
       "trialName": "IDE",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT02879448"
+      "groupKey": "trial:IDE"
     },
     {
       "pmid": "42663303",
@@ -515,7 +515,7 @@
       ],
       "trialName": "LOSE-AF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT03713775"
+      "groupKey": "trial:LOSE-AF"
     },
     {
       "pmid": "42668287",
@@ -598,7 +598,7 @@
       ],
       "trialName": "BRAIN-AF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT02387229"
+      "groupKey": "trial:BRAIN-AF"
     },
     {
       "pmid": "40521807",
@@ -762,7 +762,7 @@
       ],
       "trialName": "AZALEA-TIMI 71",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT04755283"
+      "groupKey": "trial:AZALEA-TIMI 71"
     },
     {
       "pmid": "41211931",
@@ -887,7 +887,7 @@
       ],
       "trialName": "EPIC-CAD",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT03718559"
+      "groupKey": "trial:EPIC-CAD"
     },
     {
       "pmid": "42663407",
@@ -929,7 +929,7 @@
       ],
       "trialName": "MIRACLE-AF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT04622514"
+      "groupKey": "trial:MIRACLE-AF"
     },
     {
       "pmid": "42038682",
@@ -1015,7 +1015,7 @@
       ],
       "trialName": "ULYSSES",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT06403527"
+      "groupKey": "trial:ULYSSES"
     },
     {
       "pmid": "42283664",
@@ -1099,7 +1099,7 @@
       ],
       "trialName": "PRAETORIAN-DFT",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT03495297"
+      "groupKey": "trial:PRAETORIAN-DFT"
     },
     {
       "pmid": "41211917",
@@ -1267,7 +1267,7 @@
       ],
       "trialName": "ANDES",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT03568890"
+      "groupKey": "trial:ANDES"
     },
     {
       "pmid": "42999998",
@@ -1311,7 +1311,7 @@
       ],
       "trialName": "COAST-AF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT03347227"
+      "groupKey": "trial:COAST-AF"
     },
     {
       "pmid": "42517227",
@@ -1439,7 +1439,7 @@
       ],
       "trialName": "ADVENT",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT06526546"
+      "groupKey": "trial:ADVENT"
     },
     {
       "pmid": "42663169",
@@ -1483,7 +1483,7 @@
       ],
       "trialName": "CMR GUIDE",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT01918215"
+      "groupKey": "trial:CMR GUIDE"
     },
     {
       "pmid": "42212987",
@@ -1911,7 +1911,7 @@
       ],
       "trialName": "LEAD-LBBP",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT06318130"
+      "groupKey": "trial:LEAD-LBBP"
     },
     {
       "pmid": "41670992",
@@ -1999,7 +1999,7 @@
       ],
       "trialName": "IDEAL-AF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT04377594"
+      "groupKey": "trial:IDEAL-AF"
     },
     {
       "pmid": "42667231",
@@ -2043,7 +2043,7 @@
       ],
       "trialName": "PIFPAF-PFA",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT05986526"
+      "groupKey": "trial:PIFPAF-PFA"
     },
     {
       "pmid": "42234449",
@@ -2086,7 +2086,7 @@
       ],
       "trialName": "SMARTBEATS",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT04300270"
+      "groupKey": "trial:SMARTBEATS"
     },
     {
       "pmid": "41446931",
@@ -2128,7 +2128,7 @@
       ],
       "trialName": "MAPIT-CRT",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT01640769"
+      "groupKey": "trial:MAPIT-CRT"
     },
     {
       "pmid": "42749239",
@@ -2255,7 +2255,7 @@
       ],
       "trialName": "LBBP",
       "metaTopicKey": "",
-      "groupKey": "nct:CHICTR2000036554"
+      "groupKey": "trial:LBBP"
     },
     {
       "pmid": "41206802",
@@ -2299,7 +2299,7 @@
       ],
       "trialName": "DECAF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT05121519"
+      "groupKey": "trial:DECAF"
     },
     {
       "pmid": "41206792",
@@ -2343,7 +2343,7 @@
       ],
       "trialName": "DARE-AF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT06433479"
+      "groupKey": "trial:DARE-AF"
     },
     {
       "pmid": "41978340",
@@ -2598,7 +2598,7 @@
       ],
       "trialName": "CAAN-AF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT01522898"
+      "groupKey": "trial:CAAN-AF"
     },
     {
       "pmid": "42782230",
@@ -2724,7 +2724,7 @@
       ],
       "trialName": "NURSECAT-AF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT05333445"
+      "groupKey": "trial:NURSECAT-AF"
     },
     {
       "pmid": "41667137",
@@ -3193,7 +3193,7 @@
       ],
       "trialName": "PFA-SHAM",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT05717725"
+      "groupKey": "trial:PFA-SHAM"
     },
     {
       "pmid": "43038430",
@@ -3237,7 +3237,7 @@
       ],
       "trialName": "ABLATION",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT05021601"
+      "groupKey": "trial:ABLATION"
     },
     {
       "pmid": "42954928",
@@ -3528,7 +3528,7 @@
       ],
       "trialName": "CEPAF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT04942834"
+      "groupKey": "trial:CEPAF"
     },
     {
       "pmid": "42671332",
@@ -3610,7 +3610,7 @@
       ],
       "trialName": "NORSCREEN",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT05914883"
+      "groupKey": "trial:NORSCREEN"
     },
     {
       "pmid": "42623431",
@@ -10068,7 +10068,7 @@
       ],
       "trialName": "MODULAR ATP",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT04798768"
+      "groupKey": "trial:MODULAR ATP"
     },
     {
       "pmid": "42995413",
@@ -10541,7 +10541,7 @@
       ],
       "trialName": "FIELD-PULSE",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT06452589"
+      "groupKey": "trial:FIELD-PULSE"
     },
     {
       "pmid": "41071961",
@@ -10585,7 +10585,7 @@
       ],
       "trialName": "VCAS",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT06203262"
+      "groupKey": "trial:VCAS"
     },
     {
       "pmid": "41919393",
@@ -10881,7 +10881,7 @@
       ],
       "trialName": "SCENA-AF",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT06039722"
+      "groupKey": "trial:SCENA-AF"
     },
     {
       "pmid": "41575718",
@@ -52289,7 +52289,7 @@
       ],
       "trialName": "SLICE-LAMRT",
       "metaTopicKey": "",
-      "groupKey": "nct:NCT05842499"
+      "groupKey": "trial:SLICE-LAMRT"
     },
     {
       "pmid": "42369780",
