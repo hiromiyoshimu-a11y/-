@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata } from './doiUtils.js';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -69,10 +70,6 @@ function formatAuthors(authorList) {
   }).filter(Boolean);
   if (formatted.length === 0) return '';
   return authorList.length > 6 ? `${formatted.join(', ')}, et al.` : formatted.join(', ');
-}
-
-function normalizeDoi(doi) {
-  return String(doi || '').toLowerCase().replace(/\s*doi\s*$/i, '').trim();
 }
 
 function normalizeTitleKey(title) {
@@ -167,7 +164,18 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
       const volumeIssuePage = (volume || issue || page)
         ? `${volume}${issue ? '(' + issue + ')' : ''}${page ? ':' + page : ''}`
         : 'Ahead of Print';
-      const citation = `${authorsStr ? authorsStr + '. ' : ''}${title}. ${j.journalAbbr}. ${pubDate.replace(/-/g, ' ')}; doi: ${doi}.`;
+      const citation = buildVancouverCitation({
+        authors: authorsStr,
+        title,
+        journalAbbr: j.journalAbbr,
+        pubDate,
+        volume,
+        issue,
+        page,
+        volumeIssuePage,
+        doi
+      });
+      const groupMeta = extractTrialAndGroupMetadata({ pmid: `doi_${doi}`, title, abstract: abstractText, studyTypeLabel });
 
       supplementPapers.push({
         pmid: `doi_${doi.replace(/[^a-zA-Z0-9._-]/g, '_')}`,
@@ -179,7 +187,7 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
         authors: authorsStr,
         citation,
         doi,
-        url: `https://doi.org/${doi}`,
+        url: buildDoiUrl(doi),
         abstract: abstractText || '抄録準備中 (Crossref先行公開 / 原文リンクから詳細をご確認いただけます)',
         designRank,
         studyTypeLabel,
@@ -193,6 +201,10 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
         domainCategory: domainInfo.domainCategory || 'ep',
         epRegion: domainInfo.epRegion ?? null,
         domainBasis: domainInfo.domainBasis || [],
+        trialIds: groupMeta.trialIds,
+        trialName: groupMeta.trialName,
+        metaTopicKey: groupMeta.metaTopicKey,
+        groupKey: groupMeta.groupKey,
         isTargetJournal: true
       });
       addedForJournal++;

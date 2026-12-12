@@ -5,6 +5,7 @@
 
 import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
+import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata } from './doiUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -2285,7 +2286,21 @@ function renderPapers() {
     return;
   }
 
-  paperListEl.innerHTML = filtered.map((paper) => {
+  // 同一試験・同一テーマの重複集約（代表1件＋関連論文リスト）
+  const groupedItems = [];
+  const groupMap = new Map();
+  for (const paper of filtered) {
+    const gk = paper.groupKey || extractTrialAndGroupMetadata(paper).groupKey || `pmid:${paper.pmid}`;
+    if (!groupMap.has(gk)) {
+      const entry = { rep: paper, related: [] };
+      groupMap.set(gk, entry);
+      groupedItems.push(entry);
+    } else {
+      groupMap.get(gk).related.push(paper);
+    }
+  }
+
+  paperListEl.innerHTML = groupedItems.map(({ rep: paper, related }) => {
     const pmidStr = String(paper.pmid);
     const isBookmarked = bookmarks.map(String).includes(pmidStr);
     const isRead = readPapers.map(String).includes(pmidStr);
@@ -2315,6 +2330,23 @@ function renderPapers() {
           ? formatPaperPointsHtml(paper.summaryJa, true)
           : '<div style="color: var(--text-muted); font-size: 12.5px;">要約未生成</div>');
 
+    const relatedHtml = related.length > 0 ? `
+      <div class="related-group-box" onclick="event.stopPropagation();" onpointerdown="event.stopPropagation();" ontouchstart="event.stopPropagation();">
+        <button type="button" class="related-group-toggle" onclick="event.stopPropagation(); window.toggleRelatedGroup(this);">
+          <span>${paper.studyTypeLabel === 'メタ分析' ? `📊 同テーマのメタ分析 ほか${related.length}件（計${related.length + 1}件）` : `🔗 同一試験・関連論文 ${related.length}件`}</span>
+          <span class="related-chevron">▾</span>
+        </button>
+        <div class="related-group-list" style="display: none;">
+          ${related.map(r => `
+            <div class="related-paper-item" onclick="event.stopPropagation(); openDetail('${r.pmid}')">
+              <div class="related-paper-meta">${r.pubDate} | ${escapeHtml(getJournalDisplayName(r))} | ${escapeHtml(r.studyTypeLabel || '')}</div>
+              <div class="related-paper-title">${escapeHtml(normalizeMedicalTerms(r.titleJa || r.title))}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : '';
+
     return `
       <div class="paper-card ${paper.isNew ? 'is-new' : ''} ${isRead ? 'is-read' : ''}" onclick="openDetail('${paper.pmid}')">
         <div class="paper-card-header">
@@ -2340,6 +2372,7 @@ function renderPapers() {
         <div class="card-title-ja">${escapeHtml(normalizeMedicalTerms(paper.titleJa || paper.title))}</div>
         <div class="card-title-en">(${escapeHtml(paper.title)})</div>
         ${summaryInnerHtml ? `<div class="card-summary-box">${summaryInnerHtml}</div>` : ''}
+        ${relatedHtml}
         <div class="card-footer">
           <span>抄録全訳・原文を見る</span>
           <span>➔</span>
@@ -2348,6 +2381,17 @@ function renderPapers() {
     `;
   }).join('');
 }
+
+window.toggleRelatedGroup = function(btn) {
+  const box = btn?.closest('.related-group-box');
+  if (!box) return;
+  const list = box.querySelector('.related-group-list');
+  const chev = box.querySelector('.related-chevron');
+  if (!list) return;
+  const isOpen = list.style.display !== 'none';
+  list.style.display = isOpen ? 'none' : 'flex';
+  if (chev) chev.textContent = isOpen ? '▾' : '▴';
+};
 
 window.toggleRead = function(pmid) {
   const pmidStr = String(pmid);
@@ -2430,7 +2474,7 @@ window.openDetail = function(pmid) {
       <div class="meta-item"><span class="meta-label">雑誌名・巻号</span><span class="meta-value">${escapeHtml(getJournalDisplayName(paper))} ${escapeHtml(paper.volumeIssuePage || '')}</span></div>
       <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value">${paper.studyTypeLabel} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'})</span></div>
       <div class="meta-item"><span class="meta-label">著者</span><span class="meta-value">${escapeHtml(paper.authors)}</span></div>
-      <div class="meta-item"><span class="meta-label">DOI</span><span class="meta-value">${paper.doi ? `<a href="https://doi.org/${paper.doi}" target="_blank">${paper.doi}</a>` : 'N/A'}</span></div>
+      <div class="meta-item"><span class="meta-label">DOI</span><span class="meta-value">${(() => { const d = normalizeDoi(paper.doi); return d ? `<a href="${buildDoiUrl(d)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d)}</a>` : 'N/A'; })()}</span></div>
       <div class="meta-item"><span class="meta-label">出典フォーマット</span><span class="meta-value">${escapeHtml(paper.citation)}</span></div>
     </div>
 

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { fetchCrossrefPreprints } from './crossrefFetcher.js';
+import { normalizeDoi, buildVancouverCitation, extractTrialAndGroupMetadata } from './doiUtils.js';
 
 /**
  * カンマ・スペース区切りを含む数値文字列を整数へ変換 (例: "250 605" -> 250605, "7,004" -> 7004)
@@ -715,7 +716,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       const idArray = Array.isArray(articleIds) ? articleIds : (articleIds ? [articleIds] : []);
       const doiObj = idArray.find(id => id.IdType === 'doi');
       if (doiObj) {
-        doi = cleanTextContent(doiObj);
+        doi = normalizeDoi(cleanTextContent(doiObj));
       }
 
       // 抄録 (Abstract) - BACKGROUND / OBJECTIVE / METHODS / RESULTS / CONCLUSIONS を漏れなく抽出
@@ -725,10 +726,18 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       }
 
       // 出典フォーマット (Vancouver)
-      let citation = `${authorsStr ? authorsStr + '. ' : ''}${title}. ${journalAbbr}. ${pubYear}${pubMonth ? ' ' + pubMonth : ''}${pubDay ? ' ' + pubDay : ''};${volume}${issue ? '(' + issue + ')' : ''}:${pagination}.`;
-      if (doi) {
-        citation += ` doi: ${doi}.`;
-      }
+      const citation = buildVancouverCitation({
+        authors: authorsStr,
+        title,
+        journalAbbr,
+        pubYear,
+        pubMonth,
+        pubDay,
+        volume,
+        issue,
+        pagination,
+        doi
+      });
 
       const url = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
 
@@ -782,6 +791,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
 
       // 分野分類 & 根拠キーワード
       const { domainCategory, epRegion, domainBasis } = classifyDomainWithBasis({ title, abstract: abstractText }, isBasicStudy);
+      const groupMeta = extractTrialAndGroupMetadata({ pmid, title, abstract: abstractText, studyTypeLabel });
 
       resultPapers.push({
         pmid,
@@ -807,6 +817,10 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
         domainCategory,
         epRegion,
         domainBasis,
+        trialIds: groupMeta.trialIds,
+        trialName: groupMeta.trialName,
+        metaTopicKey: groupMeta.metaTopicKey,
+        groupKey: groupMeta.groupKey,
         isTargetJournal
       });
     } catch (err) {

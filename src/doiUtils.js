@@ -1,0 +1,155 @@
+/**
+ * DOI 正規化・URL生成・Vancouver 引用生成・関連論文グループ化用の共通ヘルパー
+ */
+
+/**
+ * 生の DOI 文字列から DOI 本体 (10.xxxx/...) のみを切り出し、
+ * 末尾の " doi"・空白・ピリオド・カンマ等を除去する
+ */
+export function normalizeDoi(raw) {
+  if (!raw) return '';
+  let s = String(raw).trim();
+  s = s.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '');
+  s = s.replace(/^doi:\s*/i, '');
+  // 末尾の " doi" や不要文字を落としてから 10.xxxx/... を抽出
+  s = s.replace(/\s+doi\.?$/i, '').trim();
+  const match = s.match(/10\.\d{4,9}\/[^\s"'<>]+/i);
+  if (!match) return '';
+  let doi = match[0].replace(/[.,;:\s]+$/g, '');
+  // 末尾の閉じ括弧が対応する開き括弧を持たない場合のみ除去
+  while (doi.endsWith(')') && (doi.match(/\(/g) || []).length < (doi.match(/\)/g) || []).length) {
+    doi = doi.slice(0, -1);
+  }
+  return doi;
+}
+
+/**
+ * 正規化済み DOI から安全な https://doi.org/... リンクを生成する
+ */
+export function buildDoiUrl(raw) {
+  const doi = normalizeDoi(raw);
+  return doi ? `https://doi.org/${doi}` : '';
+}
+
+/**
+ * Vancouver 形式の出典文字列を整形する（二重ピリオドや末尾の余分な "doi." を防止）
+ */
+export function buildVancouverCitation({
+  authors = '',
+  title = '',
+  journalAbbr = '',
+  pubYear = '',
+  pubMonth = '',
+  pubDay = '',
+  pubDate = '',
+  volume = '',
+  issue = '',
+  pagination = '',
+  volumeIssuePage = '',
+  doi = ''
+}) {
+  const cleanAuthors = String(authors || '').trim().replace(/\.+$/, '');
+  const cleanTitle = String(title || '').trim().replace(/\.+$/, '');
+  const cleanJournal = String(journalAbbr || '').trim().replace(/\.+$/, '');
+
+  const datePart = [pubYear, pubMonth, pubDay].filter(Boolean).join(' ') ||
+    String(pubDate || '').replace(/-/g, ' ').trim();
+
+  const rawVip = volumeIssuePage && volumeIssuePage !== 'Ahead of Print'
+    ? String(volumeIssuePage).trim()
+    : `${volume || ''}${issue ? `(${issue})` : ''}${pagination ? `:${pagination}` : ''}`;
+  const cleanVip = rawVip.replace(/^[;:]+|[.;:]+$/g, '');
+
+  const parts = [];
+  if (cleanAuthors) parts.push(`${cleanAuthors}.`);
+  if (cleanTitle) parts.push(`${cleanTitle}.`);
+  if (cleanJournal) parts.push(`${cleanJournal}.`);
+  if (datePart && cleanVip) {
+    parts.push(`${datePart};${cleanVip}.`);
+  } else if (datePart) {
+    parts.push(`${datePart}.`);
+  } else if (cleanVip) {
+    parts.push(`${cleanVip}.`);
+  }
+
+  const cleanDoi = normalizeDoi(doi);
+  if (cleanDoi) {
+    parts.push(`doi: ${cleanDoi}.`);
+  }
+
+  return parts.join(' ').replace(/\.{2,}/g, '.').trim();
+}
+
+const NON_TRIAL_WORDS = new Set([
+  'THE', 'THIS', 'MULTICENTER', 'CLINICAL', 'RANDOMIZED', 'RANDOMISED',
+  'OPEN-LABEL', 'SINGLE-CENTER', 'PROSPECTIVE', 'NATIONAL', 'GLOBAL',
+  'INITIAL', 'FINAL', 'FIRST', 'NOVEL', 'DUAL', 'EUROPEAN', 'AMERICAN',
+  'CONTROLLED', 'PARALLEL', 'GROUP', 'PHASE', 'STUDY', 'TRIAL'
+]);
+
+/**
+ * 論文から試験登録番号・試験名・同テーマメタ分析キーを抽出する
+ */
+export function extractTrialAndGroupMetadata(paper) {
+  const title = String(paper?.title || '');
+  const abs = String(paper?.abstract || '');
+  const combined = `${title}\n${abs}`;
+
+  // 1. 試験登録番号 (NCT, ISRCTN, UMIN, jRCT, ChiCTR)
+  const regMatches = combined.match(/\b(?:NCT\d{8}|ISRCTN\d{6,10}|UMIN\d{9}|jRCT[a-zA-Z0-9]{9,12}|ChiCTR\d{6,10})\b/gi) || [];
+  const trialIds = Array.from(new Set(regMatches.map(s => s.toUpperCase())));
+
+  // 2. 試験名 (大文字アクロニム + Trial 等)
+  let trialName = '';
+  const trialPatterns = [
+    /(?:Extended Follow-Up of the|Follow-Up of the|Outcomes of the|Substudy of the|Results (?:From|of) the)\s+([A-Z][A-Z0-9-]{2,}(?:\s+[A-Z0-9-]{2,})?)\s+Trial\b/,
+    /\b(?:The\s+)?([A-Z][A-Z0-9-]{2,}(?:\s+[A-Z0-9-]{2,})?)\s+(?:Randomized\s+(?:Clinical\s+)?)?Trial\b/,
+    /\b([A-Z][A-Z0-9-]{3,})\s+trial\b/
+  ];
+  for (const re of trialPatterns) {
+    const m = combined.match(re);
+    if (m && m[1]) {
+      const cand = m[1].trim();
+      const firstWord = cand.split(/\s+/)[0];
+      if (!NON_TRIAL_WORDS.has(firstWord) && !NON_TRIAL_WORDS.has(cand) && /[A-Z]{2,}/.test(cand)) {
+        trialName = cand.toUpperCase();
+        break;
+      }
+    }
+  }
+
+  // 3. 同一テーマのメタ分析グループキー
+  let metaTopicKey = '';
+  const lowerTitle = title.toLowerCase();
+  if (paper?.studyTypeLabel === 'メタ分析' || /\b(?:meta-?analysis|systematic review)\b/i.test(lowerTitle)) {
+    if (/left atrial appendage (?:closure|occlusion)|laac|laao/.test(lowerTitle) && /anticoagul|oac|doac|noac|medical therapy/.test(lowerTitle)) {
+      metaTopicKey = 'meta:laac-vs-oac';
+    } else if (/pulsed[- ]field|pfa/.test(lowerTitle) && /(?:thermal|radiofrequency|cryo|pvi|pulmonary vein)/.test(lowerTitle)) {
+      metaTopicKey = 'meta:pfa-vs-thermal';
+    } else if (/discontinu(?:ation|ing)|cessation|stopp/.test(lowerTitle) && /anticoagul|oac/.test(lowerTitle) && /ablation/.test(lowerTitle)) {
+      metaTopicKey = 'meta:oac-discontinuation-after-ablation';
+    } else if (/posterior wall isolation|pwi/.test(lowerTitle) && /pulmonary vein isolation|pvi/.test(lowerTitle)) {
+      metaTopicKey = 'meta:pwi-plus-pvi';
+    } else if (/left bundle branch|conduction system pacing/.test(lowerTitle) && /biventricular|crt/.test(lowerTitle)) {
+      metaTopicKey = 'meta:csp-vs-bvp';
+    }
+  }
+
+  const normalizedTitleKey = lowerTitle.replace(/[^a-z0-9]/g, '');
+
+  // 代表グループキーの決定優先順: 試験登録番号 > 試験名 > メタ分析テーマ > 正規化タイトル
+  let groupKey = '';
+  if (trialIds.length > 0) {
+    groupKey = `nct:${trialIds[0]}`;
+  } else if (trialName) {
+    groupKey = `trial:${trialName}`;
+  } else if (metaTopicKey) {
+    groupKey = metaTopicKey;
+  } else if (normalizedTitleKey) {
+    groupKey = `title:${normalizedTitleKey}`;
+  } else {
+    groupKey = `pmid:${paper?.pmid || ''}`;
+  }
+
+  return { trialIds, trialName, metaTopicKey, groupKey };
+}

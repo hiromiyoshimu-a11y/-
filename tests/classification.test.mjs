@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis } from '../src/pubmedFetcher.js';
+import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata } from '../src/doiUtils.js';
 import { summarizeAbstract } from '../src/summarizer.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
@@ -144,4 +145,38 @@ test('Animal/basic study unit & domain classification, and no boilerplate summar
 
   const noAbsSummary = await summarizeAbstract('Some Title', '抄録なし (Abstract not available)', '観察研究・その他', 10);
   assert.equal(noAbsSummary, '');
+});
+
+test('DOI normalization, Vancouver citation, and IDEAL-AF verification', () => {
+  assert.equal(normalizeDoi('10.1001/jama.2026.17274 doi'), '10.1001/jama.2026.17274');
+  assert.equal(buildDoiUrl('https://doi.org/10.1001/jama.2026.17274 doi.'), 'https://doi.org/10.1001/jama.2026.17274');
+
+  const ideal = getPaperOrFail('42669133');
+  assert.equal(ideal.doi, '10.1001/jama.2026.17274');
+  assert.equal(buildDoiUrl(ideal.doi), 'https://doi.org/10.1001/jama.2026.17274');
+  assert.ok(!ideal.citation.includes('..'));
+  assert.ok(!ideal.citation.endsWith('doi. doi.'));
+  assert.ok(ideal.citation.endsWith('doi: 10.1001/jama.2026.17274.'));
+
+  const cited = buildVancouverCitation({
+    authors: 'Smith J, et al.',
+    title: 'Sample Trial.',
+    journalAbbr: 'JAMA.',
+    pubDate: '2026-Dec-01',
+    volumeIssuePage: '336(22):2046-2054',
+    doi: '10.1001/jama.2026.17274 doi'
+  });
+  assert.equal(cited, 'Smith J, et al. Sample Trial. JAMA. 2026 Dec 01;336(22):2046-2054. doi: 10.1001/jama.2026.17274.');
+});
+
+test('Trial and meta-analysis grouping metadata', () => {
+  const dareMain = getPaperOrFail('41206792');
+  const dareExt = getPaperOrFail('43160282');
+  const g1 = extractTrialAndGroupMetadata(dareMain);
+  const g2 = extractTrialAndGroupMetadata(dareExt);
+  assert.equal(g1.groupKey, g2.groupKey);
+
+  const laacMeta = getPaperOrFail('42860016');
+  const gm = extractTrialAndGroupMetadata(laacMeta);
+  assert.equal(gm.metaTopicKey, 'meta:laac-vs-oac');
 });
