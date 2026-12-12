@@ -45,7 +45,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DAYS_PAST: 365
           MAX_RESULTS: 1500
-          NOTIFICATION_EMAIL: 'hiromiyoshimu@gmail.com'
+          NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
+          CROSSREF_MAILTO: ${{ secrets.NOTIFICATION_EMAIL }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
@@ -57,7 +58,8 @@ jobs:
 
       - name: Export Translation Reports to Excel
         env:
-          NOTIFICATION_EMAIL: 'hiromiyoshimu@gmail.com'
+          NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
+          CROSSREF_MAILTO: ${{ secrets.NOTIFICATION_EMAIL }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}

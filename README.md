@@ -18,7 +18,7 @@ PubMed APIより過去3ヶ月に出版された「カテーテルアブレーシ
 4. **GitHub Actions 毎週月曜日 朝6:00 (JST) 自動実行**:
    - `cron: '0 21 * * 0'` (UTC 日曜日 21:00 = JST 月曜日 午前06:00) で定期全自動実行。
 5. **指定アドレスへのメール自動送付**:
-   - 生成されたExcelファイルを `hiromiyoshimu@gmail.com` へ自動添付送信。
+   - 生成されたExcelファイルを `NOTIFICATION_EMAIL` で指定したアドレスへ自動添付送信。
 
 ---
 
@@ -53,7 +53,7 @@ Antigravity 論文要約/
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY
 DAYS_PAST=90
 MAX_RESULTS=50
-NOTIFICATION_EMAIL=hiromiyoshimu@gmail.com
+NOTIFICATION_EMAIL=your_email@example.com
 ```
 
 ### 2. 実行コマンド
@@ -78,4 +78,4 @@ node src/index.js
    - `SMTP_PASS`: Googleアカウントのアプリパスワード
 
 3. **自動実行スケジュール**:
-   毎週月曜日の朝 06:00 (JST) に自動でワークフローが起動し、PubMedから過去3ヶ月の論文を取得・5行要約・ソートして `hiromiyoshimu@gmail.com` 宛てにメール添付で届きます。
+   毎週月曜日の朝 06:00 (JST) に自動でワークフローが起動し、PubMedから論文を取得・要約・ソートして `NOTIFICATION_EMAIL` 宛てにメール添付で届きます。

@@ -11,10 +11,10 @@ dotenv.config();
  */
 export async function sendEmailNotification(filePath, paperCount, xDraftsText = '') {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, NOTIFICATION_EMAIL } = process.env;
-  const recipientEmail = NOTIFICATION_EMAIL || 'hiromiyoshimu@gmail.com';
+  const recipientEmail = NOTIFICATION_EMAIL || '';
 
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
-    console.log('[Mailer] SMTP設定未指定のため、メール送信をスキップします。(.env に SMTP 設定を追加してください)');
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS || !recipientEmail) {
+    console.log('[Mailer] SMTP設定または送信先メールアドレス(NOTIFICATION_EMAIL)が未指定のため、メール送信をスキップします。');
     return false;
   }
 

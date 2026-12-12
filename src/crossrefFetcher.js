@@ -101,6 +101,9 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
 
   console.log(`[Crossref Fetcher] 不整脈専門9誌の先行公開論文（${createdFrom}以降）を確認中...`);
 
+  const contactEmail = (process.env.CROSSREF_MAILTO || process.env.NOTIFICATION_EMAIL || '').trim();
+  const userAgent = contactEmail ? `EP-PFA-Papers/1.6 (mailto:${contactEmail})` : 'EP-PFA-Papers/1.6';
+
   for (const j of CROSSREF_EP_JOURNALS) {
     const url = 'https://api.crossref.org/works';
     const params = {
@@ -108,7 +111,7 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
       sort: 'created',
       order: 'desc',
       rows: 20,
-      mailto: 'hiromiyoshimu@gmail.com',
+      ...(contactEmail ? { mailto: contactEmail } : {}),
       select: 'DOI,title,published-online,published-print,created,type,abstract,author,volume,issue,page'
     };
 
@@ -118,7 +121,7 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
         const res = await axios.get(url, {
           params,
           timeout: 15000,
-          headers: { 'User-Agent': 'EP-PFA-Papers/1.6 (mailto:hiromiyoshimu@gmail.com)' }
+          headers: { 'User-Agent': userAgent }
         });
         items = res.data?.message?.items || [];
         break;
