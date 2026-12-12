@@ -913,8 +913,6 @@ export function getJournalDisplayName(paper) {
   }
   return label;
 }
-  return paper.journalAbbr || paper.journal || '';
-}
 
 function paperMatchesJournalFilter(paper) {
   if (!selectedJournals) return true;
