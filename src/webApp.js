@@ -694,6 +694,30 @@ function applyPaperData(data, skipPopup = false) {
 
   renderPapers();
   restorePaperFromUrl();
+  maybeShowOnboarding(newCount);
+}
+
+function maybeShowOnboarding(newCount) {
+  try {
+    if (localStorage.getItem('ep_onboarding_done') === 'true') return;
+    if (new URLSearchParams(window.location.search).has('paper')) return;
+    const modal = document.getElementById('onboardingModal');
+    if (!modal) return;
+    modal.style.display = 'flex';
+    const finish = (tab) => {
+      try { localStorage.setItem('ep_onboarding_done', 'true'); } catch (_) {}
+      modal.style.display = 'none';
+      if (tab === 'new' && newCount > 0) {
+        currentFilterTab = 'new';
+        const fs = document.getElementById('filterSelect');
+        if (fs) fs.value = 'new';
+        renderPapers();
+      }
+    };
+    document.getElementById('startNewPapersBtn')?.addEventListener('click', () => finish('new'), { once: true });
+    document.getElementById('startAllPapersBtn')?.addEventListener('click', () => finish('all'), { once: true });
+    document.getElementById('closeOnboardingBtn')?.addEventListener('click', () => finish('all'), { once: true });
+  } catch (_) {}
 }
 
 function getPaperAppUrl(pmid) {
@@ -1625,6 +1649,21 @@ function setupEventListeners() {
   if (forceCloudSyncBtn) {
     forceCloudSyncBtn.addEventListener('click', () => {
       pullUserStateFromCloud(getSyncCode(), false, true);
+    });
+  }
+
+  const regenSyncBtn = document.getElementById('regenerateSyncCodeBtn');
+  if (regenSyncBtn) {
+    regenSyncBtn.addEventListener('click', async () => {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let nextCode = '';
+      for (let i = 0; i < 10; i++) nextCode += chars.charAt(Math.floor(Math.random() * chars.length));
+      localStorage.setItem('ep_sync_code', nextCode);
+      const disp = document.getElementById('mySyncCodeDisplay');
+      if (disp) disp.textContent = nextCode;
+      updateSyncStatusUI('新コードを発行・同期中...');
+      await pushUserStateToCloud(nextCode);
+      showToast(`🔄 新しい同期コード (${nextCode}) を発行しました（旧コードは失効）`);
     });
   }
 
