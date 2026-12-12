@@ -524,6 +524,16 @@ ${abstract}`;
 import fs from 'fs';
 
 /**
+ * 要約文が途中で切れていないか（文末が完結しているか）を判定
+ */
+export function isSummaryComplete(text) {
+  const s = String(text || '').trim();
+  if (!s || s.length < 15) return false;
+  if (/(?:…|\.\.\.|[、,はをがにでと])$/.test(s)) return false;
+  return true;
+}
+
+/**
  * 論文リストに対してタイトル翻訳・要約・抄録全訳を一括適用 (キャッシュで爆速化)
  */
 export async function summarizePapers(papers, existingJsonPath = 'public/papers.json') {
@@ -552,7 +562,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     // キャッシュに存在する場合は再利用（ただしダミーの「PubMed抄録未掲載」や「原文を参照」テキストの場合は再評価）
     if (cachedPaperMap.has(pmidStr)) {
       const cached = cachedPaperMap.get(pmidStr);
-      const isDummySummary = cached.summaryJa && (
+      const isDummySummary = !cached.summaryJa || !isSummaryComplete(cached.summaryJa) || (
         cached.summaryJa.includes('PubMed抄録未掲載') ||
         cached.summaryJa.includes('詳細数値はPubMed原文を参照') ||
         cached.summaryJa.includes('検証結果は原文を参照') ||

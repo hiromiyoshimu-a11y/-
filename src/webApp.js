@@ -534,9 +534,10 @@ async function loadPaperData() {
   }
   const basePath = currentPath.substring(0, currentPath.lastIndexOf('/') + 1);
 
+  const cacheBust = `t=${Date.now()}`;
   const localUrls = [
-    `${window.location.origin}${basePath}papers.json`,
-    './papers.json',
+    `${window.location.origin}${basePath}papers.json?${cacheBust}`,
+    `./papers.json?${cacheBust}`,
     'papers.json',
     '/papers.json'
   ];
@@ -2467,7 +2468,19 @@ function renderPapers() {
 
   renderActiveFilterBar(searchText, periodVal, filtered.length, groupedItems.length);
 
-  paperListEl.innerHTML = groupedItems.map(({ rep: paper, related }) => {
+  currentGroupedItems = groupedItems;
+  currentSearchText = searchText;
+  visibleCount = PAGE_SIZE;
+  renderVisiblePage(paperListEl);
+}
+
+const PAGE_SIZE = 30;
+let visibleCount = PAGE_SIZE;
+let currentGroupedItems = [];
+let currentSearchText = '';
+let loadMoreObserver = null;
+
+function renderPaperCardHtml({ rep: paper, related }, searchText) {
     const pmidStr = String(paper.pmid);
     const isBookmarked = bookmarks.map(String).includes(pmidStr);
     const isRead = readPapers.map(String).includes(pmidStr);
@@ -2551,7 +2564,37 @@ function renderPapers() {
         </div>
       </div>
     `;
-  }).join('');
+}
+
+function renderVisiblePage(paperListEl) {
+  const slice = currentGroupedItems.slice(0, visibleCount);
+  const remaining = Math.max(0, currentGroupedItems.length - slice.length);
+  const cardsHtml = slice.map(item => renderPaperCardHtml(item, currentSearchText)).join('');
+  const moreHtml = remaining > 0
+    ? `<div class="load-more-container"><button type="button" id="loadMoreBtn" class="load-more-btn">さらに表示（残り ${remaining}件）</button></div>`
+    : '';
+  paperListEl.innerHTML = cardsHtml + moreHtml;
+
+  const loadMoreBtn = document.getElementById('loadMoreBtn');
+  if (loadMoreObserver) {
+    loadMoreObserver.disconnect();
+    loadMoreObserver = null;
+  }
+  if (loadMoreBtn) {
+    loadMoreBtn.addEventListener('click', () => {
+      visibleCount += PAGE_SIZE;
+      renderVisiblePage(paperListEl);
+    });
+    if ('IntersectionObserver' in window) {
+      loadMoreObserver = new IntersectionObserver((entries) => {
+        if (entries.some(e => e.isIntersecting)) {
+          visibleCount += PAGE_SIZE;
+          renderVisiblePage(paperListEl);
+        }
+      }, { rootMargin: '250px' });
+      loadMoreObserver.observe(loadMoreBtn);
+    }
+  }
 }
 
 window.toggleRelatedGroup = function(btn) {
@@ -2630,8 +2673,13 @@ window.openDetail = function(pmid, options = {}) {
   const isRead = readPapers.includes(pmidStr);
   const isBookmarked = bookmarks.includes(pmidStr);
 
-  // 論文のポイント (summaryJa) をパターンA（箇条書き3〜4点）へ整形
-  let formattedPointsHtml = formatPaperPointsHtml(paper.summaryJa || '要約準備中', false);
+  // 論文のポイント (summaryJa)
+  const isNoAbsModal = !paper.abstract || paper.abstract.includes('抄録なし') || paper.abstract.includes('抄録準備中') || paper.abstract.includes('Abstract not available');
+  let formattedPointsHtml = isNoAbsModal
+    ? '<span style="color: var(--text-muted);">抄録待ち（PubMed登録後に自動生成されます）</span>'
+    : ((paper.summaryJa || '').trim()
+        ? formatPaperPointsHtml(paper.summaryJa, false)
+        : '<span style="color: var(--text-muted);">要約未生成</span>');
 
   // 抄録全訳 (abstractJa) の見出しバッジ化＆無駄な空白行完全排除
   let formattedAbsJa = formatSectionText(paper.abstractJa || paper.abstract || '抄録の全訳がありません。');
