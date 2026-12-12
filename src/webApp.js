@@ -1151,7 +1151,7 @@ function renderSyncNotificationBar(data) {
 }
 
 /**
- * 掲載主要13誌の発売日・刊行スケジュール モーダルの描画
+ * 掲載主要14誌の発売日・刊行スケジュール モーダルの描画
  */
 function renderJournalScheduleModal() {
   const container = document.getElementById('journalScheduleContainer');
@@ -2182,6 +2182,91 @@ function formatPaperPointsHtml(summaryText, includeHeader = true) {
   return `${headerHtml}<p class="paper-points-paragraph">${escapeHtml(paragraph || '要約準備中')}</p>`;
 }
 
+function highlightEscapedHtml(escapedStr, query) {
+  if (!query || !escapedStr) return escapedStr;
+  const escapedQ = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  try {
+    return escapedStr.replace(new RegExp(`(${escapedQ})`, 'gi'), '<mark class="search-highlight">$1</mark>');
+  } catch {
+    return escapedStr;
+  }
+}
+
+function renderActiveFilterBar(searchText, periodVal, filteredCount, groupCount) {
+  const bar = document.getElementById('activeFilterBar');
+  if (!bar) return;
+  const chips = [];
+  if (searchText) {
+    chips.push({ key: 'search', label: `🔍 「${searchText}」: ${filteredCount}件` });
+  }
+  if (currentFilterTab !== 'all') {
+    const tabLabels = { new: '✨ 新着のみ', rct: '🟢 RCT', prospective: '🔵 前向き', case: '🔴 症例', bookmarks: '❤️ ブックマーク', read: '☑ 既読', show_all: '📋 全件' };
+    chips.push({ key: 'tab', label: tabLabels[currentFilterTab] || currentFilterTab });
+  }
+  if (periodVal && periodVal !== '1y') {
+    const pLabels = { '1m': '過去1ヶ月', '2m': '過去2ヶ月', '3m': '過去3ヶ月', '4m': '過去4ヶ月', '5m': '過去5ヶ月', '6m': '過去6ヶ月' };
+    chips.push({ key: 'period', label: `📅 ${pLabels[periodVal] || periodVal}` });
+  }
+  if (selectedJournals) {
+    chips.push({ key: 'journals', label: `📚 対象誌: ${selectedJournals.size}誌` });
+  }
+  if (currentDomainFilter && currentDomainFilter !== 'all') {
+    const dLabels = { ep: 'EP/アブレーション', ep_sv: '上室性', ep_v: '心室性', device: 'デバイス', basic: '基礎・その他' };
+    chips.push({ key: 'domain', label: `🏷️ ${dLabels[currentDomainFilter] || currentDomainFilter}` });
+  }
+  if (clinicalOnlyFilter) {
+    chips.push({ key: 'clinical', label: '🏥 臨床研究のみ' });
+  }
+
+  if (chips.length === 0) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+
+  bar.style.display = 'flex';
+  bar.innerHTML = `
+    <span class="search-hit-count">表示: ${groupCount}件</span>
+    ${chips.map(c => `<button type="button" class="active-filter-chip" onclick="window.clearSingleFilter('${c.key}')">${escapeHtml(c.label)} ✕</button>`).join('')}
+    ${chips.length >= 2 ? `<button type="button" class="active-filter-clear-all" onclick="window.clearAllFilters()">すべて解除</button>` : ''}
+  `;
+}
+
+window.clearSingleFilter = function(key) {
+  if (key === 'search') {
+    const si = document.getElementById('searchInput');
+    const cb = document.getElementById('clearSearch');
+    if (si) si.value = '';
+    if (cb) cb.style.display = 'none';
+  } else if (key === 'tab') {
+    currentFilterTab = 'all';
+    const fs = document.getElementById('filterSelect');
+    if (fs) fs.value = 'all';
+  } else if (key === 'period') {
+    const ps = document.getElementById('periodSelect');
+    if (ps) ps.value = '1y';
+  } else if (key === 'journals') {
+    selectedJournals = null;
+    try { localStorage.removeItem('ep_selected_journals'); } catch (_) {}
+    updateJournalOptions();
+  } else if (key === 'domain') {
+    currentDomainFilter = 'all';
+    try { localStorage.setItem('ep_paper_domain_filter', 'all'); } catch (_) {}
+    document.querySelectorAll('#domainFilterBar .domain-pill-btn[data-domain]').forEach(b => b.classList.toggle('active', b.dataset.domain === 'all'));
+  } else if (key === 'clinical') {
+    clinicalOnlyFilter = false;
+    try { localStorage.setItem('ep_paper_clinical_only', 'false'); } catch (_) {}
+    const cb = document.getElementById('clinicalOnlyToggleBtn');
+    if (cb) { cb.classList.remove('active'); cb.setAttribute('aria-pressed', 'false'); }
+    updateDomainChipCounts();
+  }
+  renderPapers();
+};
+
+window.clearAllFilters = function() {
+  ['search', 'tab', 'period', 'journals', 'domain', 'clinical'].forEach(k => window.clearSingleFilter(k));
+};
+
 function renderPapers() {
   const paperListEl = document.getElementById('paperList');
   if (!paperListEl) return;
@@ -2308,6 +2393,7 @@ function renderPapers() {
   });
 
   if (filtered.length === 0) {
+    renderActiveFilterBar(searchText, periodVal, 0, 0);
     let emptyMsg = '🔍 該当する論文は見つかりませんでした。';
     if (selectedJournals && selectedJournals.size === 0) {
       emptyMsg = '📚 表示する雑誌が選択されていません。<br>上部の「対象誌」ドロップダウンから雑誌にチェックを入れてください。';
@@ -2340,6 +2426,8 @@ function renderPapers() {
     }
   }
 
+  renderActiveFilterBar(searchText, periodVal, filtered.length, groupedItems.length);
+
   paperListEl.innerHTML = groupedItems.map(({ rep: paper, related }) => {
     const pmidStr = String(paper.pmid);
     const isBookmarked = bookmarks.map(String).includes(pmidStr);
@@ -2364,11 +2452,16 @@ function renderPapers() {
       domainBadgeHtml = '<span class="domain-badge ep-sv">🫀 上室性</span>';
     }
 
-    const summaryInnerHtml = isNoAbstract
+    const titleJaHtml = highlightEscapedHtml(escapeHtml(normalizeMedicalTerms(paper.titleJa || paper.title)), searchText);
+    const titleEnHtml = highlightEscapedHtml(escapeHtml(paper.title), searchText);
+    const summaryRawHtml = isNoAbstract
       ? ''
       : ((paper.summaryJa || '').trim()
           ? formatPaperPointsHtml(paper.summaryJa, true)
           : '<div style="color: var(--text-muted); font-size: 12.5px;">要約未生成</div>');
+    const summaryInnerHtml = searchText && summaryRawHtml
+      ? summaryRawHtml.replace(/>([^<]+)</g, (_, t) => `>${highlightEscapedHtml(t, searchText)}<`)
+      : summaryRawHtml;
 
     const relatedHtml = related.length > 0 ? `
       <div class="related-group-box" onclick="event.stopPropagation();" onpointerdown="event.stopPropagation();" ontouchstart="event.stopPropagation();">
@@ -2409,8 +2502,8 @@ function renderPapers() {
         <div class="card-date-journal">
           📅 ${paper.pubDate} | 📖 ${escapeHtml(getJournalDisplayName(paper))}
         </div>
-        <div class="card-title-ja">${escapeHtml(normalizeMedicalTerms(paper.titleJa || paper.title))}</div>
-        <div class="card-title-en">(${escapeHtml(paper.title)})</div>
+        <div class="card-title-ja">${titleJaHtml}</div>
+        <div class="card-title-en">(${titleEnHtml})</div>
         ${summaryInnerHtml ? `<div class="card-summary-box">${summaryInnerHtml}</div>` : ''}
         ${relatedHtml}
         <div class="card-footer">

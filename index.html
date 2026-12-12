@@ -111,6 +111,43 @@
             📝 ポイントあり
           </button>
         </div>
+        <!-- メイン画面の期間・対象誌クイック絞り込み -->
+        <div class="home-period-journal-row">
+          <select id="periodSelect" class="styled-select home-period-select" aria-label="表示期間の選択" title="表示期間">
+            <optgroup label="── 過去◯ヶ月 ──">
+              <option value="1m">📅 過去1ヶ月</option>
+              <option value="2m">📅 過去2ヶ月</option>
+              <option value="3m">📅 過去3ヶ月</option>
+              <option value="4m">📅 過去4ヶ月</option>
+              <option value="5m">📅 過去5ヶ月</option>
+              <option value="6m">📅 過去6ヶ月</option>
+              <option value="1y" selected>📅 過去1年間（全件）</option>
+            </optgroup>
+          </select>
+          <div class="journal-filter-section home-journal-filter">
+            <button id="journalFilterToggleBtn" type="button" class="journal-filter-toggle-btn" aria-expanded="false" title="表示する雑誌を複数選択">
+              <span class="btn-icon">📚</span>
+              <span id="journalFilterLabel" class="btn-text">対象誌 (14誌): すべて</span>
+              <span class="dropdown-arrow">▼</span>
+            </button>
+            <div id="journalFilterDropdown" class="journal-filter-dropdown" style="display: none;">
+              <div class="journal-dropdown-header">
+                <span class="dropdown-title">📚 表示する雑誌（複数選択可）</span>
+                <div class="journal-quick-actions">
+                  <button type="button" id="selectAllJournalsBtn" class="quick-btn">✓ 全選択</button>
+                  <button type="button" id="clearAllJournalsBtn" class="quick-btn">✕ 全解除</button>
+                </div>
+              </div>
+              <div id="journalCheckboxList" class="journal-checkbox-list"></div>
+              <div class="journal-dropdown-footer">
+                <button type="button" id="openScheduleFromDropdownBtn" class="schedule-link-btn">🗓️ 各誌の発売日ガイド</button>
+                <button type="button" id="closeJournalFilterBtn" class="close-filter-btn">完了</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- 適用中フィルタ・検索ヒット件数バー -->
+        <div id="activeFilterBar" class="active-filter-bar" style="display: none;"></div>
         <!-- 分野・領域絞り込み（EP/アブレーション 上室性・心室性 / デバイス / 基礎・その他） -->
         <div id="domainFilterBar" class="domain-filter-bar" role="group" aria-label="分野・領域絞り込み">
           <button type="button" class="domain-pill-btn active" data-domain="all">すべて</button>
@@ -214,7 +251,7 @@
             <div class="guide-hero-box">
               <div class="guide-hero-title">👋 はじめての方へ</div>
               <p class="guide-hero-text">
-                このアプリは、不整脈・カテーテルアブレーションに関する世界中の主要13誌の最新英語論文を、自動で集めて日本語に翻訳・要約してお届けするアプリです。<br>
+                このアプリは、不整脈・カテーテルアブレーションに関する世界中の主要14誌の最新英語論文を、自動で集めて日本語に翻訳・要約してお届けするアプリです。<br>
                 操作が苦手な方でも迷わず使えるよう、基本の使い方をまとめました。
               </p>
             </div>
@@ -274,7 +311,7 @@
                 <li><strong>文字を大きくする：</strong> <span class="guide-pill">⚙️ 設定</span> 内の「文字サイズ」から、「小・標準・大・特大」に調整できます。</li>
                 <li><strong>画面の明るさ：</strong> <span class="guide-pill">⚙️ 設定</span> 内の「画面モード」から、ダーク（暗い画面）とライト（白背景）を切り替えられます。</li>
                 <li><strong>最新論文を取り込む：</strong> 画面を上から下に深く引っ張るか、右上の <span class="guide-pill">🔄</span> を押すと、最新の論文データを読み込みます。</li>
-                <li><strong>雑誌の発売日：</strong> <span class="guide-pill">⚙️ 設定</span> 内の <span class="guide-pill">🗓️ 雑誌発売日ガイド</span> から、13誌の発売スケジュールを確認できます。</li>
+                <li><strong>雑誌の発売日：</strong> <span class="guide-pill">⚙️ 設定</span> 内の <span class="guide-pill">🗓️ 雑誌発売日ガイド</span> から、14誌の発売スケジュールを確認できます。</li>
               </ul>
             </div>
 
@@ -366,7 +403,7 @@
         <div class="modal-header">
           <div>
             <h3 style="font-size: 16px; font-weight: 700; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 6px;">
-              <span>🗓️</span> 掲載主要13誌の発売日・刊行スケジュール
+              <span>🗓️</span> 掲載主要14誌の発売日・刊行スケジュール
             </h3>
             <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">
               各誌の発売・先行公開に合わせて自動巡回（月・火・木・金 朝06:00）実施中
@@ -402,55 +439,13 @@
         </div>
 
         <div class="modal-body settings-modal-body">
-          <!-- セクションA: 表示・絞り込み設定（④〜⑦） -->
+          <!-- セクションA: 表示設定 -->
           <div class="settings-group">
-            <div class="settings-group-title">🔍 表示・絞り込み設定</div>
+            <div class="settings-group-title">🎨 表示・カスタマイズ設定</div>
 
-            <!-- ④ 対象誌 -->
+            <!-- 論文のポイント（あり・なし） -->
             <div class="settings-item-block">
-              <div class="settings-label">④ 対象誌（13誌）</div>
-              <div class="journal-filter-section" style="margin-bottom: 0;">
-                <button id="journalFilterToggleBtn" type="button" class="journal-filter-toggle-btn" aria-expanded="false" title="表示する雑誌を複数選択">
-                  <span class="btn-icon">📚</span>
-                  <span id="journalFilterLabel" class="btn-text">対象誌: すべて選択中</span>
-                  <span class="dropdown-arrow">▼</span>
-                </button>
-                <div id="journalFilterDropdown" class="journal-filter-dropdown" style="display: none; position: static; margin-top: 6px; box-shadow: none;">
-                  <div class="journal-dropdown-header">
-                    <span class="dropdown-title">📚 表示する雑誌（複数選択可）</span>
-                    <div class="journal-quick-actions">
-                      <button type="button" id="selectAllJournalsBtn" class="quick-btn">✓ 全選択</button>
-                      <button type="button" id="clearAllJournalsBtn" class="quick-btn">✕ 全解除</button>
-                    </div>
-                  </div>
-                  <div id="journalCheckboxList" class="journal-checkbox-list"></div>
-                  <div class="journal-dropdown-footer">
-                    <button type="button" id="openScheduleFromDropdownBtn" class="schedule-link-btn">🗓️ 各誌の発売日ガイド</button>
-                    <button type="button" id="closeJournalFilterBtn" class="close-filter-btn">完了</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- ⑤ 表示期間 -->
-            <div class="settings-item-block">
-              <label for="periodSelect" class="settings-label">⑤ 表示期間</label>
-              <select id="periodSelect" class="styled-select settings-select" aria-label="表示期間の選択">
-                <optgroup label="── 過去◯ヶ月 ──">
-                  <option value="1m">📅 過去1ヶ月</option>
-                  <option value="2m">📅 過去2ヶ月</option>
-                  <option value="3m">📅 過去3ヶ月</option>
-                  <option value="4m">📅 過去4ヶ月</option>
-                  <option value="5m">📅 過去5ヶ月</option>
-                  <option value="6m">📅 過去6ヶ月</option>
-                  <option value="1y" selected>📅 過去1年間（全件）</option>
-                </optgroup>
-              </select>
-            </div>
-
-            <!-- ⑥ 論文のポイント（あり・なし） -->
-            <div class="settings-item-block">
-              <div class="settings-label">⑥ 論文のポイント表示（一覧画面）</div>
+              <div class="settings-label">論文のポイント表示（一覧画面）</div>
               <div class="segmented-control" role="group" aria-label="論文のポイント表示切替">
                 <button type="button" id="summaryModeShowBtn" class="segment-btn active" data-mode="show">
                   <span class="segment-icon">📝</span>
