@@ -78,9 +78,13 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git add outputs/*.xlsx outputs/translation_reports.json public/papers.json
-          git commit -m "auto: Update weekly PubMed catheter & PFA ablation Excel report and Web App data [skip ci]" || exit 0
-          git pull --no-rebase -s recursive -X ours origin main --no-edit || true
-          git push || true
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+            exit 0
+          fi
+          git commit -m "auto: Update weekly PubMed catheter & PFA ablation Excel report and Web App data [skip ci]"
+          git pull --no-rebase -s recursive -X ours origin main --no-edit
+          git push origin main
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -103,3 +107,23 @@ jobs:
         if: steps.deployment.outcome == 'failure'
         id: deployment_retry
         uses: actions/deploy-pages@v4
+
+      - name: Notify on workflow failure
+        if: failure()
+        env:
+          NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "::error::Weekly PubMed workflow failed! Check ${RUN_URL}"
+          if [ -n "${SMTP_HOST}" ] && [ -n "${SMTP_USER}" ] && [ -n "${SMTP_PASS}" ] && [ -n "${NOTIFICATION_EMAIL}" ]; then
+            node -e "
+              import('nodemailer').then(async ({ default: nm }) => {
+                const t = nm.createTransport({ host: process.env.SMTP_HOST, port: parseInt(process.env.SMTP_PORT || '587', 10), secure: parseInt(process.env.SMTP_PORT || '587', 10) === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
+                await t.sendMail({ from: process.env.SMTP_USER, to: process.env.NOTIFICATION_EMAIL, subject: '⚠️ [EP & PFA Papers] 自動更新ワークフロー失敗通知', text: '定期論文更新ワークフローが失敗しました。\n詳細: ' + process.env.RUN_URL });
+              }).catch(e => console.error('Failure mail skipped:', e.message));
+            "
+          fi

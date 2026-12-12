@@ -660,7 +660,23 @@ function applyPaperData(data, skipPopup = false) {
   const unreadCount = allPapers.filter(p => !readPapers.includes(String(p.pmid))).length;
   const readCount = readPapers.length;
 
-  document.getElementById('updatedDateBadge').textContent = `📅 最終更新: ${data.updatedAt || '2026-09-29'}`;
+  const updatedRaw = data.updatedAt || '2026-09-29';
+  const updatedBadgeEl = document.getElementById('updatedDateBadge');
+  if (updatedBadgeEl) {
+    let freshnessLabel = '';
+    const m = String(updatedRaw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) {
+      const updatedMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      const now = new Date();
+      const todayMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffDays = Math.max(0, Math.round((todayMs - updatedMs) / 86400000));
+      freshnessLabel = diffDays === 0 ? '今日' : (diffDays === 1 ? '昨日' : `${diffDays}日前`);
+      updatedBadgeEl.textContent = `📅 最終成功: ${m[1]}年${Number(m[2])}月${Number(m[3])}日（${freshnessLabel}）`;
+      updatedBadgeEl.style.borderColor = diffDays >= 7 ? 'rgba(245, 158, 11, 0.6)' : '';
+    } else {
+      updatedBadgeEl.textContent = `📅 最終更新: ${updatedRaw}`;
+    }
+  }
   document.getElementById('paperCountBadge').textContent = `📄 未読 ${unreadCount}件 (既読 ${readCount}件)`;
 
   const readTabBtn = document.getElementById('readTabBtn');
