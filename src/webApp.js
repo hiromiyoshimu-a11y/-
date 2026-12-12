@@ -876,19 +876,43 @@ const PREDEFINED_JOURNALS = [
   }
 ];
 
+export function formatPubDateJa(dateStr) {
+  if (!dateStr || dateStr === 'N/A') return '日付不明';
+  const months = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+  const s = String(dateStr).trim();
+  const full = s.match(/^(\d{4})-([A-Za-z]{3})-(\d{1,2})$/);
+  if (full && months[full[2]]) return `${full[1]}年${months[full[2]]}月${Number(full[3])}日`;
+  const ym = s.match(/^(\d{4})-([A-Za-z]{3})$/);
+  if (ym && months[ym[2]]) return `${ym[1]}年${months[ym[2]]}月`;
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return `${iso[1]}年${Number(iso[2])}月${Number(iso[3])}日`;
+  const yOnly = s.match(/^(\d{4})$/);
+  if (yOnly) return `${yOnly[1]}年`;
+  return s;
+}
+
 export function getJournalDisplayName(paper) {
   if (!paper) return '';
   const t = (paper.journal || '').toLowerCase();
   const a = (paper.journalAbbr || '').toLowerCase();
 
   const found = PREDEFINED_JOURNALS.find(j => j.match(t, a));
+  let label = '';
   if (found) {
-    return found.label;
+    label = found.label;
+  } else if (paper.journalAbbr && paper.journal && paper.journalAbbr.toLowerCase() !== paper.journal.toLowerCase()) {
+    label = `${paper.journalAbbr}（${paper.journal}）`;
+  } else {
+    label = paper.journalAbbr || paper.journal || '';
   }
 
-  if (paper.journalAbbr && paper.journal && paper.journalAbbr !== paper.journal) {
-    return `${paper.journalAbbr}（${paper.journal}）`;
+  // "Heart Rhythm（Heart Rhythm）" や "Circulation（Circulation）" の重複表記を除去
+  const dupMatch = label.match(/^(.+?)（(.+?)）$/);
+  if (dupMatch && dupMatch[1].trim().toLowerCase() === dupMatch[2].trim().toLowerCase()) {
+    return dupMatch[1].trim();
   }
+  return label;
+}
   return paper.journalAbbr || paper.journal || '';
 }
 
@@ -2524,7 +2548,7 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
         <div class="related-group-list" style="display: none;">
           ${related.map(r => `
             <div class="related-paper-item" onclick="event.stopPropagation(); openDetail('${r.pmid}')">
-              <div class="related-paper-meta">${r.pubDate} | ${escapeHtml(getJournalDisplayName(r))} | ${escapeHtml(r.studyTypeLabel || '')}</div>
+              <div class="related-paper-meta">${formatPubDateJa(r.pubDate)} | ${escapeHtml(getJournalDisplayName(r))} | ${escapeHtml(r.studyTypeLabel || '')}</div>
               <div class="related-paper-title">${escapeHtml(normalizeMedicalTerms(r.titleJa || r.title))}</div>
             </div>
           `).join('')}
@@ -2552,7 +2576,7 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
           </div>
         </div>
         <div class="card-date-journal">
-          📅 ${paper.pubDate} | 📖 ${escapeHtml(getJournalDisplayName(paper))}
+          📅 ${formatPubDateJa(paper.pubDate)} | 📖 ${escapeHtml(getJournalDisplayName(paper))}
         </div>
         <div class="card-title-ja">${titleJaHtml}</div>
         <div class="card-title-en">(${titleEnHtml})</div>
@@ -2712,7 +2736,7 @@ window.openDetail = function(pmid, options = {}) {
     </div>
 
     <div class="detail-meta-list">
-      <div class="meta-item"><span class="meta-label">掲載日</span><span class="meta-value">${paper.pubDate}</span></div>
+      <div class="meta-item"><span class="meta-label">掲載日</span><span class="meta-value">${formatPubDateJa(paper.pubDate)}</span></div>
       <div class="meta-item"><span class="meta-label">雑誌名・巻号</span><span class="meta-value">${escapeHtml(getJournalDisplayName(paper))} ${escapeHtml(paper.volumeIssuePage || '')}</span></div>
       <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value">${paper.studyTypeLabel} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'})</span></div>
       <div class="meta-item"><span class="meta-label">著者</span><span class="meta-value">${escapeHtml(paper.authors)}</span></div>

@@ -9,8 +9,8 @@
   --bg-card-hover: #334155;
   --bg-modal: #0F172A;
   --text-primary: #F8FAFC;
-  --text-secondary: #94A3B8;
-  --text-muted: #64748B;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
   --accent-blue: #38BDF8;
   --accent-blue-bg: rgba(56, 189, 248, 0.12);
   --border-color: #334155;
@@ -40,8 +40,8 @@ body.light-theme {
   --bg-card-hover: #F1F5F9;
   --bg-modal: #FFFFFF;
   --text-primary: #0F172A;
-  --text-secondary: #475569;
-  --text-muted: #94A3B8;
+  --text-secondary: #334155;
+  --text-muted: #475569;
   --accent-blue: #0284C7;
   --accent-blue-bg: rgba(2, 132, 199, 0.08);
   --border-color: #E2E8F0;
@@ -1896,8 +1896,10 @@ body.light-theme .ptr-indicator {
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  padding: 2px 0 0;
+  padding: 2px 24px 0 0;
   width: 100%;
+  -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 90%, transparent 100%);
 }
 
 .domain-filter-bar::-webkit-scrollbar {

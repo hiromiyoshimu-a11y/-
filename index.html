@@ -485,9 +485,9 @@
           <div class="settings-group">
             <div class="settings-group-title">🎨 表示・カスタマイズ設定</div>
 
-            <!-- 論文のポイント（あり・なし） -->
+            <!-- ① 論文のポイント（あり・なし） -->
             <div class="settings-item-block">
-              <div class="settings-label">論文のポイント表示（一覧画面）</div>
+              <div class="settings-label">① 論文のポイント表示（一覧画面）</div>
               <div class="segmented-control" role="group" aria-label="論文のポイント表示切替">
                 <button type="button" id="summaryModeShowBtn" class="segment-btn active" data-mode="show">
                   <span class="segment-icon">📝</span>
@@ -501,13 +501,13 @@
             </div>
           </div>
 
-          <!-- セクションB: 画面の見た目設定（⑦〜⑧） -->
+          <!-- セクションB: 画面の見た目設定（②〜③） -->
           <div class="settings-group">
             <div class="settings-group-title">🎨 画面・文字の設定</div>
             <div class="settings-row-2col">
-              <!-- ⑦ 文字サイズ選択 -->
+              <!-- ② 文字サイズ選択 -->
               <div class="settings-item-block">
-                <label for="fontSizeSelect" class="settings-label">⑦ 文字サイズ</label>
+                <label for="fontSizeSelect" class="settings-label">② 文字サイズ</label>
                 <select id="fontSizeSelect" class="styled-select settings-select" aria-label="文字サイズ設定">
                   <option value="small">🔤 小</option>
                   <option value="normal" selected>🔤 標準</option>
@@ -515,9 +515,9 @@
                   <option value="xlarge">🔤 特大</option>
                 </select>
               </div>
-              <!-- ⑧ ダークモード選択 -->
+              <!-- ③ ダークモード選択 -->
               <div class="settings-item-block">
-                <div class="settings-label">⑧ 画面モード</div>
+                <div class="settings-label">③ 画面モード</div>
                 <div class="segmented-control" role="group" aria-label="テーマ切り替え">
                   <button type="button" id="themeDarkBtn" class="segment-btn active" data-theme="dark">
                     <span>🌙</span> ダーク
@@ -530,64 +530,64 @@
             </div>
           </div>
 
-          <!-- セクションC: 連携・ガイド（①〜④） -->
+          <!-- セクションC: 連携・ガイド（④〜⑧） -->
           <div class="settings-group">
             <div class="settings-group-title">🧭 ガイド・端末連携</div>
             <div class="settings-action-list">
-              <!-- ① 端末同期 -->
+              <!-- ④ 端末同期 -->
               <button type="button" id="settingsDeviceSyncBtn" class="settings-action-row">
                 <div class="settings-action-left">
                   <span class="settings-action-icon">🔗</span>
                   <div>
-                    <div class="settings-action-title">① 端末同期（10桁コード連携）</div>
+                    <div class="settings-action-title">④ 端末同期（10桁コード連携）</div>
                     <div class="settings-action-desc">iPhone・Mac・Android間で既読やブックマークを引き継ぐ</div>
                   </div>
                 </div>
                 <span class="settings-action-arrow">➔</span>
               </button>
 
-              <!-- ② 雑誌発売日ガイド -->
+              <!-- ⑤ 雑誌発売日ガイド -->
               <button type="button" id="settingsScheduleBtn" class="settings-action-row">
                 <div class="settings-action-left">
                   <span class="settings-action-icon">🗓️</span>
                   <div>
-                    <div class="settings-action-title">② 雑誌発売日ガイド</div>
-                    <div class="settings-action-desc">掲載主要13誌の発売曜日・先行公開スケジュール</div>
+                    <div class="settings-action-title">⑤ 雑誌発売日ガイド</div>
+                    <div class="settings-action-desc">掲載主要14誌の発売曜日・先行公開スケジュール</div>
                   </div>
                 </div>
                 <span class="settings-action-arrow">➔</span>
               </button>
 
-              <!-- ③ かんたん使い方ガイド -->
+              <!-- ⑥ かんたん使い方ガイド -->
               <button type="button" id="settingsGuideBtn" class="settings-action-row">
                 <div class="settings-action-left">
                   <span class="settings-action-icon">📖</span>
                   <div>
-                    <div class="settings-action-title">③ かんたん使い方ガイド</div>
+                    <div class="settings-action-title">⑥ かんたん使い方ガイド</div>
                     <div class="settings-action-desc">初心者向けの操作説明・基本の使い方</div>
                   </div>
                 </div>
                 <span class="settings-action-arrow">➔</span>
               </button>
 
-              <!-- ④ 医療免責事項・アプリ情報 -->
+              <!-- ⑦ 医療免責事項・アプリ情報 -->
               <button type="button" id="settingsDisclaimerBtn" class="settings-action-row">
                 <div class="settings-action-left">
                   <span class="settings-action-icon">⚖️</span>
                   <div>
-                    <div class="settings-action-title">④ 医療免責事項・アプリ情報</div>
-                    <div class="settings-action-desc">免責事項・データソース・Android版案内</div>
+                    <div class="settings-action-title">⑦ 医療免責事項・アプリ情報</div>
+                    <div class="settings-action-desc">免責事項・データソース・公式リンク</div>
                   </div>
                 </div>
                 <span class="settings-action-arrow">➔</span>
               </button>
 
-              <!-- ⑤ 翻訳について報告 -->
+              <!-- ⑧ 翻訳について報告 -->
               <button type="button" id="settingsReportTranslationBtn" class="settings-action-row">
                 <div class="settings-action-left">
                   <span class="settings-action-icon">📝</span>
                   <div>
-                    <div class="settings-action-title">⑤ 翻訳について報告</div>
+                    <div class="settings-action-title">⑧ 翻訳について報告</div>
                     <div class="settings-action-desc">不自然な日本語訳・専門用語の修正を製作者に提案する</div>
                   </div>
                 </div>
