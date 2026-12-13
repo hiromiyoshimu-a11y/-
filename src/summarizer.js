@@ -250,7 +250,7 @@ export async function summarizeFromTitleOnly(title, studyTypeLabel = '', sampleS
 - 原文がBackground and aimsで統合されている場合は【背景と目的】、Methods and resultsで統合されている場合は【方法と結論】を使用すること。それ以外は【背景】【方法】【結果】【結論】の4項目のみで出力すること。
 
 【出力フォーマット】:
-【背景】(タイトルに基づいた具体的研究テーマ・背景) (${studyTypeLabel} / ${nText})
+【背景】(タイトルに基づいた具体的研究テーマ・背景)
 【方法】(タイトルに含まれる介入手技・比較対象・評価デザイン)
 【結果】(タイトルが示すアプローチの成果・比較ポイント)
 【結論】(タイトルから明確に導き出される具体的な技術的・臨床的結論)
@@ -311,7 +311,7 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 - 【結論】は最も主要な臨床成果・統計的結論を1文でズバリ提示すること。資金提供情報や治験番号、研究の限界は除外。
 
 【出力フォーマット (合計10行以内・簡潔要約)】:
-【背景】研究目的と対象 (${studyTypeLabel} / ${nText})
+【背景】研究目的と対象
 【方法】アプローチ手技・比較・主要評価プロトコル
 【結果】主要な成果数値（成功率・非再発率・PVI率・主要イベント率・HR値など短文で）
 【結論】研究から得られた主要結論
@@ -524,12 +524,15 @@ ${abstract}`;
 import fs from 'fs';
 
 /**
- * 要約文が途中で切れていないか（文末が完結しているか）を判定
+ * 要約文が途中で切れておらず、語尾崩れや英語断片・定型挿入がないかを判定
  */
 export function isSummaryComplete(text) {
   const s = String(text || '').trim();
   if (!s || s.length < 15) return false;
   if (/(?:…|\.\.\.|[、,はをがにでと])$/.test(s)) return false;
+  if (/(?:しる|ありる|なりる)/.test(s)) return false;
+  if (/\b[a-z]{3,}(?:\s+[a-z]{3,}){4,}\b/i.test(s)) return false;
+  if (/\((?:無作為化比較試験|メタ分析|前向き研究|観察研究|症例報告|臨床試験|基礎研究|試験プロトコル)[^)]*(?:N\s*=|症例数)[^)]*\)/.test(s)) return false;
   return true;
 }
 

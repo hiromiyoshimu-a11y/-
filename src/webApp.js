@@ -5,7 +5,7 @@
 
 import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
-import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata } from './doiUtils.js';
+import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -2474,18 +2474,14 @@ function renderPapers() {
     return;
   }
 
-  // 同一試験・同一テーマの重複集約（代表1件＋関連論文リスト）
-  const groupedItems = [];
-  const groupMap = new Map();
-  for (const paper of filtered) {
-    const gk = paper.groupKey || extractTrialAndGroupMetadata(paper).groupKey || `pmid:${paper.pmid}`;
-    if (!groupMap.has(gk)) {
-      const entry = { rep: paper, related: [] };
-      groupMap.set(gk, entry);
-      groupedItems.push(entry);
-    } else {
-      groupMap.get(gk).related.push(paper);
-    }
+  // 同一試験・同一テーマ・同一ベースタイトルの重複集約（代表1件＋関連論文リスト）
+  const groupedItems = groupPapersByTopic(filtered);
+
+  const countBadgeEl = document.getElementById('paperCountBadge');
+  if (countBadgeEl && currentFilterTab === 'all' && !searchText && (!periodVal || periodVal === '1y') && !selectedJournals && (!currentDomainFilter || currentDomainFilter === 'all') && !clinicalOnlyFilter) {
+    countBadgeEl.textContent = filtered.length > groupedItems.length
+      ? `📄 全${allPapers.length.toLocaleString()}件（未読 ${filtered.length.toLocaleString()}件 / 集約後 ${groupedItems.length.toLocaleString()}件表示）`
+      : `📄 未読 ${filtered.length.toLocaleString()}件 (既読 ${readCount}件)`;
   }
 
   renderActiveFilterBar(searchText, periodVal, filtered.length, groupedItems.length);

@@ -121,12 +121,17 @@ export function extractTrialAndGroupMetadata(paper) {
   // 3. 同一テーマのメタ分析グループキー
   let metaTopicKey = '';
   const lowerTitle = title.toLowerCase();
+  const lowerCombined = `${lowerTitle} ${abs.toLowerCase()}`;
   if (paper?.studyTypeLabel === 'メタ分析' || /\b(?:meta-?analysis|systematic review)\b/i.test(lowerTitle)) {
     if (/left atrial appendage (?:closure|occlusion)|laac|laao/.test(lowerTitle) && /anticoagul|oac|doac|noac|medical therapy/.test(lowerTitle)) {
       metaTopicKey = 'meta:laac-vs-oac';
     } else if (/pulsed[- ]field|pfa/.test(lowerTitle) && /(?:thermal|radiofrequency|cryo|pvi|pulmonary vein)/.test(lowerTitle)) {
       metaTopicKey = 'meta:pfa-vs-thermal';
-    } else if (/discontinu(?:ation|ing)|cessation|stopp/.test(lowerTitle) && /anticoagul|oac/.test(lowerTitle) && /ablation/.test(lowerTitle)) {
+    } else if (
+      (/(?:discontinu(?:ation|ing)|cessation|stopp|reassessing the need for long-term)/.test(lowerTitle) || /discontinu(?:ation|ing)\s+(?:of\s+)?(?:oral\s+)?anticoagul|oac\s+discontinu/.test(lowerCombined)) &&
+      /anticoagul|oac/.test(lowerTitle) &&
+      /ablation/.test(lowerTitle)
+    ) {
       metaTopicKey = 'meta:oac-discontinuation-after-ablation';
     } else if (/posterior wall isolation|pwi/.test(lowerTitle) && /pulmonary vein isolation|pvi/.test(lowerTitle)) {
       metaTopicKey = 'meta:pwi-plus-pvi';
@@ -135,7 +140,14 @@ export function extractTrialAndGroupMetadata(paper) {
     }
   }
 
-  const normalizedTitleKey = lowerTitle.replace(/[^a-z0-9]/g, '');
+  const normalizedTitleKey = lowerTitle
+    .replace(/\b(?:research\s+summary|visual\s+abstract|summary\s+of)\b/g, '')
+    .replace(/[^a-z0-9]/g, '');
+
+  const baseTitleKey = lowerTitle
+    .replace(/:\s*(?:research\s+summary|visual\s+abstract|summary\s+of|the\s+[a-z0-9-]+\s+(?:randomized\s+)?(?:clinical\s+)?trial)\b.*$/i, '')
+    .replace(/\b(?:research\s+summary|visual\s+abstract)\b/gi, '')
+    .replace(/[^a-z0-9]/g, '');
 
   // 代表グループキーの決定優先順: 試験名 > 試験登録番号 > メタ分析テーマ > 正規化タイトル
   let groupKey = '';
@@ -151,5 +163,45 @@ export function extractTrialAndGroupMetadata(paper) {
     groupKey = `pmid:${paper?.pmid || ''}`;
   }
 
-  return { trialIds, trialName, metaTopicKey, groupKey };
+  return { trialIds, trialName, metaTopicKey, groupKey, baseTitleKey };
+}
+
+/**
+ * 論文配列を同一試験・同一テーマ・同一ベースタイトル（Research Summary等）で集約する
+ */
+export function groupPapersByTopic(papers = []) {
+  const groupedItems = [];
+  const groupMap = new Map();
+  const baseTitleMap = new Map();
+  const isSummaryArticle = (p) => /:\s*(?:research\s+summary|visual\s+abstract)\b/i.test(String(p?.title || ''));
+
+  for (const paper of papers) {
+    const meta = extractTrialAndGroupMetadata(paper);
+    const gk = paper.groupKey || meta.groupKey || `pmid:${paper.pmid}`;
+    const btk = meta.baseTitleKey;
+
+    let entry = groupMap.get(gk);
+    if (!entry && btk && btk.length >= 24) {
+      entry = baseTitleMap.get(btk);
+    }
+
+    if (!entry) {
+      entry = { rep: paper, related: [] };
+      groupMap.set(gk, entry);
+      if (btk && btk.length >= 24) {
+        baseTitleMap.set(btk, entry);
+      }
+      groupedItems.push(entry);
+    } else {
+      // Research Summary が先に代表になっていた場合は本論文を代表に繰り上げる
+      if (isSummaryArticle(entry.rep) && !isSummaryArticle(paper)) {
+        entry.related.push(entry.rep);
+        entry.rep = paper;
+      } else {
+        entry.related.push(paper);
+      }
+    }
+  }
+
+  return groupedItems;
 }

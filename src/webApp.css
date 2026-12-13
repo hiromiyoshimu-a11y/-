@@ -972,10 +972,12 @@ body.light-theme .points-box-header {
 
 .meta-item {
   display: flex;
+  gap: 12px;
+  align-items: flex-start;
 }
 
 .meta-label {
-  width: 100px;
+  width: 118px;
   color: var(--text-muted);
   font-weight: 600;
   flex-shrink: 0;

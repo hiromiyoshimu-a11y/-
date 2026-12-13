@@ -22,7 +22,24 @@ const EP_CORE_RE = /\b(?:atrial fibrillation|atrial flutter|atrial tachycardia|s
 
 const OFF_TOPIC_EXCLUSION_RE = /\b(?:breast cancer|giredestrant|her2-negative|er-positive|car-t|chimeric antigen receptor|chemotherapy|immunotherapy|immune checkpoint|oncology|carcinoma|adenocarcinoma|melanoma|leukemia|lymphoma|blood-pressure-lowering|antihypertensive|acute kidney injury|renal replacement|dialysis|lvad|left ventricular assist device|mechanical circulatory support|heart transplantation|osteoarthritis|arthroplasty|psoriasis|rheumatoid|covid-19|sars-cov-2)\b/i;
 
-const ANIMAL_BASIC_TEXT_RE = /\b(?:mice|mouse|murine|rats|rat|porcine|swine|pig|pigs|canine|canines|dog|dogs|rabbit|rabbits|sheep|ovine|in vitro|ex vivo|cell line|cardiomyocyte|patch clamp|xenograft|knockout|transgenic|preclinical|animal model|large-animal model)\b/i;
+const ANIMAL_BASIC_TEXT_RE = /\b(?:mice|mouse|murine|rats|rat|porcine|swine|pig|pigs|canine|canines|dog|dogs|rabbit|rabbits|sheep|ovine|in vitro|ex vivo|cell line|cardiomyocyte|cardiomyocytes|ipsc-cm|ipsc|patch clamp|xenograft|knockout|transgenic|preclinical|animal model|large-animal model)\b/i;
+
+const WORD_NUMS = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90
+};
+
+function parseWordNumber(str) {
+  if (!str) return 0;
+  const parts = String(str).toLowerCase().trim().split(/[\s-]+/).filter(Boolean);
+  if (parts.length === 1 && WORD_NUMS[parts[0]]) return WORD_NUMS[parts[0]];
+  if (parts.length === 2 && WORD_NUMS[parts[0]] >= 20 && WORD_NUMS[parts[1]] < 10) {
+    return WORD_NUMS[parts[0]] + WORD_NUMS[parts[1]];
+  }
+  return 0;
+}
+const WORD_NUM_PATTERN = '(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine|ten';
 
 const DOMAIN_DEVICE_RE = /(ペースメーカ|ペースメーカー|\bICD\b|\bS-ICD\b|\bEV-ICD\b|\bCRT-D\b|\bCRT-P\b|左脚領域ペーシング|左脚ペーシング|ヒス束ペーシング|刺激伝導系ペーシング|\bLBBAP\b|\bLBBP\b|\bHBP\b|\bCSP\b|心臓再同期療法|両心室ペーシング|リードレス|Micra|Aveir|房室ブロック|洞不全症候群|徐脈|植込み型除細動器|植込み型心臓モニタ|\bICM\b|\bILR\b|ループレコーダ|リード抜去|デバイス感染|pacemaker|pacing|leadless|cardiac resynchronization|conduction system pacing|left bundle branch|his bundle|defibrillator|bradycardia|atrioventricular block|sick sinus|lead extraction|loop recorder)/gi;
 const DOMAIN_EP_RE = /(アブレーション|パルスフィールド|\bPFA\b|高周波|クライオ|冷凍凝固|電気生理学的検査|電気生理|\bEPS\b|マッピング|頻脈|頻拍|肺静脈隔離|\bPVI\b|心房細動|心房粗動|心房頻拍|上室|PSVT|AVNRT|AVRT|WPW|心室頻拍|心室細動|心室性期外収縮|心室期外収縮|左心耳|\bLAAO\b|\bLAAC\b|\bPVC\b|\bVT\b|\bVF\b|\bAF\b|\bAFL\b|ablation|pulsed[- ]field|electrophysiolog|mapping|pulmonary vein|tachycardia|fibrillation|flutter|arrhythmia|supraventricular|premature ventricular)/gi;
@@ -134,23 +151,23 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
   const lowerCombined = combined.toLowerCase();
   const lowerAbs = absStr.toLowerCase();
 
-  // 動物・基礎研究の検体数/頭数を優先チェック
+  // 動物・基礎研究の検体数/頭数を優先チェック（英語数詞 "Twenty-four Yorkshire pigs" にも対応）
   if (isBasicStudy) {
-    const animalRe = new RegExp(`\\b(${NUM_TOKEN})\\s+(?:adult\\s+|male\\s+|female\\s+)?${ANIMAL_NOUN}\\b`, 'gi');
+    const animalRe = new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z-]+\\s+){0,2}?${ANIMAL_NOUN}\\b`, 'gi');
     const animalCands = [];
     let am;
     while ((am = animalRe.exec(lowerCombined)) !== null) {
-      const val = parseFlexibleInt(am[1]);
+      const val = parseFlexibleInt(am[1]) || parseWordNumber(am[1]);
       if (val > 0 && val < 10000) animalCands.push(val);
     }
     if (animalCands.length > 0) {
       return { sampleSize: Math.max(...animalCands), sampleUnit: '頭', sampleSizeConfidence: '確定' };
     }
-    const specRe = new RegExp(`\\b(${NUM_TOKEN})\\s+${SPECIMEN_NOUN}\\b`, 'gi');
+    const specRe = new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z-]+\\s+){0,2}?${SPECIMEN_NOUN}\\b`, 'gi');
     const specCands = [];
     let sm;
     while ((sm = specRe.exec(lowerCombined)) !== null) {
-      const val = parseFlexibleInt(sm[1]);
+      const val = parseFlexibleInt(sm[1]) || parseWordNumber(sm[1]);
       if (val > 0 && val < 100000) specCands.push(val);
     }
     if (specCands.length > 0) {
@@ -159,12 +176,19 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     return { sampleSize: 0, sampleUnit: '検体', sampleSizeConfidence: '不明' };
   }
 
+  // スクリーニング数・目標症例数を除外したテキスト（LOSE-AF の 1500 assessed for eligibility 誤認防止）
+  const cleanCombined = lowerCombined
+    .replace(/[^.;]*\b(?:assessed for eligibility|invited to participate|target sample|planned sample|screened for eligibility)\b[^.;]*[.;]?/gi, ' ');
+
   // 1. 最優先：総数・ランダム化数・登録数・解析数を明示するパターン
   const highPriorityRegexes = [
+    new RegExp(`\\b(${NUM_TOKEN})\\s+were\\s+(?:randomi[sz]ed|randomly\\s+(?:assigned|allocated))\\b`, 'gi'),
+    new RegExp(`\\b(?:patients|participants|subjects|individuals)\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)(?:\\s+were\\s+randomi[sz]ed)?`, 'gi'),
     new RegExp(`\\bamong\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:consecutive\\s+)?(?:randomized|randomised|enrolled|included|eligible|adult)\\s+${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN})\\s+(?:consecutive\\s+|adult\\s+)?${SUBJECT_NOUN}(?:\\s+[^.;]{1,70})?\\s+were\\s+(?:randomized|randomised|randomly\\s+assigned|randomly\\s+allocated)\\b`, 'gi'),
+    new RegExp(`\\b(?:we\\s+analyzed|we\\s+analysed|analyzed|analysed)\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\b(?:a\\s+total\\s+of|total\\s+of|overall)\\s+(${NUM_TOKEN})\\s+(?:consecutive\\s+)?(?:adult\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
-    new RegExp(`\\b(?:including|involving|comprising|enrolled|randomized|randomised|included|analyzed|analysed)\\s+(${NUM_TOKEN})\\s+(?:consecutive\\s+|adult\\s+|eligible\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
+    new RegExp(`\\b(?:including|involving|comprising|enrolled|randomized|randomised|included)\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bmeta-analysis\\s+of\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s*\\)`, 'gi')
   ];
@@ -172,7 +196,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
   const highCandidates = [];
   for (const re of highPriorityRegexes) {
     let m;
-    while ((m = re.exec(lowerCombined)) !== null) {
+    while ((m = re.exec(cleanCombined)) !== null) {
       const val = parseFlexibleInt(m[1]);
       if (val > 0) highCandidates.push(val);
     }
@@ -183,7 +207,8 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     return { sampleSize: best, sampleUnit: '例', sampleSizeConfidence: '確定' };
   }
 
-  // 2. 次点：一般的な「N patients/subjects/cases/participants」表記
+  // 2. 次点：一般的な「N patients/subjects/cases/participants」表記（イベント発症文を除外）
+  const nonEventCombined = cleanCombined.replace(new RegExp(`\\b${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\s+(?:developed|experienced|died|had\\s+events|met\\s+the)\\b`, 'gi'), ' ');
   const generalRegexes = [
     new RegExp(`\\b(${NUM_TOKEN})\\s+(?:consecutive\\s+|adult\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\b(?:enrolled|included|studied|treated|evaluated|followed)\\s+(${NUM_TOKEN})\\b`, 'gi')
@@ -191,7 +216,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
   const generalCandidates = [];
   for (const re of generalRegexes) {
     let m;
-    while ((m = re.exec(lowerCombined)) !== null) {
+    while ((m = re.exec(nonEventCombined)) !== null) {
       const val = parseFlexibleInt(m[1]);
       if (val > 0) generalCandidates.push(val);
     }
@@ -273,7 +298,8 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     /\b(?:systematic\s+review\s+and\s+meta-?analysis|network\s+meta-?analysis|inverse-variance\s+random-effects|pooled\s+using\s+a\s+random-effects|prisma\s+guid(?:ance|elines))\b/i.test(lowerAbs);
 
   const isProtocolText =
-    /\b(?:rationale\s+and\s+(?:study\s+)?design|study\s+protocol|trial\s+protocol|design\s+and\s+rationale)\b/i.test(lowerTitle);
+    hasPt('clinical trial protocol') ||
+    /\b(?:protocol\s+for\s+(?:the\s+)?|rationale\s+and\s+(?:study\s+)?design|study\s+protocol|trial\s+protocol|design\s+and\s+rationale)\b/i.test(lowerTitle);
 
   const isCaseSeries = /\bcase\s+series\b/i.test(lowerTitle) || /\bcase\s+series\b/i.test(lowerAbs);
   const isCaseReport = hasPt('case reports') ||
@@ -295,17 +321,21 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     !/\bnon[- ]?randomi[sz]ed\b/i.test(lowerTitle) &&
     /\b(?:randomi[sz]ed\s+(?:clinical\s+|controlled\s+)?trial|randomi[sz]ed\s+comparison)\b/i.test(lowerTitle);
 
-  // 1. Meta-Analysis / Systematic Review 最優先
-  if (isMetaOrSysReviewPt || isMetaOrSysReviewText) {
+  // 判定順序: 1. 基礎・動物判定 → 2. メタ分析 → 3. プロトコル → 4. RCT → 5. その他
+  if (isBasicStudy) {
+    designRank = 3.5;
+    studyTypeLabel = '基礎研究';
+    designBasis = hasAnimalsMesh ? 'mesh:animals' : 'text:animal/basic';
+  }
+  else if (isMetaOrSysReviewPt || isMetaOrSysReviewText) {
     designRank = 1.5;
     studyTypeLabel = 'メタ分析';
     designBasis = isMetaOrSysReviewPt ? 'pubType:Meta-Analysis/Systematic Review' : 'text:meta-analysis/systematic-review';
   }
-  // 2. 試験プロトコル論文（RCTへ混入させない）
   else if (isProtocolText) {
     designRank = 5;
     studyTypeLabel = '試験プロトコル';
-    designBasis = 'title:study-protocol';
+    designBasis = hasPt('clinical trial protocol') ? 'pubType:Clinical Trial Protocol' : 'title:study-protocol';
   }
   // 3. Publication Type: Randomized Controlled Trial
   else if (hasPt('randomized controlled trial')) {
@@ -361,12 +391,6 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     designRank = 2;
     studyTypeLabel = '前向き研究 (Prospective)';
     designBasis = 'text:prospective';
-  }
-
-  if (isBasicStudy && designRank >= 2) {
-    designRank = 3.5;
-    studyTypeLabel = '基礎研究';
-    designBasis = hasAnimalsMesh ? 'mesh:animals' : 'text:animal/basic';
   }
 
   const { sampleSize, sampleUnit, sampleSizeConfidence } = extractSampleSize(title, abs, {

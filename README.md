@@ -1,6 +1,6 @@
 # ⚡ EP & PFA Papers（不整脈・カテーテルアブレーション最新論文ナビ）
 
-不整脈・カテーテルアブレーション・パルスフィールドアブレーション（PFA）領域の主要14誌＋和文誌から最新論文を自動収集し、日本語の臨床ポイント（3〜4行）と抄録全訳を提供するアプリ（Web / PWA / iOS / Android）です。
+不整脈・カテーテルアブレーション・パルスフィールドアブレーション（PFA）領域の主要15誌＋和文誌から最新論文を自動収集し、日本語の臨床ポイント（3〜4行）と抄録全訳を提供するアプリ（Web / PWA / iOS / Android）です。
 
 - **Web版**: https://hiromiyoshimu-a11y.github.io/-/
 - **iOS版 (App Store)**: https://apps.apple.com/jp/app/ep-pfa-papers/id6827514368

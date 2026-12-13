@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis } from '../src/pubmedFetcher.js';
-import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata } from '../src/doiUtils.js';
+import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract } from '../src/summarizer.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
@@ -179,4 +179,48 @@ test('Trial and meta-analysis grouping metadata', () => {
   const laacMeta = getPaperOrFail('42860016');
   const gm = extractTrialAndGroupMetadata(laacMeta);
   assert.equal(gm.metaTopicKey, 'meta:laac-vs-oac');
+
+  const oac1 = getPaperOrFail('43144559');
+  const oac2 = getPaperOrFail('42268559');
+  assert.equal(extractTrialAndGroupMetadata(oac1).groupKey, extractTrialAndGroupMetadata(oac2).groupKey);
+
+  const pif1 = getPaperOrFail('42667231');
+  const pif2 = getPaperOrFail('42667228');
+  const pifGrouped = groupPapersByTopic([pif2, pif1]);
+  assert.equal(pifGrouped.length, 1);
+  assert.equal(String(pifGrouped[0].rep.pmid), '42667231');
+  assert.equal(pifGrouped[0].related.length, 1);
+  assert.equal(String(pifGrouped[0].related[0].pmid), '42667228');
+});
+
+test('Production golden cases: DRIVE-AF, LOSE-AF, PFA-SHAM, BOX-AF, EARLY-RESYNC, MAFLD, Preclinical', () => {
+  const drive = getPaperOrFail('42774368');
+  assert.equal(drive.studyTypeLabel, '試験プロトコル');
+  assert.notEqual(drive.designRank, 1);
+
+  const lose = getPaperOrFail('42160044');
+  assert.equal(lose.designRank, 1);
+  assert.equal(lose.sampleSize, 118);
+
+  const sham = getPaperOrFail('42186803');
+  assert.equal(sham.designRank, 1);
+  assert.equal(sham.sampleSize, 60);
+
+  const box = getPaperOrFail('43023359');
+  assert.equal(box.designRank, 1);
+  assert.equal(box.sampleSize, 276);
+
+  const early = getPaperOrFail('43036879');
+  assert.equal(early.designRank, 1);
+  assert.equal(early.sampleSize, 37);
+
+  const mafld = getPaperOrFail('43139314');
+  assert.equal(mafld.sampleSize, 401554);
+
+  const pig = getPaperOrFail('42775459');
+  assert.equal(pig.isBasicStudy, true);
+  assert.equal(pig.studyTypeLabel, '基礎研究');
+  assert.notEqual(pig.designRank, 1);
+  assert.equal(pig.sampleSize, 24);
+  assert.equal(pig.sampleUnit, '頭');
 });
