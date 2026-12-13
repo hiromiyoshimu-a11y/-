@@ -189,6 +189,8 @@ export function removeDesuMasuStrict(text) {
   return normalizeJhrsTerms(s);
 }
 
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+
 /**
  * 論文タイトルの日本語訳を生成 (です・ます完全排除)
  */
@@ -196,22 +198,19 @@ export async function translateTitle(title) {
   if (!title) return '';
 
   if (genAI) {
-    try {
-      let model;
+    for (const modelName of GEMINI_MODELS) {
       try {
-        model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-      } catch {
-        model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-      }
-      const prompt = `あなたは医学論文の専門翻訳者です。
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const prompt = `あなたは医学論文の専門翻訳者です。
 ${jhrsPromptInstructions}
 以下の英語タイトルを、「です・ます」を**1文字も使わず**、必ず**【体言止め（〜の比較、〜の評価、〜の検討など）】**で簡潔かつ自然な日本語タイトルに翻訳してください。日本語タイトルのみを出力してください。\n\n${title}`;
-      const result = await model.generateContent(prompt);
-      const text = result.response.text().trim();
-      if (text && /[\u3040-\u30ff\u4e00-\u9faf]/.test(text)) {
-        return removeDesuMasuStrict(text);
-      }
-    } catch {}
+        const result = await model.generateContent(prompt);
+        const text = result.response.text().trim();
+        if (text && /[\u3040-\u30ff\u4e00-\u9faf]/.test(text)) {
+          return cleanSummaryArtifacts(removeDesuMasuStrict(text));
+        }
+      } catch {}
+    }
   }
 
   const translated = await translateToNaturalJapanese(title);
@@ -242,8 +241,7 @@ export async function summarizeFromTitleOnly(title, studyTypeLabel = '', sampleS
   const titleJa = await translateTitle(title);
 
   if (genAI) {
-    const modelNames = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'];
-    for (const modelName of modelNames) {
+    for (const modelName of GEMINI_MODELS) {
       try {
         const model = genAI.getGenerativeModel({ model: modelName });
         const prompt = `あなたは循環器内科・不整脈の専門医です。
@@ -301,14 +299,10 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 
   // 1. Gemini APIによる「です・ます」完全禁止プロンプト
   if (genAI) {
-    try {
-      let model;
+    for (const modelName of GEMINI_MODELS) {
       try {
-        model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-      } catch {
-        model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-      }
-      const prompt = `あなたは循環器内科・不整脈の専門医です。
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const prompt = `あなたは循環器内科・不整脈の専門医です。
 以下の英語抄録（Abstract）を熟読し、超多忙な臨床医がパッと見で10秒で内容を理解できるよう、**全体の長さを合計10行以内（およそ250〜350文字程度）にまとめたコンパクトで簡潔な日本語臨床要約（4項目）**を作成してください。
 
 【文字数・長さの厳格ルール】
@@ -357,10 +351,11 @@ ${text}`;
           }
           return removeDesuMasuStrict(line);
         }).join('\n');
-        return text;
+        return cleanSummaryArtifacts(text);
       }
-    } catch (err) {
-      console.warn(`[Summarizer] Gemini API要約失敗:`, err.message);
+      } catch (err) {
+        console.warn(`[Summarizer] Gemini API要約失敗 (${modelName}):`, err.message);
+      }
     }
   }
 
@@ -614,11 +609,11 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       const prevData = JSON.parse(fs.readFileSync(existingJsonPath, 'utf-8'));
       if (prevData && Array.isArray(prevData.papers)) {
         prevData.papers.forEach(p => {
-          if (p.pmid && p.titleJa && p.summaryJa && p.abstractJa) {
+          if (p.pmid && (p.titleJa || p.summaryJa || p.abstractJa)) {
             cachedPaperMap.set(String(p.pmid), p);
           }
         });
-        console.log(`[Summarizer] 既存のキャッシュから ${cachedPaperMap.size}件の要約済データを再利用します。`);
+        console.log(`[Summarizer] 既存のキャッシュから ${cachedPaperMap.size}件の論文データを読み込みました。`);
       }
     } catch {}
   }
@@ -626,49 +621,61 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
   for (let i = 0; i < papers.length; i++) {
     const paper = papers[i];
     const pmidStr = String(paper.pmid);
+    const cached = cachedPaperMap.get(pmidStr);
 
-    // キャッシュに存在する場合は再利用（ただしダミーの「PubMed抄録未掲載」や「原文を参照」テキストの場合は再評価）
-    if (cachedPaperMap.has(pmidStr)) {
-      const cached = cachedPaperMap.get(pmidStr);
-      const isDummySummary = !cached.summaryJa || !isSummaryComplete(cached.summaryJa) || (
-        cached.summaryJa.includes('PubMed抄録未掲載') ||
-        cached.summaryJa.includes('詳細数値はPubMed原文を参照') ||
-        cached.summaryJa.includes('検証結果は原文を参照') ||
-        cached.summaryJa.includes('関連プロトコル')
+    // キャッシュに完全な要約がある場合は再利用
+    if (cached && cached.titleJa && cached.summaryJa && cached.abstractJa) {
+      const cleanedCached = cleanSummaryArtifacts(cached.summaryJa);
+      const isDummySummary = !isSummaryComplete(cleanedCached) || (
+        cleanedCached.includes('PubMed抄録未掲載') ||
+        cleanedCached.includes('詳細数値はPubMed原文を参照') ||
+        cleanedCached.includes('検証結果は原文を参照') ||
+        cleanedCached.includes('関連プロトコル')
       );
       if (!isDummySummary) {
-        paper.titleJa = cached.titleJa;
-        paper.summaryJa = cached.summaryJa;
+        paper.titleJa = isTitleComplete(cached.titleJa) ? cleanSummaryArtifacts(cached.titleJa) : await translateTitle(paper.title);
+        paper.summaryJa = cleanedCached;
+        paper.summaryStatus = 'ok';
         paper.abstractJa = cached.abstractJa;
-        console.log(`[Summarizer] (${i + 1}/${papers.length}) ⚡ キャッシュ利用: PMID ${paper.pmid}`);
         continue;
       }
     }
 
-    console.log(`[Summarizer] (${i + 1}/${papers.length}) 🤖 新規要約処理中: PMID ${paper.pmid} - ${paper.title.slice(0, 40)}...`);
+    console.log(`[Summarizer] (${i + 1}/${papers.length}) 🤖 新規/再生成処理中: PMID ${paper.pmid} - ${paper.title.slice(0, 40)}...`);
 
-    paper.titleJa = await translateTitle(paper.title);
+    paper.titleJa = (cached && isTitleComplete(cached.titleJa))
+      ? cleanSummaryArtifacts(cached.titleJa)
+      : await translateTitle(paper.title);
 
     // 抄録がない場合、Free Article の本文を自動取得
     const isNoAbstract = !paper.abstract || paper.abstract.includes('抄録なし') || paper.abstract.includes('Abstract not available');
     if (isNoAbstract) {
-      console.log(`[Summarizer] PMID ${paper.pmid} は抄録未掲載です。Free Article 本文の探索を開始します...`);
       const fullText = await fetchFreeArticleFullText(paper.pmid, paper.doi, paper.title);
       if (fullText) {
         const fullSummary = await summarizeFromFullText(paper, fullText);
         if (fullSummary && fullSummary.summaryJa) {
-          paper.summaryJa = fullSummary.summaryJa;
+          const cleanedFull = cleanSummaryArtifacts(fullSummary.summaryJa);
+          paper.summaryJa = isSummaryComplete(cleanedFull) ? cleanedFull : '';
+          paper.summaryStatus = paper.summaryJa ? 'ok' : 'pending';
           paper.abstractJa = fullSummary.abstractJa;
-          console.log(`[Summarizer] 🎉 PMID ${paper.pmid} Free Article 本文からの要約生成に成功！`);
           continue;
         }
       }
+      paper.summaryJa = '';
+      paper.summaryStatus = 'pending';
+      paper.abstractJa = (cached && cached.abstractJa) ? cached.abstractJa : '抄録なし (Abstract not available)';
+      continue;
     }
 
-    paper.summaryJa = await summarizeAbstract(paper.title, paper.abstract, paper.studyTypeLabel, paper.sampleSize);
-    paper.abstractJa = await translateAbstractFull(paper.abstract);
+    const rawSummary = await summarizeAbstract(paper.title, paper.abstract, paper.studyTypeLabel, paper.sampleSize);
+    const cleanedSummary = cleanSummaryArtifacts(rawSummary);
+    paper.summaryJa = isSummaryComplete(cleanedSummary) ? cleanedSummary : '';
+    paper.summaryStatus = paper.summaryJa ? 'ok' : 'pending';
+    paper.abstractJa = (cached && cached.abstractJa && !cached.abstractJa.includes('抄録なし'))
+      ? cached.abstractJa
+      : await translateAbstractFull(paper.abstract);
 
-    await new Promise(r => setTimeout(r, 200));
+    await new Promise(r => setTimeout(r, 150));
   }
 
   return papers;

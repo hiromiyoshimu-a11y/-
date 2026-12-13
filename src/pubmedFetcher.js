@@ -393,8 +393,8 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     studyTypeLabel = '試験プロトコル';
     designBasis = hasPt('clinical trial protocol') ? 'pubType:Clinical Trial Protocol' : 'title:study-protocol';
   }
-  // 3. Publication Type: Randomized Controlled Trial
-  else if (hasPt('randomized controlled trial')) {
+  // 3. Publication Type: Randomized Controlled Trial（複数試験の統合観察解析「across three/multiple clinical trials」で無作為化記載がない場合は除外）
+  else if (hasPt('randomized controlled trial') && !(/\bacross\s+(?:three|two|multiple|\d+)\s+(?:clinical\s+)?trials\b/i.test(absForDesign) && !hasExplicitRandomizationInAbstract && !hasExplicitRandomizationInTitle)) {
     designRank = 1;
     studyTypeLabel = '無作為化比較試験 (RCT)';
     designBasis = 'pubType:Randomized Controlled Trial';
