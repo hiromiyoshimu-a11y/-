@@ -822,7 +822,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       const url = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
 
       // MeSH 用語 & MajorTopic 抽出
-      const rawMeshList = citationObj.MeshHeadingList?.MeshHeading;
+      const rawMeshList = medline.MeshHeadingList?.MeshHeading;
       const meshArr = Array.isArray(rawMeshList) ? rawMeshList : (rawMeshList ? [rawMeshList] : []);
       const meshTerms = [];
       const majorMeshTerms = [];

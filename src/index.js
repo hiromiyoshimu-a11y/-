@@ -22,9 +22,8 @@ async function main() {
     // 1. PubMedより論文データ取得
     const rawPapers = await fetchCatheterAblationPapers(daysPast, maxResults);
     
-    if (rawPapers.length === 0) {
-      console.log('該当する論文は見つかりませんでした。処理を終了します。');
-      return;
+    if (rawPapers.length < 300) {
+      throw new Error(`取得論文数が異常に少ないため中断します (${rawPapers.length}件)。既存データの消失を防止しました。`);
     }
 
     // 2. 抄録の日本語要約処理
