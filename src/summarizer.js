@@ -312,7 +312,7 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 - Background and aimsがまとめられている抄録は【背景と目的】、Methods and resultsがまとめられている抄録は【方法と結論】とすること。
 - 「〜です」「〜ます」「〜でした」「〜されます」などの丁寧語表現は1文字も絶対に使用禁止！【体言止め】または常体（〜である/〜であった/〜を認めた）のみ。
 - 「および関連性：」「臨床試験登録：」などの見出し断片や、「にに割り付けた」などの助詞重複、空の「」や【】を絶対に出力しないこと。
-- 【必須訳語】isolation＝隔離（例: SVC isolation＝上大静脈隔離/SVC隔離、決して「摘出」にしない）、ablation＝アブレーション、cardioversion＝電気的除細動。
+- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅、lead＝リード、aspiration（疣贅）＝吸引。P<0.05等の不等号・記号は原文どおり保持すること。
 - 【結論】は最も主要な臨床成果・統計的結論を1文でズバリ提示すること。資金提供情報や治験番号、研究の限界は除外。
 
 【出力フォーマット (合計10行以内・簡潔要約)】:
@@ -568,6 +568,20 @@ export function cleanSummaryArtifacts(text) {
        .replace(/上大静脈\s*摘出術?/g, '上大静脈隔離')
        .replace(/SVC\s*分離/g, 'SVC隔離')
        .replace(/上大静脈\s*\(?SVC\)?\s*の?\s*分離/g, '上大静脈 (SVC) の隔離')
+       .replace(/完全な電気的絶縁/g, '完全な電気的隔離')
+       .replace(/電気的絶縁/g, '電気的隔離')
+       .replace(/電気的?ディオバージョン/g, 'カルディオバージョン')
+       .replace(/副鼻腔周期/g, '洞周期')
+       .replace(/植物の吸引/g, '疣贅の吸引')
+       .replace(/鉛関連腫瘤/g, 'リード関連腫瘤')
+       .replace(/完全誤嚥/g, '完全吸引')
+       .replace(/近づきる/g, '近づける')
+       .replace(/横隔神経の気絶/g, '横隔神経スタニング')
+       .replace(/気絶(?=[はがをにで、。])/g, 'スタニング')
+       .replace(/抜歯(?=(?:戦略|手術|術|後|前|群|例|を|に|が|は|で|から|にお|への|適応|率|の|中))/g, '抜去')
+       .replace(/完全な抜歯/g, '完全な抜去')
+       .replace(/(リード[^。\n]{0,12})抜歯/g, '$1抜去')
+       .replace(/\bP\s*(0\.\d+)\b/g, 'P < $1')
        .replace(/にに/g, 'に')
        .replace(/ておりる/g, 'ている')
        .replace(/てありる/g, 'てある')
@@ -635,14 +649,16 @@ export function isSummaryComplete(text) {
   // 結果・結論が実質1文のみで極端に短いもの（例: タイトル言い換えのみ）
   const lines = s.split('\n').map(l => l.trim()).filter(Boolean);
   if (lines.length === 1 && s.length < 75) return false;
-  // 名詞句だけの断片文・接続詞のみのセクション（例: "【背景】経静脈的リード抜去術（TLE）。", "【方法】そして"）
+  // 名詞句だけの断片文・接続詞のみ・助詞始まりのセクション（例: "【背景】経静脈的リード抜去術（TLE）。", "LOOP試験の事後解析。", "後90日以内に…", "【方法】そして"）
   for (const line of lines) {
     const sections = line.split(/(?=【(?:背景|背景と目的|目的|方法|方法と結論|結果|結論)】)/);
     for (const sec of sections) {
       const body = sec.replace(/^【[^】]+】\s*/, '').replace(/[。.]\s*$/, '').trim();
       if (!body) continue;
       if (/^(?:そして|しかし|また|なお|そのため|したがって|一方で|ただし)$/.test(body)) return false;
-      if (body.length < 18 && !/(?:る|た|だ|ない|いる|ある|れる|られる|せる|させる|できる|可能|示唆|検討|評価|比較|解析|報告|確認|改善|低下|増加|減少|達成)$/.test(body)) {
+      if (/^(?:後\d+|前\d+|に|で|を|が|は|と|へ|より|から)/.test(body)) return false;
+      if (body.length < 24 && /の(?:事後|サブ|追加)?(?:解析|検討|評価|比較)$/.test(body)) return false;
+      if (body.length < 18 && !/(?:る|た|だ|ない|いる|ある|れる|られる|せる|させる|できる|可能|示唆)$/.test(body)) {
         return false;
       }
     }
@@ -745,12 +761,17 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     return String(b.pmid || '').localeCompare(String(a.pmid || ''));
   });
 
-  const newestQuota = Math.ceil(MAX_REGEN_PER_RUN * 0.7);
+  // 新着・直近50% ＋ 中間層25% ＋ 最古層25% の3層ローテーションキューで全層を有限回で解消
+  const newestQuota = Math.ceil(MAX_REGEN_PER_RUN * 0.5);
   const newestSlice = pendingCandidates.slice(0, newestQuota);
   const remainder = pendingCandidates.slice(newestQuota);
-  const oldestQuota = MAX_REGEN_PER_RUN - newestSlice.length;
+  const oldestQuota = Math.floor(MAX_REGEN_PER_RUN * 0.25);
   const oldestSlice = remainder.slice(-oldestQuota).reverse();
-  const batchQueue = [...newestSlice, ...oldestSlice];
+  const midPool = remainder.slice(0, Math.max(0, remainder.length - oldestSlice.length));
+  const middleQuota = Math.max(0, MAX_REGEN_PER_RUN - newestSlice.length - oldestSlice.length);
+  const midStart = Math.max(0, Math.floor((midPool.length - middleQuota) / 2));
+  const middleSlice = midPool.slice(midStart, midStart + middleQuota);
+  const batchQueue = [...newestSlice, ...middleSlice, ...oldestSlice];
 
   let processedCount = 0;
   let successCount = 0;

@@ -5,6 +5,7 @@ import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevanc
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, isSummaryComplete, isTitleComplete } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings } from '../src/paperDisplayUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -423,4 +424,38 @@ test('Phase 12: Contact Index N=10, Conduction N=1323, SVC abstractJa, noun-phra
 
   assert.equal(hasPaperAbstract({ abstract: 'gov registration: NCT07014423.' }), false);
   assert.match(String(papersData.latestSyncInfo?.message || ''), /新着論文 \d+件 を収集しました（うち要約完了 \d+件）/);
+});
+
+test('Phase 13: MAP-PFA display label, DOI deep link after PMID assignment, JAMA headings, noun fragments, and glossary', () => {
+  const mapPfa = getPaperOrFail('42615914');
+  assert.equal(getSummaryDisplayLabel(mapPfa), '抄録待ち');
+
+  const contactIndexWithNewPmid = [{ pmid: '49999999', doi: '10.1002/joa3.70545', title: 'Contact Index' }];
+  const foundByOldDoiLink = findPaperByUrlParam(contactIndexWithNewPmid, 'doi_10.1002_joa3.70545');
+  assert.equal(foundByOldDoiLink?.pmid, '49999999');
+
+  const jamaNorm = normalizeAbstractHeadings('重要: 背景文。\n設計・設定・参加者: 対象文。\nMETHODS: 方法文。\n結論と関連性: 結論文。');
+  assert.ok(jamaNorm.includes('【重要】'));
+  assert.ok(jamaNorm.includes('【設計・設定・参加者】'));
+  assert.ok(jamaNorm.includes('【方法】'));
+  assert.ok(jamaNorm.includes('【結論と関連性】'));
+
+  const smartbeats = getPaperOrFail('42234449');
+  const smartHeadings = normalizeAbstractHeadings(smartbeats.abstractJa);
+  assert.ok(smartHeadings.includes('【背景】'));
+  assert.ok(smartHeadings.includes('【結論】') || smartHeadings.includes('【結論と関連性】'));
+
+  assert.equal(isSummaryComplete('【背景】LOOP試験の事後解析。\n【方法】検討した。\n【結論】有効。'), false);
+  assert.equal(isSummaryComplete('【結果】後90日以内に再発した。\n【結論】有効。'), false);
+
+  assert.equal(cleanSummaryArtifacts('電気的ディオバージョンと完全な電気的絶縁と副鼻腔周期と植物の吸引と鉛関連腫瘤と完全誤嚥と近づきる、P0.05。'), 'カルディオバージョンと完全な電気的隔離と洞周期と疣贅の吸引とリード関連腫瘤と完全吸引と近づける、P < 0.05。');
+  assert.equal(cleanSummaryArtifacts('完全な抜歯率は94%で抜歯適応がある。'), '完全な抜去率は94%で抜去適応がある。');
+
+  const badPatterns = [/抜歯/, /電気的ディオバージョン/, /気絶/, /副鼻腔周期/, /植物の吸引/, /鉛関連腫瘤/, /完全誤嚥/, /近づきる/, /電気的絶縁/, /\bP0\.\d+/];
+  for (const p of papersData.papers || []) {
+    const txt = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    for (const re of badPatterns) {
+      assert.equal(re.test(txt), false, `Mistranslation ${re} remains in PMID ${p.pmid}`);
+    }
+  }
 });
