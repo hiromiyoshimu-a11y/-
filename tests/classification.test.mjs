@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings } from '../src/paperDisplayUtils.js';
 
@@ -327,7 +327,7 @@ test('Summary quality guards: parentheticals, typos, fragments, and mixed-langua
 
   for (const p of papersData.papers || []) {
     if (p.summaryJa) {
-      assert.equal(isSummaryComplete(p.summaryJa), true, `Broken summaryJa remains for PMID ${p.pmid}`);
+      assert.equal(isSummaryComplete(p.summaryJa, p.abstract), true, `Broken summaryJa remains for PMID ${p.pmid}`);
     }
     if (p.titleJa) {
       assert.equal(isTitleComplete(p.titleJa), true, `Broken titleJa remains for PMID ${p.pmid}`);
@@ -522,8 +522,57 @@ test('Phase 15: predicate-less fragments, foreign words, repeat clauses, inline 
 
   for (const p of papersData.papers || []) {
     assert.equal(/\(\s*=\s*/.test(p.abstract || ''), false, `Missing char in abstract for PMID ${p.pmid}`);
-    assert.equal(/\(\s*=\s*0\./.test(p.abstractJa || ''), false, `Missing char in abstractJa for PMID ${p.pmid}`);
+    assert.equal(/[;,(]\s*=\s*\.?\d/.test(p.abstractJa || ''), false, `Missing char in abstractJa for PMID ${p.pmid}`);
     assert.equal(/\bvoz\b/i.test(p.summaryJa || ''), false, `Portuguese voz remains in PMID ${p.pmid}`);
     assert.equal(/SVC\s*絶縁|耐久性のある絶縁/.test(`${p.titleJa || ''}${p.summaryJa || ''}${p.abstractJa || ''}`), false, `SVC絶縁 remains in PMID ${p.pmid}`);
+  }
+});
+
+test('Phase 16: relaxed repeat guard, abstractJa invalidation, unlimited predicate/results guard, numeric cross-check, ULYSSES 986, MAUDE design', () => {
+  // 1. Repeat guard allows natural medical term repeats (主要評価項目) but rejects 12+ char clause duplicates
+  const validMedicalTermRepeat = '【背景】主要評価項目の改善を目的に検討した。\n【方法】患者353例を対象に主要評価項目と副次評価項目を評価した。\n【結果】主要評価項目の発生率は7.8%対9.2%であった（HR 0.76）。\n【結論】有意差を認めなかった。';
+  assert.equal(isSummaryComplete(validMedicalTermRepeat), true);
+  const badClauseRepeat = '【背景】この手法の予測精度は限られていることが実証されており、この手法の予測精度は限られている。\n【方法】100例を解析した。\n【結果】成功率は80%であった。\n【結論】有効であった。';
+  assert.equal(isSummaryComplete(badClauseRepeat), false);
+
+  // 2. abstractJa invalidation on abstract change, "; =", PMC metadata, untranslated English chunks
+  assert.equal(shouldInvalidateAbstractJa({ abstract: 'Old abstract text', abstractJa: '旧日本語抄録である。' }, 'New updated abstract text'), true);
+  assert.equal(shouldInvalidateAbstractJa({ abstract: 'Same text', abstractJa: '結果は有意であった（; =0.02）。' }, 'Same text'), true);
+  assert.equal(shouldInvalidateAbstractJa({ abstract: 'Same text', abstractJa: 'pmc-status 著者一覧' }, 'Same text'), true);
+  assert.equal(shouldInvalidateAbstractJa({ abstract: 'Same text', abstractJa: '日本語文 reduced nonprocedural bleeding and was noninferior to oral anticoagulation である。' }, 'Same text'), true);
+  assert.equal(shouldInvalidateAbstractJa({ abstract: 'Same text', abstractJa: '背景：正常な日本語抄録である（P = 0.02）。' }, 'Same text'), false);
+  assert.equal(isAbstractJaValid('正常な抄録（<1年フォローアップ、P = 0.02）。'), true);
+
+  // 3. Unlimited-length predicate-less fragments & missing 【結果】 / zero digits in 【結果】
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】卵母細胞スクリーニングと組織レベルの計算モデルシミュレーションを実施。\n【結果】31%抑制した。\n【結論】有効であった。'), false);
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】連続53人の患者を対象とした後ろ向き単一施設シリーズ。\n【結果】達成率は100%であった。\n【結論】安全であった。'), false);
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法と結論】2170例を解析した。\n【結論】有効であった。'), false);
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】50例を解析した。\n【結果】ベースライン特性は同等であった。\n【結論】安全であった。', '50 patients were analyzed and 92% achieved success.'), false);
+
+  // 4. Numeric cross-check catches hallucinated P=0.46 (CMR GUIDE) while accepting real numbers
+  const cmr = getPaperOrFail('42663169');
+  const badCmrSummary = '【背景】心筋瘢痕を有する患者のICD植込みを検討した。\n【方法】患者353例を無作為割付けした。\n【結果】発生率はICD群7.8%、対照群9.2%で有意差はなかった（HR 0.76、P=0.46）。\n【結論】主要複合評価項目を減少しなかった。';
+  assert.equal(validateSummaryNumbersAgainstAbstract(badCmrSummary, cmr.abstract).ok, false);
+  assert.equal(isSummaryComplete(badCmrSummary, cmr.abstract), false);
+  const goodCmrSummary = '【背景】心筋瘢痕を有する患者のICD植込みを検討した。\n【方法】患者353例を無作為割付けした。\n【結果】発生率はICD群7.8%、対照群9.2%で有意差はなかった（HR 0.76）。\n【結論】主要複合評価項目を減少しなかった。';
+  assert.equal(validateSummaryNumbersAgainstAbstract(goodCmrSummary, cmr.abstract).ok, true);
+  assert.equal(isSummaryComplete(goodCmrSummary, cmr.abstract), true);
+
+  // 5. ULYSSES total N=986 (not intervention arm 496) & MAUDE 42537974 not prospective
+  const ulysses = getPaperOrFail('41979041');
+  assert.equal(ulysses.sampleSize, 986);
+
+  const maude = getPaperOrFail('42537974');
+  assert.notEqual(maude.studyTypeLabel, '前向き研究 (Prospective)');
+  assert.equal(maude.studyTypeLabel, '観察研究・その他');
+  assert.equal(maude.designBasis, 'text:database/pharmacovigilance');
+
+  // 6. Dataset-wide checks: 0 failed, 0 PMC metadata in abstractJa, all ok summaries pass with abstract cross-check
+  for (const p of papersData.papers || []) {
+    assert.notEqual(p.summaryStatus, 'failed', `Unexpected failed status for PMID ${p.pmid}`);
+    assert.equal(/pmc-status|orcid\.org|AcademicSubjects/i.test(p.abstractJa || ''), false, `PMC metadata remains in abstractJa for PMID ${p.pmid}`);
+    if (p.summaryStatus === 'ok' && p.summaryJa) {
+      assert.equal(isSummaryComplete(p.summaryJa, p.abstract), true, `Phase 16 guard failed for ok PMID ${p.pmid}`);
+    }
   }
 });

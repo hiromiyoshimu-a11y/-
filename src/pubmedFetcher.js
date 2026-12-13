@@ -219,7 +219,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\b(?:we\\s+analyzed|we\\s+analysed|analyzed|analysed)\\s+(?:all\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bamong\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,4}?(?:physicians|respondents|clinicians|electrophysiologists)[^.;]{0,40}\\bresponded\\b`, 'gi'),
-    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}(?!\\s+were\\s+(?:assigned|allocated|randomized)\\s+to\\s+(?:the\\s+)?[a-z0-9-]+\\s+(?:group|arm)\\b)`, 'gi'),
+    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}(?!\\s+were\\s+(?:assigned|allocated|randomi[sz]ed)\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
     new RegExp(`\\bcohort\\s+study\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bmeta-analysis\\s+of\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b`, 'gi')
   ];
@@ -243,9 +243,9 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
   // 2. 次優先（Tier 2）：登録数・ランダム化総数（群別「to the X group」を除外、英語数詞にも対応）
   const randomizedPriorityRegexes = [
     new RegExp(`\\bof\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:enrolled\\s+|randomi[sz]ed\\s+|included\\s+)?(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
-    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+were\\s+(?:randomi[sz]ed|randomly\\s+(?:assigned|allocated))(?!\\s+to\\s+(?:the\\s+)?[a-z0-9-]+\\s+(?:group|arm)\\b)`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+were\\s+(?:randomi[sz]ed|randomly\\s+(?:assigned|allocated))(?!\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
     new RegExp(`\\b(?:patients|participants|subjects|individuals)\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)(?:\\s+were\\s+randomi[sz]ed)?`, 'gi'),
-    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}(?:\\s*\\([^)]{1,50}\\)|\\s+[^.;]{1,160})?\\s+(?:were\\s+(?:randomized|randomised|assigned|randomly\\s+assigned|randomly\\s+allocated|enrolled)(?!\\s+to\\s+(?:the\\s+)?[a-z0-9-]+\\s+(?:group|arm)\\b)|underwent)\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}(?:\\s*\\([^)]{1,50}\\)|\\s+[^.;]{1,160})?\\s+(?:were\\s+(?:randomized|randomised|assigned|randomly\\s+assigned|randomly\\s+allocated|enrolled)(?!\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)|underwent)\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+consecutive\\s+(?:[a-z-]+\\s+){0,2}?(?:${SUBJECT_NOUN}|young\\s+adults)\\b`, 'gi'),
     new RegExp(`\\b(?:total\\s+of|including|involving|comprising|enrolled|randomized|randomised|included)\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s*\\)`, 'gi')
@@ -454,15 +454,22 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     designRank = 2.5;
     studyTypeLabel = '臨床試験（単群等）';
     designBasis = 'text:single-arm/first-in-human';
-  } else if (
-    lowerTitle.includes('prospective') ||
-    lowerAbs.includes('prospective study') ||
-    lowerAbs.includes('prospectively enrolled') ||
-    lowerAbs.includes('prospective registry')
-  ) {
-    designRank = 2;
-    studyTypeLabel = '前向き研究 (Prospective)';
-    designBasis = 'text:prospective';
+  } else if (/\b(?:maude|faers|manufacturer\s+and\s+user\s+facility\s+device\s+experience|fda\s+adverse\s+event\s+reporting)\b/i.test(`${lowerTitle} ${lowerAbs}`)) {
+    designRank = 3;
+    studyTypeLabel = '観察研究・その他';
+    designBasis = 'text:database/pharmacovigilance';
+  } else {
+    const absBeforeConclusion = lowerAbs.split(/\bconclusions?(?:\s+and\s+relevance)?\s*:/i)[0] || lowerAbs;
+    if (
+      lowerTitle.includes('prospective') ||
+      absBeforeConclusion.includes('prospective study') ||
+      absBeforeConclusion.includes('prospectively enrolled') ||
+      absBeforeConclusion.includes('prospective registry')
+    ) {
+      designRank = 2;
+      studyTypeLabel = '前向き研究 (Prospective)';
+      designBasis = 'text:prospective';
+    }
   }
 
   const { sampleSize, sampleUnit, sampleSizeConfidence, sampleSizeBasis } = extractSampleSize(title, abs, {

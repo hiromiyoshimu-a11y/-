@@ -308,11 +308,11 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 
 【文字数・長さの厳格ルール】
 - 全体で【合計10行以内（約300文字程度）】に必ず凝縮すること！ダラダラとした長文の直訳や、詳細な背景・試験プロトコルの長文列挙は絶対禁止。
-- 各項目（【背景】【方法】【結果】【結論】※抄録の構成に応じて【背景と目的】【方法と結論】）はそれぞれ【1〜2文（各60〜90文字以内）】の短文ポイントでまとめること。
-- Background and aimsがまとめられている抄録は【背景と目的】、Methods and resultsがまとめられている抄録は【方法と結論】とすること。
-- 「〜です」「〜ます」「〜でした」「〜されます」などの丁寧語表現は1文字も絶対に使用禁止！【体言止め】または常体（〜である/〜であった/〜を認めた）のみ。
+- 各項目（【背景】【方法】【結果】【結論】※抄録がBackground and aimsで統合されている場合のみ【背景と目的】可）はそれぞれ【1〜2文（各60〜90文字以内）】の短文ポイントでまとめること。【結果】セクションは絶対に省略せず、【方法と結論】のような統合見出しも使わないこと。
+- 「〜です」「〜ます」「〜でした」「〜されます」などの丁寧語表現は1文字も絶対に使用禁止！また、体言止め（名詞・サ変名詞終わり：「〜を実施」「〜の解析」「〜の解明」「〜シリーズ」「〜に登録」等）も禁止し、すべての文を必ず常体の述語（〜である。/〜であった。/〜した。/〜を示した。/〜を認めた。）で完結させること。
 - 「および関連性：」「臨床試験登録：」などの見出し断片や、「にに割り付けた」などの助詞重複、空の「」や【】を絶対に出力しないこと。
 - 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号は原文どおり保持すること。
+- 【数値厳守】【結果】には必ず英語抄録に記載された実際の転帰数値（%、P値、HR/OR、症例数など）を含めること。英語抄録に存在しない数値（特にP値や%）を推測・捏造して記載することは絶対禁止！
 - 【結論】は最も主要な臨床成果・統計的結論を1文でズバリ提示すること。資金提供情報や治験番号、研究の限界は除外。
 
 【出力フォーマット (合計10行以内・簡潔要約)】:
@@ -330,8 +330,8 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
         // AIによる二重校閲（文法崩れ・助詞の重複・資金提供文言のセルフチェック）
         try {
           const proofreadPrompt = `あなたは医学日本語の厳格な校閲担当者です。
-以下の臨床要約を点検し、文法崩れ（「〜ませんでしたであった」等）、助詞の重複（「〜をを」「〜でを」等）、動詞の誤変換（「〜しる」等）、丁寧語（です・ます）の残り、または【結論】に資金提供情報や治験番号が含まれていれば、自然で美しい医学常体（〜である / 〜であった / 〜を認めた / 〜の比較など）に修正してください。
-各行の見出し（【背景】【背景と目的】【方法と結論】【方法】【結果】【結論】）はそのまま維持し、修正後の要約テキストのみを出力してください。
+以下の臨床要約を点検し、文法崩れ（「〜ませんでしたであった」等）、助詞の重複（「〜をを」「〜でを」等）、動詞の誤変換（「〜しる」等）、丁寧語（です・ます）の残り、体言止め・名詞終わりの断片文、または【結論】に資金提供情報や治験番号が含まれていれば、すべての文を自然で完結した医学常体（〜である。 / 〜であった。 / 〜した。 / 〜を認めた。）に修正してください。
+各行の見出し（【背景】【背景と目的】【方法】【結果】【結論】）はそのまま維持し、原文にない数値は追加せず、修正後の要約テキストのみを出力してください。
 
 【対象要約】:
 ${text}`;
@@ -638,9 +638,72 @@ export function isTitleComplete(titleJa) {
 }
 
 /**
- * 要約文が途中で切れておらず、語尾崩れや英語断片・定型挿入・定型プレースホルダがないかを判定
+ * 英語抄録の数値集合を抽出する（カンマ除去・先頭ドット正規化）
  */
-export function isSummaryComplete(text) {
+function extractNumbersFromAbstract(abstract) {
+  const nums = [];
+  const str = String(abstract || '').replace(/(\d),(\d{3})/g, '$1$2');
+  for (const m of str.matchAll(/(?<!\d)(\d+(?:\.\d+)?|\.\d+)(?!\d)/g)) {
+    const v = parseFloat(m[1]);
+    if (!isNaN(v)) nums.push(v);
+  }
+  return nums;
+}
+
+/**
+ * 要約中の主要数値（P値・HR/OR/RR・%）が英語抄録に存在するかを照合する
+ * 許容誤差:
+ * - P値: ±0.0051（小数第3位の四捨五入・不等号丸めを許容）
+ * - HR/OR/RR: ±0.011（小数第2位の四捨五入を許容）
+ * - %: 整数表記は ±0.55、小数表記は ±0.11（および比率 0.xx → xx% 換算を許容）
+ */
+export function validateSummaryNumbersAgainstAbstract(summaryJa, abstract) {
+  const s = String(summaryJa || '');
+  const abs = String(abstract || '');
+  if (!s || !abs || abs.length < 80) return { ok: true, mismatches: [] };
+  const absNums = extractNumbersFromAbstract(abs);
+  if (absNums.length === 0) return { ok: true, mismatches: [] };
+
+  const mismatches = [];
+  for (const m of s.matchAll(/[Pp]\s*[=<>≤≥]\s*(0?\.\d+)/g)) {
+    const v = parseFloat(m[1]);
+    if (isNaN(v)) continue;
+    const found = absNums.some(n => Math.abs(n - v) <= 0.0051);
+    if (!found) mismatches.push(`P=${m[1]}`);
+  }
+  for (const m of s.matchAll(/(?:HR|OR|RR|aHR|aOR)\s*[:：=]?\s*(\d+\.\d+)/g)) {
+    const v = parseFloat(m[1]);
+    if (isNaN(v)) continue;
+    const found = absNums.some(n => Math.abs(n - v) <= 0.011);
+    if (!found) mismatches.push(m[0]);
+  }
+  for (const m of s.matchAll(/(\d+(?:\.\d+)?)\s*[%％]/g)) {
+    const v = parseFloat(m[1]);
+    if (isNaN(v)) continue;
+    const isInt = !m[1].includes('.');
+    const tol = isInt ? 0.55 : 0.11;
+    const found = absNums.some(n => Math.abs(n - v) <= tol || Math.abs(n * 100 - v) <= tol);
+    if (!found) mismatches.push(`${m[1]}%`);
+  }
+  return { ok: mismatches.length === 0, mismatches };
+}
+
+/**
+ * 抄録全訳 (abstractJa) に文字脱落・PMC書誌情報混入・未訳英文チャンクがないかを判定する
+ */
+export function isAbstractJaValid(abstractJa) {
+  const s = String(abstractJa || '').trim();
+  if (!s || s.includes('抄録なし') || s.includes('Abstract not available')) return false;
+  if (/(?:[;,(]\s*=\s*\.?\d)/.test(s)) return false;
+  if (/(?:pmc-status|orcid\.org|AcademicSubjects|Published by Oxford University Press|All rights reserved\. For commercial re-use|Electronic address:|Correspondence:|Author contributions:)/i.test(s)) return false;
+  if (/[\u3040-\u9faf]/.test(s) && /[A-Za-z]{4,}(?:\s+[A-Za-z]{2,}){6,}/.test(s)) return false;
+  return true;
+}
+
+/**
+ * 要約文が途中で切れておらず、語尾崩れ・英語断片・定型挿入・結果欠落・数値捏造がないかを判定
+ */
+export function isSummaryComplete(text, abstract = '') {
   const s = String(text || '').trim();
   if (!s || s.length < 15) return false;
   // ボイラープレート・弱いプレースホルダ
@@ -662,11 +725,13 @@ export function isSummaryComplete(text) {
     const q3 = parseFloat(iqrMatch[3]);
     if (!isNaN(med) && !isNaN(q1) && !isNaN(q3) && (med < q1 || med > q3)) return false;
   }
-  // 同一文・同一節（8文字以上の連続句）の重複チェック
+  // 同一文の再掲・節レベル（12文字以上かつひらがな2文字以上を含む連続節）の重複チェック
+  // 医学用語・試験名・評価項目名（主要評価項目、パルスフィールドアブレーション等）の自然な繰り返しは正常として除外
   const sents = s.split(/[。\n]+/).map(x => x.replace(/^【[^】]+】\s*/, '').trim()).filter(x => x.length >= 12);
   if (new Set(sents).size < sents.length) return false;
   for (const sent of sents) {
-    if (/([\u3040-\u9fafー]{6,})[^\n]*\1/.test(sent)) return false;
+    const rep = sent.match(/([\u3040-\u9fafー]{12,})[^\n]*\1/);
+    if (rep && (rep[1].match(/[ぁ-ん]/g) || []).length >= 2) return false;
   }
   // (a) 日本語外スクリプト（ハングル等）および日本語文中の非医学小文字外国語（ポルトガル語 "voz" 等）混入
   if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(s)) return false;
@@ -682,8 +747,8 @@ export function isSummaryComplete(text) {
   }
   // (b) 語尾誤り・助詞重複・見出し断片・同一語連続重複・誤訳パターン
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
-  if (/(?:をの|にに|はは|がが|でで)|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]/.test(s)) return false;
-  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ/.test(s)) return false;
+  if (/(?:をの|にに|はは|がが|でで)|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]|設計、設定、および参加者\s*[:：]/.test(s)) return false;
+  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正/.test(s)) return false;
   // (c) 英語断片混入・英字途中切断（例: "ブランキングpe", "OBJECTI"）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
   if (/[ぁ-んァ-ヶ一-龥][a-z]{1,4}(?=[のはをがにでと、。\s]|$)/m.test(s)) return false;
@@ -694,29 +759,53 @@ export function isSummaryComplete(text) {
   // 結果・結論が実質1文のみで極端に短いもの（例: タイトル言い換えのみ）
   const lines = s.split('\n').map(l => l.trim()).filter(Boolean);
   if (lines.length === 1 && s.length < 75) return false;
-  // 名詞句だけの断片文・括弧名詞句のみ・主語のない短文・接続詞のみ・助詞始まりの文（各セクション内の全文をチェック）
-  const NOUN_END_NO_PREDICATE_RE = /(?:をメタ解析|ランダム化比較試験|文献的考察|で割付|前向きに比較|の研究|の解析|の検討|の評価|の比較|症例報告|系統的レビュー)$/;
-  const PREDICATE_END_RE = /(?:る|た|だ|ない|ます|です|いる|ある|れる|られる|せる|させる|できる|可能|示唆|示す|認める|認めた|示した|行った|行う|検討した|評価した|比較した|解析した|報告した|確認した)$/;
+  // 構造化要約では【結果】セクション必須・かつ抄録に数値がある場合は【結果】に数値が1つ以上必要
+  if (/【(?:背景|背景と目的|方法|結論)】/.test(s)) {
+    const resMatch = s.match(/【結果】([\s\S]*?)(?=【|$)/);
+    if (!resMatch || !resMatch[1].trim()) return false;
+    const absHasDigits = !abstract || /\d/.test(abstract);
+    if (absHasDigits && !/\d/.test(resMatch[1])) return false;
+  }
+  // 英語抄録との数値整合チェック（抄録にないP値・HR/OR・%を検出）
+  if (abstract && abstract.length >= 80) {
+    const numCheck = validateSummaryNumbersAgainstAbstract(s, abstract);
+    if (!numCheck.ok) return false;
+  }
+  // 名詞句だけの断片文・括弧名詞句のみ・主語のない短文・接続詞のみ・助詞始まりの文（文字数制限なしで全セクション・全サブ文をチェック）
+  const NOUN_END_NO_PREDICATE_RE = /(?:を実施|を評価|を比較|を検討|を解析|を検証|を報告|を調査|を観察|を解明|を抑制|を登録|に登録|をメタ解析|ランダム化比較試験|文献的考察|で割付|前向きに比較|の研究|の解析|の検討|の評価|の比較|の解明|症例報告|系統的レビュー|シリーズ|プロトコル)$/;
+  const PREDICATE_END_RE = /(?:る|た|だ|ない|ます|です|い|す|ず|う|く|ぐ|ぶ|む|ぬ)$/;
   for (const line of lines) {
     const sections = line.split(/(?=【(?:背景|背景と目的|目的|方法|方法と結論|結果|結論)】)/);
     for (const sec of sections) {
       const secBody = sec.replace(/^【[^】]+】\s*/, '').trim();
       if (!secBody) continue;
       const subSents = secBody.split(/[。]+/).map(x => x.trim()).filter(Boolean);
-      for (const body of subSents) {
-        if (/^(?:そして|しかし|また|なお|そのため|したがって|一方で|ただし)$/.test(body)) return false;
-        if (/^(?:後\d+|前\d+|に|で|を|が|は|と|へ|より|から)/.test(body)) return false;
-        if (/^[（(][^）)]+[）)]$/.test(body)) return false;
-        if (/^患者も含めた$/.test(body)) return false;
+      for (const rawBody of subSents) {
+        if (/^(?:そして|しかし|また|なお|そのため|したがって|一方で|ただし)$/.test(rawBody)) return false;
+        if (/^(?:後\d+|前\d+|に|で|を|が|は|と|へ|より|から)/.test(rawBody)) return false;
+        if (/^[（(][^）)]+[）)]$/.test(rawBody)) return false;
+        if (/^患者も含めた$/.test(rawBody)) return false;
+        const body = rawBody.replace(/(?:\s*[（(][^）)\n]+[）)])+$/g, '').trim();
+        if (!body) return false;
         if (NOUN_END_NO_PREDICATE_RE.test(body)) return false;
-        if (body.length < 24 && /の(?:事後|サブ|追加)?(?:解析|検討|評価|比較)$/.test(body)) return false;
-        if (body.length < 22 && !PREDICATE_END_RE.test(body)) {
-          return false;
-        }
+        if (!PREDICATE_END_RE.test(body)) return false;
       }
     }
   }
   return true;
+}
+
+/**
+ * 英語抄録の変更や既存abstractJaの欠陥（文字脱落・PMC書誌情報混入・未訳英文）に基づき
+ * abstractJaを無効化して再翻訳すべきかを判定する
+ */
+export function shouldInvalidateAbstractJa(cachedPaper, currentAbstract) {
+  if (!cachedPaper || !cachedPaper.abstractJa) return true;
+  if (!isAbstractJaValid(cachedPaper.abstractJa)) return true;
+  const prevAbs = String(cachedPaper.abstract || '').trim();
+  const curAbs = String(currentAbstract || '').trim();
+  if (prevAbs && curAbs && prevAbs !== curAbs) return true;
+  return false;
 }
 
 /**
@@ -744,17 +833,19 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
   const MAX_REGEN_PER_RUN = parseInt(process.env.MAX_REGEN_PER_RUN || '100', 10);
   const MAX_GUARD_RETRIES = 3;
   const pendingCandidates = [];
+  let retranslatedAbstractCount = 0;
 
   for (let i = 0; i < papers.length; i++) {
     const paper = papers[i];
     const pmidStr = String(paper.pmid);
     const cached = cachedPaperMap.get(pmidStr);
     const prevRetry = cached?.summaryRetryCount || 0;
+    const needRetranslateAbs = hasPaperAbstract(paper) && shouldInvalidateAbstractJa(cached, paper.abstract);
 
-    // キャッシュに完全な要約がある場合は再利用
+    // キャッシュに完全な要約がある場合は再利用（ただし英語抄録が変更またはabstractJa欠陥ならabstractJaのみ再翻訳）
     if (cached && cached.titleJa && cached.summaryJa && cached.abstractJa) {
       const cleanedCached = cleanSummaryArtifacts(cached.summaryJa);
-      const isDummySummary = !isSummaryComplete(cleanedCached) || (
+      const isDummySummary = !isSummaryComplete(cleanedCached, paper.abstract) || (
         cleanedCached.includes('PubMed抄録未掲載') ||
         cleanedCached.includes('詳細数値はPubMed原文を参照') ||
         cleanedCached.includes('検証結果は原文を参照') ||
@@ -764,7 +855,12 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
         paper.titleJa = isTitleComplete(cached.titleJa) ? cleanSummaryArtifacts(cached.titleJa) : await translateTitle(paper.title);
         paper.summaryJa = cleanedCached;
         paper.summaryStatus = 'ok';
-        paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa);
+        if (needRetranslateAbs) {
+          paper.abstractJa = cleanSummaryArtifacts(await translateAbstractFull(paper.abstract));
+          retranslatedAbstractCount++;
+        } else {
+          paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa);
+        }
         continue;
       }
     }
@@ -777,15 +873,18 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     if (!hasPaperAbstract(paper)) {
       paper.summaryJa = '';
       paper.summaryStatus = 'pending';
-      paper.abstractJa = (cached && cached.abstractJa && !cached.abstractJa.includes('抄録なし'))
+      paper.abstractJa = (cached && isAbstractJaValid(cached.abstractJa))
         ? cleanSummaryArtifacts(cached.abstractJa)
         : '抄録なし (Abstract not available)';
       continue;
     }
 
-    paper.abstractJa = (cached && cached.abstractJa && !cached.abstractJa.includes('抄録なし'))
-      ? cleanSummaryArtifacts(cached.abstractJa)
-      : await translateAbstractFull(paper.abstract);
+    if (needRetranslateAbs) {
+      paper.abstractJa = cleanSummaryArtifacts(await translateAbstractFull(paper.abstract));
+      retranslatedAbstractCount++;
+    } else {
+      paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa);
+    }
 
     // ガード不合格が上限回数に達したものは無限再試行せず確定
     if (cached?.summaryStatus === 'failed' || prevRetry >= MAX_GUARD_RETRIES) {
@@ -856,7 +955,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
 
     consecutiveApiErrors = 0;
     const cleanedSummary = cleanSummaryArtifacts(rawSummary);
-    if (isSummaryComplete(cleanedSummary)) {
+    if (isSummaryComplete(cleanedSummary, paper.abstract)) {
       paper.summaryJa = cleanedSummary;
       paper.summaryStatus = 'ok';
       paper.summaryFailReason = '';
@@ -880,11 +979,11 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
   }
 
   const remainingPendingWithAbs = papers.filter((p) => {
-    const isNoAbs = !p.abstract || p.abstract.includes('抄録なし') || p.abstract.includes('抄録準備中') || p.abstract.includes('Abstract not available');
-    return !isNoAbs && p.summaryStatus === 'pending' && !(p.summaryJa || '').trim();
+    return hasPaperAbstract(p) && p.summaryStatus === 'pending' && !(p.summaryJa || '').trim();
   }).length;
+  const successRatePct = processedCount > 0 ? ((successCount / processedCount) * 100).toFixed(1) : '0.0';
 
-  console.log(`[Summarizer] 要約サマリー: 処理=${processedCount}件, 成功=${successCount}件, APIエラー=${apiErrorCount}件, ガード不合格=${guardFailCount}件, 抄録あり再生成待ち残=${remainingPendingWithAbs}件`);
+  console.log(`[Summarizer] 要約サマリー: 処理=${processedCount}件, 成功=${successCount}件 (${successRatePct}%), APIエラー=${apiErrorCount}件, ガード不合格=${guardFailCount}件, abstractJa再翻訳=${retranslatedAbstractCount}件, 抄録あり再生成待ち残=${remainingPendingWithAbs}件`);
 
   return papers;
 }
