@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings } from '../src/paperDisplayUtils.js';
 
@@ -390,7 +390,7 @@ test('Phase 11: SMARTBEATS restored, sampleSize & sampleSizeBasis fixes, SVC ter
   assert.equal(smartRel.isRelevant, true);
 
   assert.equal(getPaperOrFail('42020833').sampleSize, 2);
-  assert.equal(getPaperOrFail('43144554').sampleSize, 50);
+  assert.equal(getPaperOrFail('43144554').sampleSize, 53);
   assert.equal(getPaperOrFail('41211931').sampleSize, 1284);
   assert.equal(getPaperOrFail('43132203').sampleSize, 1323);
   assert.equal(getPaperOrFail('42671687').sampleSize, 0);
@@ -574,5 +574,52 @@ test('Phase 16: relaxed repeat guard, abstractJa invalidation, unlimited predica
     if (p.summaryStatus === 'ok' && p.summaryJa) {
       assert.equal(isSummaryComplete(p.summaryJa, p.abstract), true, `Phase 16 guard failed for ok PMID ${p.pmid}`);
     }
+  }
+});
+
+test('Phase 17: sentence-boundary splitting, fixed heading map, post-translation number check, missing result numbers, CI order, 122-electrode LVA N=82', () => {
+  // 1. Sentence-boundary splitting never cuts mid-word (e.g., ROBINS-I)
+  const longText = `${'A'.repeat(795)} ROBINS-I was used to assess bias. Second sentence follows cleanly.`;
+  const chunks = splitTextAtSentenceBoundaries(longText, 800);
+  assert.ok(chunks.every(c => !c.endsWith('R') && !c.startsWith('OBINS-I')));
+  assert.ok(chunks.some(c => c.includes('ROBINS-I')));
+
+  // 2. Fixed heading mapping prevents "方法と結論" mistranslation
+  assert.equal(mapEnglishHeadingToJa('METHODS AND RESULTS'), '方法と結果');
+  assert.equal(mapEnglishHeadingToJa('METHODS'), '方法');
+  assert.equal(mapEnglishHeadingToJa('RESULTS'), '結果');
+  assert.equal(mapEnglishHeadingToJa('CONCLUSIONS'), '結論');
+  assert.equal(mapEnglishHeadingToJa('BACKGROUND AND AIMS'), '背景と目的');
+
+  // 3. Post-translation numeric check catches altered/dropped P-value (e.g., PROMOTE P<0.001 -> P<0.05)
+  const enPromote = 'Cumulative PPM implantation was higher (8.1% vs 16.9% vs 23.1%; P<0.001).';
+  assert.equal(validateTranslationNumbers(enPromote, '累積PPM植込み率は高かった（8.1% vs 16.9% vs 23.1%; P<0.05）。').ok, false);
+  assert.equal(validateTranslationNumbers(enPromote, '累積PPM植込み率は高かった（8.1% vs 16.9% vs 23.1%; P<0.001）。').ok, true);
+
+  // 4. Missing key result numbers detector catches baseline-only 【結果】 (ANDES / PROMOTE style)
+  const andes = getPaperOrFail('41139402');
+  const baselineOnlySummary = '【背景】LAAC後の最適な抗血栓治療は不明であった。\n【方法】非弁膜症性AF患者を対象としたランダム化試験を行った。\n【結果】合計510人の患者（平均年齢77±9歳、女性35%）が対象となり、253人と257人がそれぞれDOAC群とDAPT群に割り付けられた。\n【結論】DOACはDRTを減少しなかった。';
+  assert.equal(hasMissingResultNumbers(baselineOnlySummary, andes.abstract), true);
+  assert.equal(isSummaryComplete(baselineOnlySummary, andes.abstract), false);
+  const fullOutcomeSummary = '【背景】LAAC後の最適な抗血栓治療は不明であった。\n【方法】510例をDOAC群とDAPT群に無作為割付けした。\n【結果】主要評価項目DRTはDOAC群1.5%対DAPT群4.1%（P=0.110）、安全性評価項目は22.5%対34.9%でDOAC群が有意に低かった（P=0.003）。\n【結論】DOACはDRTを減少しなかったが安全性を改善した。';
+  assert.equal(hasMissingResultNumbers(fullOutcomeSummary, andes.abstract), false);
+  assert.equal(isSummaryComplete(fullOutcomeSummary, andes.abstract), true);
+
+  // 5. CI runs npm test AFTER Summarizer (node src/index.js)
+  const yml = fs.readFileSync(new URL('../.github/workflows/weekly_pubmed.yml', import.meta.url), 'utf8');
+  const idxSummarizer = yml.indexOf('node src/index.js');
+  const idxPostTest = yml.indexOf('npm test', idxSummarizer);
+  assert.ok(idxSummarizer > 0 && idxPostTest > idxSummarizer, 'CI must run npm test after Summarizer');
+
+  // 6. Sample size discrepancy verifications
+  assert.equal(getPaperOrFail('42995413').sampleSize, 82);
+  assert.equal(getPaperOrFail('43158659').sampleSize, 10033);
+  assert.equal(getPaperOrFail('43134060').sampleSize, 57);
+  assert.equal(getPaperOrFail('43144554').sampleSize, 53);
+
+  // 7. Dataset-wide Phase 17 invariants
+  for (const p of papersData.papers || []) {
+    assert.equal(/方法と結論/.test(p.abstractJa || ''), false, `方法と結論 remains in abstractJa for PMID ${p.pmid}`);
+    assert.equal(/[;,(]\s*=\s*\.?\d/.test(p.summaryJa || ''), false, `P drop remains in summaryJa for PMID ${p.pmid}`);
   }
 });

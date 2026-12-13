@@ -53,6 +53,9 @@ jobs:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
         run: node src/index.js
 
+      - name: Run Post-Summarizer Dataset Verification
+        run: npm test
+
       - name: Build Web App Static Site
         run: npm run build
 

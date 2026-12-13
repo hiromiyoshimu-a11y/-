@@ -12,48 +12,75 @@ if (process.env.GEMINI_API_KEY) {
 }
 
 /**
- * 英語テキストを自然な日本語へ翻訳 (長文も端折らず全文章翻訳)
+ * テキストを文字数固定ではなく文境界（句点・改行・見出し境界）で分割する。
+ * 1文が上限を超える場合も単語・語の途中では絶対に切らず、セミコロン・カンマ・空白境界で分割する。
+ */
+export function splitTextAtSentenceBoundaries(text, maxChunkLen = 1200) {
+  const clean = String(text || '')
+    .replace(/\[\s*\([^)]*\)\s*\]/g, '')
+    .replace(/\r\n/g, '\n')
+    .trim();
+  if (!clean) return [];
+  if (clean.length <= maxChunkLen) return [clean];
+
+  const blocks = clean.split(/\n+/).map(b => b.trim()).filter(Boolean);
+  const sentences = [];
+  for (const blk of blocks) {
+    const parts = blk.split(/(?<=[.!?])\s+(?=[A-Z0-9(\["'])/).map(s => s.trim()).filter(Boolean);
+    sentences.push(...parts);
+  }
+
+  const chunks = [];
+  let current = '';
+  for (const sent of sentences) {
+    if (sent.length > maxChunkLen) {
+      if (current) {
+        chunks.push(current);
+        current = '';
+      }
+      // 非常に長い1文も語割れさせず、セミコロン・カンマ・空白境界のみで分割
+      let rem = sent;
+      while (rem.length > maxChunkLen) {
+        let cut = rem.lastIndexOf('; ', maxChunkLen);
+        if (cut < maxChunkLen * 0.4) cut = rem.lastIndexOf(', ', maxChunkLen);
+        if (cut < maxChunkLen * 0.4) cut = rem.lastIndexOf(' ', maxChunkLen);
+        if (cut <= 0) break;
+        chunks.push(rem.slice(0, cut + 1).trim());
+        rem = rem.slice(cut + 1).trim();
+      }
+      if (rem) chunks.push(rem);
+      continue;
+    }
+
+    if ((current ? current.length + 1 : 0) + sent.length > maxChunkLen) {
+      if (current) chunks.push(current);
+      current = sent;
+    } else {
+      current = current ? `${current} ${sent}` : sent;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+/**
+ * 英語テキストを自然な日本語へ翻訳 (文境界分割により語割れ・途中切断を防止)
  */
 export async function translateToNaturalJapanese(text) {
   if (!text || text.trim().length === 0) return '';
 
-  const cleanText = text
-    .replace(/\[\s*\([^)]*\)\s*\]/g, '')
-    .replace(/[\r\n]+/g, ' ')
-    .trim();
-
-  if (cleanText.length > 800) {
-    const sentences = cleanText.split(/(?<=\. )/).filter(Boolean);
-    const chunks = [];
-    let currentChunk = '';
-
-    for (const sent of sentences) {
-      if ((currentChunk + sent).length > 800) {
-        if (currentChunk) chunks.push(currentChunk);
-        if (sent.length > 800) {
-          for (let i = 0; i < sent.length; i += 800) {
-            chunks.push(sent.substring(i, i + 800));
-          }
-          currentChunk = '';
-        } else {
-          currentChunk = sent;
-        }
-      } else {
-        currentChunk += (currentChunk ? ' ' : '') + sent;
-      }
-    }
-    if (currentChunk) chunks.push(currentChunk);
-
-    const translatedParts = [];
-    for (const chunk of chunks) {
-      if (!chunk.trim()) continue;
-      const partJa = await _translateSingleChunk(chunk);
-      translatedParts.push(partJa);
-    }
-    return translatedParts.join(' ');
+  const chunks = splitTextAtSentenceBoundaries(text, 1200);
+  if (chunks.length === 1) {
+    return await _translateSingleChunk(chunks[0]);
   }
 
-  return await _translateSingleChunk(cleanText);
+  const translatedParts = [];
+  for (const chunk of chunks) {
+    if (!chunk.trim()) continue;
+    const partJa = await _translateSingleChunk(chunk);
+    translatedParts.push(partJa);
+  }
+  return translatedParts.join(' ');
 }
 
 async function _translateSingleChunk(cleanText) {
@@ -327,23 +354,6 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
       const result = await model.generateContent(prompt);
       let text = result.response.text().trim();
       if (text && /[\u3040-\u30ff\u4e00-\u9faf]/.test(text)) {
-        // AIによる二重校閲（文法崩れ・助詞の重複・資金提供文言のセルフチェック）
-        try {
-          const proofreadPrompt = `あなたは医学日本語の厳格な校閲担当者です。
-以下の臨床要約を点検し、文法崩れ（「〜ませんでしたであった」等）、助詞の重複（「〜をを」「〜でを」等）、動詞の誤変換（「〜しる」等）、丁寧語（です・ます）の残り、体言止め・名詞終わりの断片文、または【結論】に資金提供情報や治験番号が含まれていれば、すべての文を自然で完結した医学常体（〜である。 / 〜であった。 / 〜した。 / 〜を認めた。）に修正してください。
-各行の見出し（【背景】【背景と目的】【方法】【結果】【結論】）はそのまま維持し、原文にない数値は追加せず、修正後の要約テキストのみを出力してください。
-
-【対象要約】:
-${text}`;
-          const proofreadRes = await model.generateContent(proofreadPrompt);
-          const proofreadText = proofreadRes.response.text().trim();
-          if (proofreadText && proofreadText.includes('【結論】')) {
-            text = proofreadText;
-          }
-        } catch (proofreadErr) {
-          console.warn(`[Summarizer] セルフ校閲スキップ:`, proofreadErr.message);
-        }
-
         text = text.split('\n').map(line => {
           const colonIdx = line.indexOf('】');
           if (colonIdx !== -1) {
@@ -356,13 +366,17 @@ ${text}`;
         return cleanSummaryArtifacts(text);
       }
       } catch (err) {
-        console.warn(`[Summarizer] Gemini API要約失敗 (${modelName}):`, err.message);
+        const msg = String(err?.message || '');
+        console.warn(`[Summarizer] Gemini API要約失敗 (${modelName}):`, msg);
+        if (/429|503|quota|rate|resource exhausted/i.test(msg)) {
+          await new Promise(r => setTimeout(r, 8000));
+        }
       }
     }
   }
 
-  // 2. 無料パース翻訳エンジン（「です・ます」完全排除クリーナー適用）
-  return await buildStrictNoDesuMasuSummary(abstract, studyTypeLabel, sampleSize);
+  // Gemini APIが利用不可・429/503失敗時は低品質なGoogle翻訳フォールバックを返さず空文字を返す（次回再試行）
+  return '';
 }
 
 /**
@@ -465,89 +479,116 @@ async function buildStrictNoDesuMasuSummary(abstract, studyTypeLabel, sampleSize
 }
 
 /**
- * 抄録（Abstract）テキスト全体の完全日本語全訳を生成 (見出し強調＋パラグラフ毎1行空欄)
+ * 英語抄録の見出しを固定の日本語見出しへ変換する（METHODS AND RESULTS -> 方法と結果 など誤訳を防止）
+ */
+export function mapEnglishHeadingToJa(rawLabel) {
+  const label = String(rawLabel || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (/BACKGROUND\s+(?:AND|&)\s+(?:AIMS?|OBJECTIVES?)/.test(label)) return '背景と目的';
+  if (/METHODS?\s+(?:AND|&)\s+RESULTS?/.test(label)) return '方法と結果';
+  if (/CONCLUSIONS?\s+(?:AND|&)\s+RELEVANCE/.test(label)) return '結論と関連性';
+  if (/DESIGN,\s*SETTING,\s*AND\s+PARTICIPANTS/.test(label)) return '設計・設定・参加者';
+  if (/MAIN\s+OUTCOMES?/.test(label)) return '主な結果と測定値';
+  if (/IMPORTANCE/.test(label)) return '重要';
+  if (/BACKGROUND|INTRODUCTION|CONTEXT/.test(label)) return '背景';
+  if (/OBJECTIVES?|AIMS?|PURPOSE/.test(label)) return '目的';
+  if (/INTERVENTIONS?/.test(label)) return '介入';
+  if (/DESIGN|SETTING|METHODS?|PATIENTS|MATERIALS/.test(label)) return '方法';
+  if (/RESULTS?|FINDINGS?/.test(label)) return '結果';
+  if (/CONCLUSIONS?|IMPLICATIONS?/.test(label)) return '結論';
+  if (/REGISTRATION/.test(label)) return '試験登録';
+  return 'その他';
+}
+
+/**
+ * 翻訳後（abstractJa）に英語抄録の主要数値（P値・%・HR/OR/RR）が改変・脱落なく保持されているかを検証する
+ */
+export function validateTranslationNumbers(originalEn, translatedJa) {
+  const en = String(originalEn || '');
+  const ja = String(translatedJa || '');
+  if (!en || !ja) return { ok: true, missing: [] };
+
+  const jaNums = extractNumbersFromAbstract(ja);
+  const missing = [];
+
+  // 1. P値保持チェック（例: P < 0.001 が P < 0.05 に改変・脱落していないか）
+  const pMatches = en.matchAll(/[Pp]\s*[=<>≤≥]\s*(0?\.\d+)/g);
+  for (const m of pMatches) {
+    const v = parseFloat(m[1]);
+    if (isNaN(v)) continue;
+    if (!jaNums.some(n => Math.abs(n - v) <= 0.0006)) {
+      missing.push(`P=${m[1]}`);
+    }
+  }
+  // 2. HR/OR/RR 保持チェック
+  const ratioMatches = en.matchAll(/\b(?:HR|OR|RR|aHR|aOR)\s*[,:=]?\s*(\d+\.\d+)/g);
+  for (const m of ratioMatches) {
+    const v = parseFloat(m[1]);
+    if (isNaN(v)) continue;
+    if (!jaNums.some(n => Math.abs(n - v) <= 0.011)) {
+      missing.push(m[0]);
+    }
+  }
+  // 3. 主要 % の保持チェック（小数含む%が脱落していないか）
+  const pctMatches = en.matchAll(/(\d+(?:\.\d+)?)\s*%/g);
+  for (const m of pctMatches) {
+    const v = parseFloat(m[1]);
+    if (isNaN(v)) continue;
+    if (!jaNums.some(n => Math.abs(n - v) <= 0.11)) {
+      missing.push(`${m[1]}%`);
+    }
+  }
+  return { ok: missing.length === 0, missing: Array.from(new Set(missing)) };
+}
+
+/**
+ * 抄録（Abstract）テキスト全体の完全日本語全訳を生成 (見出し固定・文境界分割・翻訳後数値照合)
  */
 export async function translateAbstractFull(abstract) {
   if (!abstract || abstract.includes('抄録なし') || abstract.includes('抄録準備中')) return 'PubMedに抄録が掲載されていません。リンク先の原文サイトを参照してください。';
 
-  if (genAI) {
-    for (const modelName of GEMINI_MODELS) {
-      try {
-        const model = genAI.getGenerativeModel({ model: modelName });
-        const prompt = `あなたは医学論文の厳格な専門翻訳者です。
-以下の英語論文抄録（Abstract）を、**1文も要約・省略・端折ることなく、文頭から最後の結論 (CONCLUSIONS) まで全ての文章・数値・統計データを漏らさず日本語に全文直訳・専門翻訳**してください。
-※重要用語: isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出術」にしない）、ablation＝アブレーション。
-
-【見出し・改行の厳格ルール】
-- 抄録の各セクションは、必ず以下の【見出し】を付け、**見出し直後で改行し、各パラグラフ（段落）の間に【必ず1行の空欄（空行）】を挟んで**可読性を高めて記述してください：
-
-【背景】
-(背景の全文直訳)
-
-【目的】
-(目的の全文直訳)
-
-【方法】
-(方法の全文直訳)
-
-【結果】
-(結果の全文直訳)
-
-【結論】
-(結論の全文直訳)
-
-- 原文に明示的な見出しが無い場合でも、内容に応じて【背景・目的】【方法】【結果】【結論】に区切り、**必ず各段落の間に1行空欄**を挿入してください。
-- 概要のみの要約や端折った翻訳（「〜など」「中略」）は完全禁止！全文章を日本語に全訳してください。
-
-【対象の英語抄録 (Abstract)】:
-${abstract}`;
-
-        const result = await model.generateContent(prompt);
-        let text = result.response.text().trim();
-        if (text && /[\u3040-\u30ff\u4e00-\u9faf]/.test(text)) {
-          text = text
-            .replace(/\n*【(背景|背景・目的|目的|方法|結果|結論)】\n*/g, '\n【$1】\n')
-            .replace(/\n{2,}/g, '\n')
-            .replace(/^\n+/, '')
-            .trim();
-          return cleanSummaryArtifacts(text);
+  const translateSectioned = async (src, maxChunkLen = 1200) => {
+    const sectionBlocks = String(src).split(/\n(?=(?:IMPORTANCE|BACKGROUND|INTRODUCTION|OBJECTIVE|OBJECTIVES|AIMS|DESIGN|SETTING|METHODS|INTERVENTIONS|MAIN OUTCOMES?|RESULTS|FINDINGS|CONCLUSIONS?|IMPLICATIONS|TRIAL REGISTRATION|REGISTRATION)[^a-z\n]{0,45}:)/i);
+    if (sectionBlocks.length >= 2) {
+      const outBlocks = [];
+      for (const blk of sectionBlocks) {
+        const m = blk.match(/^([A-Z][A-Z\s,&/-]{2,45}):\s*([\s\S]*)$/);
+        if (m) {
+          const jaLabel = mapEnglishHeadingToJa(m[1]);
+          const chunks = splitTextAtSentenceBoundaries(m[2].trim(), maxChunkLen);
+          const parts = [];
+          for (const ch of chunks) {
+            if (ch.trim()) parts.push(await _translateSingleChunk(ch));
+          }
+          outBlocks.push(`【${jaLabel}】\n${cleanSummaryArtifacts(parts.join(' '))}`);
+        } else {
+          outBlocks.push(cleanSummaryArtifacts(await translateToNaturalJapanese(blk.trim())));
         }
-      } catch {}
-    }
-  }
-
-  // セクション見出しごとに分割して翻訳し、見出しズレや長文途切れを防ぐ
-  const sectionBlocks = String(abstract).split(/\n(?=(?:IMPORTANCE|BACKGROUND|OBJECTIVE|OBJECTIVES|AIMS|DESIGN|SETTING|METHODS|INTERVENTIONS|MAIN OUTCOMES?|RESULTS|CONCLUSIONS?|IMPLICATIONS|TRIAL REGISTRATION)[^a-z\n]{0,40}:)/i);
-  if (sectionBlocks.length >= 2) {
-    const outBlocks = [];
-    for (const blk of sectionBlocks) {
-      const m = blk.match(/^([A-Z][A-Z\s,&/-]{2,40}):\s*([\s\S]*)$/);
-      if (m) {
-        const rawLabel = m[1].toUpperCase();
-        let jaLabel = 'その他';
-        if (/IMPORTANCE|BACKGROUND/.test(rawLabel)) jaLabel = '背景';
-        else if (/OBJECTIVE|AIM/.test(rawLabel)) jaLabel = '目的';
-        else if (/DESIGN|SETTING|METHOD|INTERVENTION|OUTCOME/.test(rawLabel)) jaLabel = '方法';
-        else if (/RESULT|FINDING/.test(rawLabel)) jaLabel = '結果';
-        else if (/CONCLUSION|IMPLICATION/.test(rawLabel)) jaLabel = '結論';
-        else if (/REGISTRATION/.test(rawLabel)) jaLabel = '試験登録';
-        const bodyJa = await translateToNaturalJapanese(m[2].trim());
-        outBlocks.push(`【${jaLabel}】\n${cleanSummaryArtifacts(bodyJa)}`);
-      } else {
-        outBlocks.push(cleanSummaryArtifacts(await translateToNaturalJapanese(blk.trim())));
       }
+      return outBlocks.join('\n').trim();
     }
-    return outBlocks.join('\n').trim();
-  }
+    const chunks = splitTextAtSentenceBoundaries(src, maxChunkLen);
+    const parts = [];
+    for (const ch of chunks) {
+      if (ch.trim()) parts.push(await _translateSingleChunk(ch));
+    }
+    return cleanSummaryArtifacts(
+      parts.join(' ')
+        .replace(/\n*【(背景|背景と目的|背景・目的|目的|方法|方法と結果|結果|結論|結論と関連性)】\n*/g, '\n【$1】\n')
+        .replace(/\n{2,}/g, '\n')
+        .replace(/^\n+/, '')
+        .trim()
+    );
+  };
 
-  const translated = await translateToNaturalJapanese(abstract);
-  return cleanSummaryArtifacts(
-    translated
-      .replace(/\n*【(背景|背景・目的|目的|方法|結果|結論)】\n*/g, '\n【$1】\n')
-      .replace(/\n{2,}/g, '\n')
-      .replace(/^\n+/, '')
-      .trim()
-  );
+  let result = await translateSectioned(abstract, 1200);
+  // 翻訳後に数値（P値・%・HR/OR）が改変・脱落した場合は、1文単位（400字上限・文境界）で再翻訳
+  if (!validateTranslationNumbers(abstract, result).ok) {
+    const retried = await translateSectioned(abstract, 400);
+    if (retried && validateTranslationNumbers(abstract, retried).missing.length < validateTranslationNumbers(abstract, result).missing.length) {
+      result = retried;
+    }
+  }
+  return result;
 }
 
 import fs from 'fs';
@@ -689,15 +730,54 @@ export function validateSummaryNumbersAgainstAbstract(summaryJa, abstract) {
 }
 
 /**
- * 抄録全訳 (abstractJa) に文字脱落・PMC書誌情報混入・未訳英文チャンクがないかを判定する
+ * 抄録全訳 (abstractJa) に文字脱落・PMC書誌情報混入・未訳英文チャンク・語割れ・見出し誤訳・数値改変がないかを判定する
  */
-export function isAbstractJaValid(abstractJa) {
+export function isAbstractJaValid(abstractJa, originalAbstract = '') {
   const s = String(abstractJa || '').trim();
   if (!s || s.includes('抄録なし') || s.includes('Abstract not available')) return false;
   if (/(?:[;,(]\s*=\s*\.?\d)/.test(s)) return false;
+  if (/方法と結論/.test(s)) return false;
+  if (/(?:を使用してを|を対象にを|におけるをの|を評価するを|に割り付けを|\b[A-Z]\s+[A-Z]{2,}-[A-Z0-9]+\b)/.test(s)) return false;
   if (/(?:pmc-status|orcid\.org|AcademicSubjects|Published by Oxford University Press|All rights reserved\. For commercial re-use|Electronic address:|Correspondence:|Author contributions:)/i.test(s)) return false;
   if (/[\u3040-\u9faf]/.test(s) && /[A-Za-z]{4,}(?:\s+[A-Za-z]{2,}){6,}/.test(s)) return false;
+  if (originalAbstract && originalAbstract.length >= 80) {
+    const numCheck = validateTranslationNumbers(originalAbstract, s);
+    if (!numCheck.ok) return false;
+  }
   return true;
+}
+
+/**
+ * 英語抄録の結果部分にある主要数値（P値・HR/OR・%）が要約の【結果】から欠落していないかを判定する
+ */
+export function hasMissingResultNumbers(summaryJa, abstract = '') {
+  const s = String(summaryJa || '');
+  const abs = String(abstract || '');
+  if (!s || !abs || abs.length < 80) return false;
+  const resMatch = s.match(/【結果】([\s\S]*?)(?=【|$)/);
+  if (!resMatch) return false;
+  const resJa = resMatch[1].trim();
+
+  const enResMatch = abs.match(/\b(?:RESULTS|METHODS AND RESULTS|FINDINGS)\s*:\s*([\s\S]*?)(?=\n(?:CONCLUSIONS?|IMPLICATIONS|TRIAL REGISTRATION|REGISTRATION)\s*:|$)/i);
+  const enRes = enResMatch ? enResMatch[1] : abs;
+
+  const enHasStat = /[Pp]\s*[=<>≤≥]\s*0?\.\d+|\b(?:HR|OR|RR|aHR|aOR|hazard ratio|odds ratio)\b/i.test(enRes);
+  if (!enHasStat) return false;
+
+  if (/[Pp]\s*[=<>≤≥]\s*0?\.\d+|\b(?:HR|OR|RR|aHR|aOR)\b|ハザード比|オッズ比|有意差/.test(resJa)) {
+    const hasStatOrTwoNums = /[Pp]\s*[=<>≤≥]\s*0?\.\d+|\b(?:HR|OR|RR|aHR|aOR)\b|ハザード比|オッズ比/.test(resJa) || (resJa.match(/\d+(?:\.\d+)?\s*[%％]/g) || []).length >= 2;
+    if (hasStatOrTwoNums) return false;
+  }
+
+  const isOnlyBaseline = /(?:対象とな|割り付け|登録され|含まれ|属して|構成され|分類され|平均年齢|年齢中央値)/.test(resJa) &&
+    !/(?:発生率|再発|無再発|成功率|達成|死亡|出血|脳卒中|合併症|改善|低下|減少|増加|延長|短縮|有意|HR|OR|RR|[Pp]\s*[=<>≤≥])/.test(resJa);
+  if (isOnlyBaseline) return true;
+
+  const enPctCount = (enRes.match(/\d+(?:\.\d+)?\s*%/g) || []).length;
+  const jaHasKeyStat = /[Pp]\s*[=<>≤≥]\s*0?\.\d+|\b(?:HR|OR|RR|aHR|aOR)\b|\d+(?:\.\d+)?\s*[%％]/.test(resJa);
+  if (enPctCount >= 2 && !jaHasKeyStat) return true;
+
+  return false;
 }
 
 /**
@@ -717,6 +797,8 @@ export function isSummaryComplete(text, abstract = '') {
   // 括弧・引用の閉じ忘れ
   const countChar = (ch) => (s.match(new RegExp(ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length;
   if (countChar('（') !== countChar('）') || countChar('(') !== countChar(')') || countChar('「') !== countChar('」')) return false;
+  // P値記号脱落（; =0.02, ( =0.01 等）
+  if (/(?:[;,(]\s*=\s*\.?\d)/.test(s)) return false;
   // 中央値が IQR の範囲外という不可能な数値矛盾（例: 中央値65歳[IQR 57〜61歳]）
   const iqrMatch = s.match(/中央値\s*(\d+(?:\.\d+)?)[^\d\n]{0,8}\[\s*IQR[^\d\n]*(\d+(?:\.\d+)?)\s*[〜～~\-–,、]\s*(\d+(?:\.\d+)?)/);
   if (iqrMatch) {
@@ -759,12 +841,13 @@ export function isSummaryComplete(text, abstract = '') {
   // 結果・結論が実質1文のみで極端に短いもの（例: タイトル言い換えのみ）
   const lines = s.split('\n').map(l => l.trim()).filter(Boolean);
   if (lines.length === 1 && s.length < 75) return false;
-  // 構造化要約では【結果】セクション必須・かつ抄録に数値がある場合は【結果】に数値が1つ以上必要
+  // 構造化要約では【結果】セクション必須・かつ抄録に数値がある場合は【結果】に数値が1つ以上必要＋主要結果数値の欠落チェック
   if (/【(?:背景|背景と目的|方法|結論)】/.test(s)) {
     const resMatch = s.match(/【結果】([\s\S]*?)(?=【|$)/);
     if (!resMatch || !resMatch[1].trim()) return false;
     const absHasDigits = !abstract || /\d/.test(abstract);
     if (absHasDigits && !/\d/.test(resMatch[1])) return false;
+    if (hasMissingResultNumbers(s, abstract)) return false;
   }
   // 英語抄録との数値整合チェック（抄録にないP値・HR/OR・%を検出）
   if (abstract && abstract.length >= 80) {
@@ -801,7 +884,7 @@ export function isSummaryComplete(text, abstract = '') {
  */
 export function shouldInvalidateAbstractJa(cachedPaper, currentAbstract) {
   if (!cachedPaper || !cachedPaper.abstractJa) return true;
-  if (!isAbstractJaValid(cachedPaper.abstractJa)) return true;
+  if (!isAbstractJaValid(cachedPaper.abstractJa, currentAbstract)) return true;
   const prevAbs = String(cachedPaper.abstract || '').trim();
   const curAbs = String(currentAbstract || '').trim();
   if (prevAbs && curAbs && prevAbs !== curAbs) return true;
@@ -830,7 +913,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     } catch {}
   }
 
-  const MAX_REGEN_PER_RUN = parseInt(process.env.MAX_REGEN_PER_RUN || '100', 10);
+  const MAX_REGEN_PER_RUN = parseInt(process.env.MAX_REGEN_PER_RUN || '60', 10);
   const MAX_GUARD_RETRIES = 3;
   const pendingCandidates = [];
   let retranslatedAbstractCount = 0;
@@ -975,7 +1058,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       }
     }
 
-    await new Promise(r => setTimeout(r, 200));
+    await new Promise(r => setTimeout(r, 2500));
   }
 
   const remainingPendingWithAbs = papers.filter((p) => {

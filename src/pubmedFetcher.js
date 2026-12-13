@@ -34,7 +34,7 @@ const WORD_NUMS = {
 
 function parseWordNumber(str) {
   if (!str) return 0;
-  const normalized = String(str).toLowerCase().trim().replace(/\bfifty-free\b/g, 'fifty');
+  const normalized = String(str).toLowerCase().trim().replace(/\bfifty-free\b/g, 'fifty-three');
   const parts = normalized.split(/[\s-]+/).filter(Boolean);
   if (parts.length === 2 && parts[1] === 'hundred' && WORD_NUMS[parts[0]] && WORD_NUMS[parts[0]] < 10) {
     return WORD_NUMS[parts[0]] * 100;
@@ -209,10 +209,12 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     .replace(/(?:\d+(?:\.\d+)?\s*[×x]\s*10(?:\^\d+)?)/gi, ' ')
     .replace(new RegExp(`\\b(?:occurred in|resulting in)\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ')
     .replace(new RegExp(`\\b${NUM_TOKEN}\\s+of\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ')
-    .replace(new RegExp(`\\b${NUM_TOKEN}\\s+(?:[a-z-]+\\s+){0,2}?(?:electrograms?|measurements?|procedures?|studies|recordings?|signals?|lesions?|applications?|impulses?|beats?|segments?|reports?)\\b`, 'gi'), ' ');
+    .replace(new RegExp(`\\b${NUM_TOKEN}\\s+(?:[a-z-]+\\s+){0,2}?(?:electrograms?|measurements?|procedures?|studies|recordings?|signals?|lesions?|applications?|impulses?|beats?|segments?|reports?)\\b`, 'gi'), ' ')
+    .replace(new RegExp(`\\b(?:among|of)\\s+(?:the\\s+)?${NUM_TOKEN}\\s+(?:screened|eligible)\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ');
 
   // 1. 最優先（Tier 1）：解析対象総数・ITT解析数・全体コホート数を明示するパターン
   const analyzedPriorityRegexes = [
+    new RegExp(`\\ba\\s+subset\\s+of\\s+${SUBJECT_NOUN}\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)`, 'gi'),
     new RegExp(`\\bfrom\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}[^.;]{0,60},\\s*(${NUM_TOKEN})\\s*(?:\\([^)]*\\)\\s*){0,2}were\\s+(?:included|analyzed|analysed|enrolled)\\b`, 'gi'),
     new RegExp(`\\boverall,\\s*(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\s+(?:underwent|were\\s+(?:included|analyzed|analysed))\\b`, 'gi'),
     new RegExp(`\\b(?:all\\s+)?(${NUM_TOKEN})\\s+(?:randomi[sz]ed\\s+)?${SUBJECT_NOUN}\\s+(?:took\\s+at\\s+least[^.;]{0,70}\\s+and\\s+)?were\\s+included\\s+in\\s+the\\s+(?:primary|intention-to-treat|final|main)\\s+analysis\\b`, 'gi'),
@@ -245,7 +247,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\bof\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:enrolled\\s+|randomi[sz]ed\\s+|included\\s+)?(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+were\\s+(?:randomi[sz]ed|randomly\\s+(?:assigned|allocated))(?!\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
     new RegExp(`\\b(?:patients|participants|subjects|individuals)\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)(?:\\s+were\\s+randomi[sz]ed)?`, 'gi'),
-    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}(?:\\s*\\([^)]{1,50}\\)|\\s+[^.;]{1,160})?\\s+(?:were\\s+(?:randomized|randomised|assigned|randomly\\s+assigned|randomly\\s+allocated|enrolled)(?!\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)|underwent)\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}(?:\\s+(?:[^.;]|\\d\\.\\d){1,160})?\\s+(?:were\\s+(?:randomized|randomised|assigned|randomly\\s+assigned|randomly\\s+allocated|enrolled)(?!\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)|underwent)\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+consecutive\\s+(?:[a-z-]+\\s+){0,2}?(?:${SUBJECT_NOUN}|young\\s+adults)\\b`, 'gi'),
     new RegExp(`\\b(?:total\\s+of|including|involving|comprising|enrolled|randomized|randomised|included)\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s*\\)`, 'gi')
