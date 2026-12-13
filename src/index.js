@@ -1,7 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
-import { fetchCatheterAblationPapers } from './pubmedFetcher.js';
+import { fetchCatheterAblationPapers, recheckRecentPapersMetadata } from './pubmedFetcher.js';
 import { summarizePapers } from './summarizer.js';
 import { generateExcelReport } from './excelGenerator.js';
 import { generateJsonReport } from './jsonGenerator.js';
@@ -29,9 +29,12 @@ async function main() {
     // 2. 抄録の日本語要約処理
     const summarizedPapers = await summarizePapers(rawPapers);
 
+    // 2.5 直近90日分の Publication Type / CommentsCorrections を再確認し非論文を除外
+    const verifiedPapers = await recheckRecentPapersMetadata(summarizedPapers, 90);
+
     // 3. Webアプリ用 JSON データファイル出力
-    generateJsonReport(summarizedPapers, 'public/papers.json');
-    generateJsonReport(summarizedPapers, 'outputs/papers.json');
+    generateJsonReport(verifiedPapers, 'public/papers.json');
+    generateJsonReport(verifiedPapers, 'outputs/papers.json');
 
     // 3. Excelファイル出力
     const todayStr = new Date().toISOString().split('T')[0];

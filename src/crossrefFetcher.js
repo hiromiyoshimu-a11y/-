@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata } from './doiUtils.js';
+import { getNonArticleReason, NON_ARTICLE_TITLE_PATTERNS } from './nonArticleFilter.js';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -13,24 +14,6 @@ const CROSSREF_EP_JOURNALS = [
   { name: 'JICE', issn: '1572-8595', journal: 'Journal of interventional cardiac electrophysiology', journalAbbr: 'J Interv Card Electrophysiol' },
   { name: 'JoA', issn: '1883-2148', journal: 'Journal of arrhythmia', journalAbbr: 'J Arrhythm' },
   { name: 'Heart Rhythm Case Rep', issn: '2214-0271', journal: 'HeartRhythm case reports', journalAbbr: 'Heart Rhythm Case Rep' }
-];
-
-const EXCLUDED_TITLE_PATTERNS = [
-  /^editorial board$/i,
-  /^editorial\b/i,
-  /^reply\b/i,
-  /^author'?s?\s+reply/i,
-  /^response\s+(?:by|to)\b/i,
-  /^letter\s+(?:by|to|regarding)\b/i,
-  /^comment(?:ary)?\s+on\b/i,
-  /^corrigendum\b/i,
-  /^erratum\b/i,
-  /^correction\b/i,
-  /^retraction\b/i,
-  /^table of contents$/i,
-  /^masthead$/i,
-  /^index$/i,
-  /\bsymposium\b/i
 ];
 
 function stripJatsXml(raw) {
@@ -107,7 +90,7 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
   for (const j of CROSSREF_EP_JOURNALS) {
     const url = 'https://api.crossref.org/works';
     const params = {
-      filter: `issn:${j.issn},from-created-date:${createdFrom},from-pub-date:${pubFrom}`,
+      filter: `issn:${j.issn},type:journal-article,from-created-date:${createdFrom},from-pub-date:${pubFrom}`,
       sort: 'created',
       order: 'desc',
       rows: 20,
@@ -137,12 +120,30 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
 
     let addedForJournal = 0;
     for (const item of items) {
-      if (item.type && item.type !== 'journal-article') continue;
+      if (item.type !== 'journal-article') continue;
       const doi = normalizeDoi(item.DOI);
       const rawTitle = Array.isArray(item.title) ? item.title[0] : (item.title || '');
       const title = String(rawTitle || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
       if (!doi || !title || title.length < 12) continue;
-      if (EXCLUDED_TITLE_PATTERNS.some(re => re.test(title))) continue;
+      if (NON_ARTICLE_TITLE_PATTERNS.some(re => re.test(title))) continue;
+
+      const abstractText = stripJatsXml(item.abstract);
+      const authorsStr = formatAuthors(item.author);
+      const volume = item.volume || '';
+      const issue = item.issue || '';
+      const page = item.page || '';
+      const volumeIssuePage = (volume || issue || page)
+        ? `${volume}${issue ? '(' + issue + ')' : ''}${page ? ':' + page : ''}`
+        : 'Ahead of Print';
+
+      const nonArticleReason = getNonArticleReason({
+        title,
+        authors: authorsStr,
+        abstract: abstractText,
+        volumeIssuePage,
+        page
+      });
+      if (nonArticleReason) continue;
 
       const titleKey = normalizeTitleKey(title);
       if (seenDois.has(doi) || seenTitles.has(titleKey)) continue;
@@ -150,7 +151,6 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
       seenDois.add(doi);
       seenTitles.add(titleKey);
 
-      const abstractText = stripJatsXml(item.abstract);
       if (relevanceFn) {
         const rel = relevanceFn({ title, abstract: abstractText, isEpSpecialty: true });
         if (!rel.isRelevant) continue;
@@ -160,13 +160,6 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
       const domainInfo = domainFn ? domainFn({ title, abstract: abstractText }, isBasicStudy) : {};
 
       const pubDate = formatCrossrefDate(item);
-      const authorsStr = formatAuthors(item.author);
-      const volume = item.volume || '';
-      const issue = item.issue || '';
-      const page = item.page || '';
-      const volumeIssuePage = (volume || issue || page)
-        ? `${volume}${issue ? '(' + issue + ')' : ''}${page ? ':' + page : ''}`
-        : 'Ahead of Print';
       const citation = buildVancouverCitation({
         authors: authorsStr,
         title,

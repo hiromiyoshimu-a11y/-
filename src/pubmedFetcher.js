@@ -2,6 +2,7 @@ import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { fetchCrossrefPreprints } from './crossrefFetcher.js';
 import { normalizeDoi, buildVancouverCitation, extractTrialAndGroupMetadata } from './doiUtils.js';
+import { EXCLUDED_PUBMED_PUBTYPES, NON_ARTICLE_TITLE_PATTERNS, getNonArticleReason } from './nonArticleFilter.js';
 
 /**
  * カンマ・スペース区切りを含む数値文字列を整数へ変換 (例: "250 605" -> 250605, "7,004" -> 7004)
@@ -591,7 +592,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
 
   const groupIdLists = [];
   const searchUrl = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi';
-  const excludeTypesTerm = 'NOT ("Letter"[Publication Type] OR "Editorial"[Publication Type] OR "Comment"[Publication Type] OR "Published Erratum"[Publication Type])';
+  const excludeTypesTerm = 'NOT ("Letter"[Publication Type] OR "Editorial"[Publication Type] OR "Comment"[Publication Type] OR "Published Erratum"[Publication Type] OR "Congress"[Publication Type] OR "Retraction of Publication"[Publication Type] OR "Retracted Publication"[Publication Type] OR "News"[Publication Type] OR "Biography"[Publication Type] OR "Interview"[Publication Type] OR "Personal Narrative"[Publication Type] OR "Overall"[Publication Type])';
 
   for (const group of journalGroups) {
     try {
@@ -714,14 +715,19 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       const pubTypeNames = pubTypes.map(pt => extractTextContent(pt).toLowerCase());
       const lowerTitle = title.toLowerCase();
 
-      const isLetterOrComment = pubTypeNames.some(pt => 
-        pt.includes('letter') || pt.includes('comment') || pt.includes('editorial') || 
-        pt.includes('erratum') || pt.includes('reply') || pt.includes('news') || pt.includes('correspondence')
-      ) || 
+      const isLetterOrComment = pubTypeNames.some(pt =>
+        EXCLUDED_PUBMED_PUBTYPES.some(ex => pt.includes(ex))
+      ) ||
+      NON_ARTICLE_TITLE_PATTERNS.some(re => re.test(title)) ||
       lowerTitle.startsWith('letter ') || lowerTitle.startsWith('letter:') || lowerTitle.includes('letter by ') || lowerTitle.includes('letter regarding') || lowerTitle.includes('letter to') ||
       lowerTitle.startsWith('response ') || lowerTitle.startsWith('response:') || lowerTitle.includes('response by ') || lowerTitle.includes('response to ') || lowerTitle.includes('in response') ||
       lowerTitle.startsWith('reply ') || lowerTitle.startsWith('reply:') || lowerTitle.includes('reply to ') || lowerTitle.includes('reply by ') || lowerTitle.includes('author reply') || lowerTitle.includes("author's reply") || lowerTitle.includes("authors' reply") ||
       lowerTitle.startsWith('comment ') || lowerTitle.includes('comment on ') || lowerTitle.includes('comments on ') || lowerTitle.startsWith('editorial') || lowerTitle.includes('corrigendum');
+
+      const ccRaw = medline.CommentsCorrectionsList?.CommentsCorrections;
+      const ccArr = Array.isArray(ccRaw) ? ccRaw : (ccRaw ? [ccRaw] : []);
+      const hasCommentIn = ccArr.some(cc => String(cc?.RefType || '').toLowerCase() === 'commentin');
+      const hasCommentOn = ccArr.some(cc => String(cc?.RefType || '').toLowerCase() === 'commenton');
 
       if (isLetterOrComment) {
         console.log(`[PubMed Fetcher] 🚫 書簡/手紙/回答/コメント論文を除外しました: PMID ${pmid} - ${title.slice(0, 50)}...`);
@@ -869,6 +875,22 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       // 研究デザイン判定 & 症例数 (N) 抽出
       const { designRank, studyTypeLabel, designBasis, sampleSize, sampleUnit, sampleSizeConfidence, isBasicStudy } = classifyStudyDesignAndSampleSize(title, abstractText, pubTypeNames, meshTerms);
 
+      const volumeIssuePage = `${volume}${issue ? '(' + issue + ')' : ''}${pagination ? ':' + pagination : ''}`;
+      const nonArticleReason = getNonArticleReason({
+        title,
+        authors: authorsStr,
+        abstract: abstractText,
+        volumeIssuePage,
+        designRank,
+        hasCommentIn,
+        hasCommentOn,
+        publicationTypes: pubTypeNames
+      });
+      if (nonArticleReason) {
+        console.log(`[PubMed Fetcher] 🚫 非論文レコードを除外しました (${nonArticleReason}): PMID ${pmid} - ${title.slice(0, 60)}...`);
+        continue;
+      }
+
       // 分野分類 & 根拠キーワード
       const { domainCategory, epRegion, domainBasis } = classifyDomainWithBasis({ title, abstract: abstractText }, isBasicStudy);
       const groupMeta = extractTrialAndGroupMetadata({ pmid, title, abstract: abstractText, studyTypeLabel });
@@ -879,12 +901,15 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
         pubDate: formattedPubDate || pubYear || 'N/A',
         journal: journalTitle,
         journalAbbr,
-        volumeIssuePage: `${volume}${issue ? '(' + issue + ')' : ''}${pagination ? ':' + pagination : ''}`,
+        volumeIssuePage,
         authors: authorsStr,
         citation,
         doi,
         url,
         abstract: abstractText || '抄録なし (Abstract not available)',
+        publicationTypes: pubTypeNames,
+        hasCommentIn,
+        hasCommentOn,
         designRank,
         studyTypeLabel,
         designBasis,
@@ -942,4 +967,81 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
 
   console.log(`[PubMed Fetcher] 抽出・整形完了論文数: ${resultPapers.length}件`);
   return resultPapers.slice(0, effectiveMaxResults);
+}
+
+/**
+ * 直近90日分の取得済みPMIDについて、PubMed上の最新 PublicationTypeList と CommentsCorrectionsList を再確認し、
+ * 後から社説・訂正・CommentIn(抄録なし)等に確定したものを除外する。
+ */
+export async function recheckRecentPapersMetadata(papers = [], daysWindow = 90) {
+  const cutoffMs = Date.now() - daysWindow * 86400 * 1000;
+  const recentPmids = [];
+  for (const p of papers) {
+    const pmidStr = String(p?.pmid || '');
+    if (!/^\d+$/.test(pmidStr)) continue;
+    const t = Date.parse(String(p.pubDate || '').replace(/-/g, ' '));
+    if (isNaN(t) || t >= cutoffMs) {
+      recentPmids.push(pmidStr);
+    }
+  }
+  if (recentPmids.length === 0) {
+    console.log('[PubMed Recheck] 直近90日再確認で除外: 0件');
+    return papers;
+  }
+
+  const fetchUrl = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi';
+  const BATCH_SIZE = 200;
+  const metaByPmid = new Map();
+
+  for (let i = 0; i < recentPmids.length; i += BATCH_SIZE) {
+    const chunk = recentPmids.slice(i, i + BATCH_SIZE);
+    try {
+      const formData = new URLSearchParams({ db: 'pubmed', id: chunk.join(','), retmode: 'xml' });
+      const res = await axios.post(fetchUrl, formData.toString(), {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        timeout: 25000
+      });
+      const parsedXml = await parseStringPromise(res.data, { explicitArray: false, mergeAttrs: true });
+      const rawList = parsedXml.PubmedArticleSet?.PubmedArticle;
+      const arr = Array.isArray(rawList) ? rawList : (rawList ? [rawList] : []);
+      for (const item of arr) {
+        const medline = item?.MedlineCitation;
+        if (!medline) continue;
+        const pid = String(medline.PMID?._ || medline.PMID || '');
+        const ptsRaw = medline.Article?.PublicationTypeList?.PublicationType;
+        const ptsArr = Array.isArray(ptsRaw) ? ptsRaw : (ptsRaw ? [ptsRaw] : []);
+        const publicationTypes = ptsArr.map(pt => extractTextContent(pt).toLowerCase());
+        const ccRaw = medline.CommentsCorrectionsList?.CommentsCorrections;
+        const ccArr = Array.isArray(ccRaw) ? ccRaw : (ccRaw ? [ccRaw] : []);
+        const hasCommentIn = ccArr.some(cc => String(cc?.RefType || '').toLowerCase() === 'commentin');
+        const hasCommentOn = ccArr.some(cc => String(cc?.RefType || '').toLowerCase() === 'commenton');
+        metaByPmid.set(pid, { publicationTypes, hasCommentIn, hasCommentOn });
+      }
+    } catch (err) {
+      console.warn('[PubMed Recheck] バッチ再確認スキップ:', err.message);
+    }
+    await new Promise(r => setTimeout(r, 350));
+  }
+
+  let removedCount = 0;
+  const kept = [];
+  for (const p of papers) {
+    const pid = String(p?.pmid || '');
+    const latest = metaByPmid.get(pid);
+    if (latest) {
+      p.publicationTypes = latest.publicationTypes;
+      p.hasCommentIn = latest.hasCommentIn;
+      p.hasCommentOn = latest.hasCommentOn;
+    }
+    const reason = getNonArticleReason(p);
+    if (reason) {
+      removedCount++;
+      console.log(`[PubMed Recheck] 🚫 再確認で除外 (${reason}): PMID ${pid} - ${String(p.title || '').slice(0, 60)}`);
+      continue;
+    }
+    kept.push(p);
+  }
+
+  console.log(`[PubMed Recheck] 直近90日再確認で除外: ${removedCount}件`);
+  return kept;
 }

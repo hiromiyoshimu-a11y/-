@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, isSummaryComplete, isTitleComplete } from '../src/summarizer.js';
+import { isNonArticleRecord } from '../src/nonArticleFilter.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -185,7 +186,12 @@ test('Trial and meta-analysis grouping metadata', () => {
   assert.equal(extractTrialAndGroupMetadata(oac1).groupKey, extractTrialAndGroupMetadata(oac2).groupKey);
 
   const pif1 = getPaperOrFail('42667231');
-  const pif2 = getPaperOrFail('42667228');
+  const pif2 = paperByPmid.get('42667228') || {
+    pmid: '42667228',
+    title: 'Pulmonary Vein Isolation Using Pulsed Field Ablation With vs Without Posterior Wall Isolation in Patients With Symptomatic Persistent Atrial Fibrillation: Research Summary.',
+    authors: 'JAMA Editorial',
+    abstract: '抄録なし (Abstract not available)'
+  };
   const pifGrouped = groupPapersByTopic([pif2, pif1]);
   assert.equal(pifGrouped.length, 1);
   assert.equal(String(pifGrouped[0].rep.pmid), '42667231');
@@ -326,4 +332,46 @@ test('Summary quality guards: parentheticals, typos, fragments, and mixed-langua
       assert.equal(isTitleComplete(p.titleJa), true, `Broken titleJa remains for PMID ${p.pmid}`);
     }
   }
+});
+
+test('Non-article filter: excludes cover images, issue info, full issue PDF, supplements, foreword, and CommentIn editorials, while keeping normal papers', () => {
+  const nonArticleSamples = [
+    { doi: '10.1111/jce.70592', title: 'Front Cover Image, Volume 37, Issue 12', authors: 'Poole JE, et al.', abstract: '抄録準備中' },
+    { doi: '10.1111/jce.70597', title: 'Back Cover Image, Volume 37, Issue 12', authors: 'Kang J, et al.', abstract: '抄録準備中' },
+    { doi: '10.1111/jce.70576', title: 'Issue Information', authors: '', abstract: '抄録準備中', volumeIssuePage: '37(12):2781-2785' },
+    { doi: '10.1016/s2405-500x(26)01071-6', title: 'Full Issue PDF', authors: '', abstract: '抄録準備中', volumeIssuePage: '12(11):I-CCXCI' },
+    { pmid: '43167482', title: 'LAHRS SOMEEC 2026 - ABSTRACT SUPPLEMENT.', authors: '', abstract: '抄録なし (Abstract not available)' },
+    { pmid: '42905908', title: 'Foreword: An educational reference for pulsed field ablation.', authors: 'Asirvatham SJ, et al.', abstract: '抄録なし (Abstract not available)', volumeIssuePage: '28(Supplement_2):ii1-ii2', designRank: 3 },
+    { pmid: '42954926', title: 'The weight of evidence: does obesity really not matter for atrial fibrillation ablation? Lessons from CABANA.', authors: 'Defaye P, et al.', abstract: '抄録なし (Abstract not available)', hasCommentIn: true },
+    { pmid: '42749292', title: 'The second beat matters: coupling intervals and sudden cardiac death risk in hypertrophic cardiomyopathy.', authors: 'Dinesen RB, et al.', abstract: '抄録なし (Abstract not available)', hasCommentIn: true },
+    { pmid: '42732894', title: 'The latest Fontan paradox: when less is more (difficult).', authors: 'Moore JP, et al.', abstract: '抄録なし (Abstract not available)', hasCommentIn: true }
+  ];
+
+  for (const sample of nonArticleSamples) {
+    assert.equal(isNonArticleRecord(sample), true, `Should exclude non-article: ${sample.title}`);
+  }
+
+  // Verify none of the 9 reported non-articles remain in public/papers.json
+  const excludedDois = new Set(['10.1111/jce.70592', '10.1111/jce.70597', '10.1111/jce.70576', '10.1016/s2405-500x(26)01071-6']);
+  const excludedPmids = new Set(['43167482', '42905908', '42954926', '42749292', '42732894']);
+  for (const p of papersData.papers || []) {
+    assert.equal(excludedDois.has(String(p.doi || '').toLowerCase()), false, `Excluded DOI remains in papers.json: ${p.doi}`);
+    assert.equal(excludedPmids.has(String(p.pmid || '')), false, `Excluded PMID remains in papers.json: ${p.pmid}`);
+    assert.equal(isNonArticleRecord(p), false, `Non-article remains in papers.json: ${p.pmid} ${p.title}`);
+  }
+
+  // Normal papers (even with CommentIn pointing to an editorial) and boundary papers (with authors, no abstract) MUST be kept
+  for (const normalPmid of ['42669133', '42667231', '41206792']) {
+    const p = getPaperOrFail(normalPmid);
+    assert.equal(isNonArticleRecord({ ...p, hasCommentIn: true }), false, `Normal paper must NOT be excluded: ${normalPmid}`);
+  }
+
+  const boundaryPaper = {
+    pmid: '99999999',
+    title: 'Adjuvant Ablation for Persistent Atrial Fibrillation Using Dual Energy Lattice Tip Catheter.',
+    authors: 'Smith J, et al.',
+    abstract: '抄録なし (Abstract not available)',
+    designRank: 3
+  };
+  assert.equal(isNonArticleRecord(boundaryPaper), false);
 });

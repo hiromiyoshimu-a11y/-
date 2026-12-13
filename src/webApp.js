@@ -6,6 +6,7 @@
 import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
+import { isNonArticleRecord } from './nonArticleFilter.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -647,7 +648,7 @@ function updateDomainChipCounts() {
  * 取得したデータをUIへ反映
  */
 function applyPaperData(data, skipPopup = false) {
-  allPapers = data.papers || [];
+  allPapers = (data.papers || []).filter(p => !isNonArticleRecord(p));
   allPapers.forEach(classifyPaperDomain);
   updateDomainChipCounts();
   updateJournalOptions();
