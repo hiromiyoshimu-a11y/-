@@ -2715,7 +2715,7 @@ window.openDetail = function(pmid, options = {}) {
       <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value">${paper.studyTypeLabel} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'}${(() => {
         const b = String(paper.sampleSizeBasis || '');
         let label = '';
-        if (b.startsWith('analyzed:')) label = '解析対象数';
+        if (b.startsWith('analyzed:')) label = /patients?|participants?|subjects?/i.test(b) ? '解析対象患者数' : '解析対象数';
         else if (b.startsWith('cohort:')) label = '患者数・コホート表記';
         else if (b.startsWith('general:')) label = '患者数表記';
         else if (b.startsWith('n-eq-sum:') || b.startsWith('general+arms:')) label = '群別合計';

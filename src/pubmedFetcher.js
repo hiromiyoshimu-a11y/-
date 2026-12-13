@@ -35,9 +35,14 @@ const WORD_NUMS = {
 function parseWordNumber(str) {
   if (!str) return 0;
   const normalized = String(str).toLowerCase().trim().replace(/\bfifty-free\b/g, 'fifty-three');
-  const parts = normalized.split(/[\s-]+/).filter(Boolean);
-  if (parts.length === 2 && parts[1] === 'hundred' && WORD_NUMS[parts[0]] && WORD_NUMS[parts[0]] < 10) {
-    return WORD_NUMS[parts[0]] * 100;
+  const parts = normalized.split(/[\s-]+/).filter(p => p && p !== 'and');
+  if (parts.length >= 2 && parts[1] === 'hundred' && WORD_NUMS[parts[0]] && WORD_NUMS[parts[0]] < 10) {
+    const hundreds = WORD_NUMS[parts[0]] * 100;
+    const rem = parts.slice(2);
+    if (rem.length === 0) return hundreds;
+    if (rem.length === 1 && WORD_NUMS[rem[0]]) return hundreds + WORD_NUMS[rem[0]];
+    if (rem.length === 2 && WORD_NUMS[rem[0]] >= 20 && WORD_NUMS[rem[1]] < 10) return hundreds + WORD_NUMS[rem[0]] + WORD_NUMS[rem[1]];
+    return hundreds;
   }
   if (parts.length === 1 && WORD_NUMS[parts[0]]) return WORD_NUMS[parts[0]];
   if (parts.length === 2 && WORD_NUMS[parts[0]] >= 20 && WORD_NUMS[parts[1]] < 10) {
@@ -45,7 +50,7 @@ function parseWordNumber(str) {
   }
   return 0;
 }
-const WORD_NUM_PATTERN = '(?:one|two|three|four|five|six|seven|eight|nine)\\s+hundred|fifty-free|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine|ten';
+const WORD_NUM_PATTERN = '(?:one|two|three|four|five|six|seven|eight|nine)\\s+hundred(?:\\s+and\\s+|\\s+)?(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine|ten)?|fifty-free|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine|ten';
 
 const DOMAIN_DEVICE_RE = /(ペースメーカ|ペースメーカー|\bICD\b|\bS-ICD\b|\bEV-ICD\b|\bCRT-D\b|\bCRT-P\b|左脚領域ペーシング|左脚ペーシング|ヒス束ペーシング|刺激伝導系ペーシング|\bLBBAP\b|\bLBBP\b|\bHBP\b|\bCSP\b|心臓再同期療法|両心室ペーシング|リードレス|Micra|Aveir|房室ブロック|洞不全症候群|徐脈|植込み型除細動器|植込み型心臓モニタ|\bICM\b|\bILR\b|ループレコーダ|リード抜去|デバイス感染|pacemaker|pacing|leadless|cardiac resynchronization|conduction system pacing|left bundle branch|his bundle|defibrillator|bradycardia|atrioventricular block|sick sinus|lead extraction|loop recorder)/gi;
 const DOMAIN_EP_RE = /(アブレーション|パルスフィールド|\bPFA\b|高周波|クライオ|冷凍凝固|電気生理学的検査|電気生理|\bEPS\b|マッピング|頻脈|頻拍|肺静脈隔離|\bPVI\b|心房細動|心房粗動|心房頻拍|上室|PSVT|AVNRT|AVRT|WPW|心室頻拍|心室細動|心室性期外収縮|心室期外収縮|左心耳|\bLAAO\b|\bLAAC\b|\bPVC\b|\bVT\b|\bVF\b|\bAF\b|\bAFL\b|ablation|pulsed[- ]field|electrophysiolog|mapping|pulmonary vein|tachycardia|fibrillation|flutter|arrhythmia|supraventricular|premature ventricular)/gi;
@@ -213,9 +218,25 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     .replace(new RegExp(`\\b(?:among|of)\\s+(?:the\\s+)?${NUM_TOKEN}\\s+(?:screened|eligible)\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ');
 
   // 1. 最優先（Tier 1）：解析対象総数・ITT解析数・全体コホート数を明示するパターン
-  const analyzedPriorityRegexes = [
+  // 1a. 「Among N consecutive ..., M patients ... were included in the analysis」や「N met inclusion criteria」「N/M completed data transfer」等の明示的解析コホートを最優先
+  const explicitAnalyzedRegexes = [
+    new RegExp(`\\bamong\\s+${NUM_TOKEN}\\s+[^.;]{0,90},\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b(?:[^.]|\\d\\.\\d){0,150}\\bwere\\s+included\\s+in\\s+the\\s+analysis\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN})\\s+met\\s+inclusion\\s+criteria\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN})\\s*\\/\\s*${NUM_TOKEN}\\s*(?:\\([^)]*\\)\\s*)?completed\\s+data\\s+transfer\\b`, 'gi'),
     new RegExp(`\\ba\\s+subset\\s+of\\s+${SUBJECT_NOUN}\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)`, 'gi'),
-    new RegExp(`\\bfrom\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}[^.;]{0,60},\\s*(${NUM_TOKEN})\\s*(?:\\([^)]*\\)\\s*){0,2}were\\s+(?:included|analyzed|analysed|enrolled)\\b`, 'gi'),
+    new RegExp(`\\bfrom\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}[^.;]{0,60},\\s*(${NUM_TOKEN})\\s*(?:\\([^)]*\\)\\s*){0,2}were\\s+(?:included|analyzed|analysed|enrolled)\\b`, 'gi')
+  ];
+  for (const re of explicitAnalyzedRegexes) {
+    const m = re.exec(cleanCombined);
+    if (m) {
+      const val = parseFlexibleInt(m[1]);
+      if (val > 0) {
+        return { sampleSize: val, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `analyzed:${m[0].slice(0, 60)}` };
+      }
+    }
+  }
+
+  const analyzedPriorityRegexes = [
     new RegExp(`\\boverall,\\s*(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\s+(?:underwent|were\\s+(?:included|analyzed|analysed))\\b`, 'gi'),
     new RegExp(`\\b(?:all\\s+)?(${NUM_TOKEN})\\s+(?:randomi[sz]ed\\s+)?${SUBJECT_NOUN}\\s+(?:took\\s+at\\s+least[^.;]{0,70}\\s+and\\s+)?were\\s+included\\s+in\\s+the\\s+(?:primary|intention-to-treat|final|main)\\s+analysis\\b`, 'gi'),
     new RegExp(`\\b(?:we\\s+analyzed|we\\s+analysed|analyzed|analysed)\\s+(?:all\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),

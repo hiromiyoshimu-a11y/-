@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings } from '../src/paperDisplayUtils.js';
 
@@ -621,5 +621,52 @@ test('Phase 17: sentence-boundary splitting, fixed heading map, post-translation
   for (const p of papersData.papers || []) {
     assert.equal(/方法と結論/.test(p.abstractJa || ''), false, `方法と結論 remains in abstractJa for PMID ${p.pmid}`);
     assert.equal(/[;,(]\s*=\s*\.?\d/.test(p.summaryJa || ''), false, `P drop remains in summaryJa for PMID ${p.pmid}`);
+  }
+});
+
+test('Phase 18: display-side heading fix, comma-lt P-drop, CRT QRS 152 / 43116507 76 / 42968619 154 / 43116524 93, glossary & timeout', () => {
+  // 1. Display-side normalizeAbstractHeadings outputs 【方法と結果】 (never 【方法と結論】)
+  const norm1 = normalizeAbstractHeadings('Methods and results: 100 patients were analyzed.');
+  assert.ok(norm1.includes('【方法と結果】'));
+  assert.equal(norm1.includes('方法と結論'), false);
+  const norm2 = normalizeAbstractHeadings('【方法】そして【結果】解析した。');
+  assert.ok(norm2.includes('【方法と結果】'));
+  assert.equal(norm2.includes('方法と結論'), false);
+
+  // 2. "、<0.001" P-drop detected in both summaryJa and abstractJa, and validateTranslationNumbers requires P letter
+  assert.equal(P_DROP_RE.test('有意に低下した（、<0.001）。'), true);
+  assert.equal(P_DROP_RE.test('平均値（<0.5 mm）であった。'), false);
+  assert.equal(isAbstractJaValid('結果：有意差を認めた（、<0.001）。'), false);
+  assert.equal(validateTranslationNumbers('The difference was significant (P < 0.001).', '差は有意であった（、<0.001）。').ok, false);
+  assert.equal(validateTranslationNumbers('The difference was significant (P < 0.001).', '差は有意であった（P < 0.001）。').ok, true);
+
+  // 3. Glossary & defect guards
+  assert.equal(cleanSummaryArtifacts('二元抗血小板療法と当社は比較した。'), '2剤併用抗血小板療法と本研究では比較した。');
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】発作性AFの初発例82例を対象とした。\n【結果】成功率は84.6%であった。\n【結論】有効であった。'), false);
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】PV偵察を行った。\n【結果】成功率は90%であった。\n【結論】有効であった。'), false);
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】100例を解析した。\n【結果】死亡事故が確認した（1%）。\n【結論】注意が必要である。'), false);
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】100例を解析した。\n【結果】最も一般的だったのは（49.4％）と（28.3％）であった。\n【結論】関連していた。'), false);
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】130例を解析した。\n【結果】AF患者はSA動脈が短く (P 2 mm)、有意差を認めた。\n【結論】有効であった。'), false);
+
+  // 4. Sample size verifications
+  assert.equal(getPaperOrFail('43115632').sampleSize, 152);
+  assert.equal(getPaperOrFail('43116507').sampleSize, 76);
+  assert.equal(getPaperOrFail('42968619').sampleSize, 154);
+  assert.equal(getPaperOrFail('43116524').sampleSize, 93);
+  assert.equal(getPaperOrFail('43158659').sampleSize, 10033);
+
+  // 5. Workflow timeout-minutes explicitly configured
+  const yml = fs.readFileSync(new URL('../.github/workflows/weekly_pubmed.yml', import.meta.url), 'utf8');
+  assert.match(yml, /timeout-minutes:\s*90/);
+
+  // 6. Dataset-wide Phase 18 invariants
+  for (const p of papersData.papers || []) {
+    assert.equal(/方法と結論/.test(normalizeAbstractHeadings(p.abstractJa || '')), false, `Display 方法と結論 remains for PMID ${p.pmid}`);
+    if (hasPaperAbstract(p)) {
+      assert.equal(P_DROP_RE.test(p.abstractJa || ''), false, `P-drop remains in abstractJa for PMID ${p.pmid}`);
+    }
+    if (p.summaryJa) {
+      assert.equal(P_DROP_RE.test(p.summaryJa), false, `P-drop remains in summaryJa for PMID ${p.pmid}`);
+    }
   }
 });

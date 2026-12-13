@@ -46,9 +46,9 @@ export function normalizeAbstractHeadings(text) {
   str = str.replace(/(?:Background and aims|Background and objectives|Background & aims|BACKGROUND AND AIMS|BACKGROUND AND OBJECTIVES|背景と目的|背景および目的|背景・目的|背景\/目的|【概要】および目的|【背景】および目的|【背景】そして目的|背景と\s*目的)[:：]?/gi, '【背景と目的】');
   str = str.replace(/背景と\s*【目的】/g, '【背景と目的】');
   str = str.replace(/【背景と目的】\s*そして目的[:：]?/g, '【背景と目的】');
-  str = str.replace(/(?:Methods and results|Methods & results|METHODS AND RESULTS|METHODS & RESULTS|方法と結果|方法および結果|方法と結論|方法・結果)[:：]?/gi, '【方法と結論】');
-  str = str.replace(/【方法】\s*そして\s*\n*【結果】/g, '【方法と結論】');
-  str = str.replace(/【方法】\s*そして/g, '【方法と結論】');
+  str = str.replace(/(?:Methods and results|Methods & results|METHODS AND RESULTS|METHODS & RESULTS|方法と結果|方法および結果|方法と結論|方法・結果)[:：]?/gi, '【方法と結果】');
+  str = str.replace(/【方法】\s*そして\s*\n*【結果】/g, '【方法と結果】');
+  str = str.replace(/【方法】\s*そして/g, '【方法と結果】');
 
   // 2. JAMA系見出し（行頭・改行・空白だけでなく「。」の直後にも対応）
   str = str.replace(/(?:^|\n|\s|。)(?:IMPORTANCE|重要)[:：]/gi, '\n【重要】');

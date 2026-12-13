@@ -281,7 +281,7 @@ export async function summarizeFromTitleOnly(title, studyTypeLabel = '', sampleS
 - タイトルに含まれる具体名詞（薬剤名、デバイス名、手技名、研究デザイン、書簡の回答など）を【背景】【方法】【結果】【結論】すべての項目に具体的に組み込むこと！
 - 例えば「Response by Zhao et al... (書簡への回答)」であれば、【結論】には「討論に対する著者らの見解および臨床的解釈を回答・説明」と具体的に記述すること。
 - 例えば「Efficacy and safety of pulsed-field ablation vs thermal ablation...」であれば、【結論】には「ペンタスプラインPFAは熱アブレーションと比較して高い安全性と有効性を達成」と具体的に記述すること。
-- 原文がBackground and aimsで統合されている場合は【背景と目的】、Methods and resultsで統合されている場合は【方法と結論】を使用すること。それ以外は【背景】【方法】【結果】【結論】の4項目のみで出力すること。
+- 原文がBackground and aimsで統合されている場合は【背景と目的】、Methods and resultsで統合されている場合は【方法と結果】を使用すること。それ以外は【背景】【方法】【結果】【結論】の4項目のみで出力すること。
 
 【出力フォーマット】:
 【背景】(タイトルに基づいた具体的研究テーマ・背景)
@@ -338,7 +338,7 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 - 各項目（【背景】【方法】【結果】【結論】※抄録がBackground and aimsで統合されている場合のみ【背景と目的】可）はそれぞれ【1〜2文（各60〜90文字以内）】の短文ポイントでまとめること。【結果】セクションは絶対に省略せず、【方法と結論】のような統合見出しも使わないこと。
 - 「〜です」「〜ます」「〜でした」「〜されます」などの丁寧語表現は1文字も絶対に使用禁止！また、体言止め（名詞・サ変名詞終わり：「〜を実施」「〜の解析」「〜の解明」「〜シリーズ」「〜に登録」等）も禁止し、すべての文を必ず常体の述語（〜である。/〜であった。/〜した。/〜を示した。/〜を認めた。）で完結させること。
 - 「および関連性：」「臨床試験登録：」などの見出し断片や、「にに割り付けた」などの助詞重複、空の「」や【】を絶対に出力しないこと。
-- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号は原文どおり保持すること。
+- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション、first-time ablation＝初回アブレーション（決して「初発例」にしない）、dual antiplatelet therapy＝2剤併用抗血小板療法（決して「二元抗血小板療法」にしない）、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号およびcm³等の単位は原文どおり保持すること。
 - 【数値厳守】【結果】には必ず英語抄録に記載された実際の転帰数値（%、P値、HR/OR、症例数など）を含めること。英語抄録に存在しない数値（特にP値や%）を推測・捏造して記載することは絶対禁止！
 - 【結論】は最も主要な臨床成果・統計的結論を1文でズバリ提示すること。資金提供情報や治験番号、研究の限界は除外。
 
@@ -500,7 +500,7 @@ export function mapEnglishHeadingToJa(rawLabel) {
 }
 
 /**
- * 翻訳後（abstractJa）に英語抄録の主要数値（P値・%・HR/OR/RR）が改変・脱落なく保持されているかを検証する
+ * 翻訳後（abstractJa）に英語抄録の主要数値（P値・%・HR/OR/RR）およびP記号が改変・脱落なく保持されているかを検証する
  */
 export function validateTranslationNumbers(originalEn, translatedJa) {
   const en = String(originalEn || '');
@@ -508,14 +508,19 @@ export function validateTranslationNumbers(originalEn, translatedJa) {
   if (!en || !ja) return { ok: true, missing: [] };
 
   const jaNums = extractNumbersFromAbstract(ja);
+  const jaPNums = [];
+  for (const pm of ja.matchAll(/[Pp]\s*[=<>≤≥]\s*(0?\.\d+)/g)) {
+    const pv = parseFloat(pm[1]);
+    if (!isNaN(pv)) jaPNums.push(pv);
+  }
   const missing = [];
 
-  // 1. P値保持チェック（例: P < 0.001 が P < 0.05 に改変・脱落していないか）
+  // 1. P値およびP文字の保持チェック（例: P < 0.001 が P < 0.05 へ改変、または「、<0.001」へP脱落していないか）
   const pMatches = en.matchAll(/[Pp]\s*[=<>≤≥]\s*(0?\.\d+)/g);
   for (const m of pMatches) {
     const v = parseFloat(m[1]);
     if (isNaN(v)) continue;
-    if (!jaNums.some(n => Math.abs(n - v) <= 0.0006)) {
+    if (!jaPNums.some(n => Math.abs(n - v) <= 0.0006)) {
       missing.push(`P=${m[1]}`);
     }
   }
@@ -635,6 +640,8 @@ export function cleanSummaryArtifacts(text) {
        .replace(/抜歯(?=(?:戦略|手術|術|後|前|群|例|を|に|が|は|で|から|にお|への|適応|率|の|中))/g, '抜去')
        .replace(/完全な抜歯/g, '完全な抜去')
        .replace(/(リード[^。\n]{0,12})抜歯/g, '$1抜去')
+       .replace(/二元抗血小板療法/g, '2剤併用抗血小板療法')
+       .replace(/当社は/g, '本研究では')
        .replace(/\(\s*=\s*(0\.\d+)\s*\)/g, '(P = $1)')
        .replace(/\bP\s*(0\.\d+)\b/g, 'P < $1')
        .replace(/にに/g, 'に')
@@ -730,12 +737,17 @@ export function validateSummaryNumbersAgainstAbstract(summaryJa, abstract) {
 }
 
 /**
+ * P文字が脱落した不等号・等号表記（例: 「; =0.02」「、<0.001」「( = .01)」）を検出する
+ */
+export const P_DROP_RE = /(?:[;,(、，]\s*=\s*\.?\d|[;,(、，]\s*<\s*0?\.\d+(?!\s*(?:mm|cm|ms|mV|V|s|%|％|歳|年|か月|ヶ月|日|例|人|倍|kg|mg|mL|L|Hz|kV|W|J|Fr|F|μ|u|m\b|h\b)))/;
+
+/**
  * 抄録全訳 (abstractJa) に文字脱落・PMC書誌情報混入・未訳英文チャンク・語割れ・見出し誤訳・数値改変がないかを判定する
  */
 export function isAbstractJaValid(abstractJa, originalAbstract = '') {
   const s = String(abstractJa || '').trim();
   if (!s || s.includes('抄録なし') || s.includes('Abstract not available')) return false;
-  if (/(?:[;,(]\s*=\s*\.?\d)/.test(s)) return false;
+  if (P_DROP_RE.test(s)) return false;
   if (/方法と結論/.test(s)) return false;
   if (/(?:を使用してを|を対象にを|におけるをの|を評価するを|に割り付けを|\b[A-Z]\s+[A-Z]{2,}-[A-Z0-9]+\b)/.test(s)) return false;
   if (/(?:pmc-status|orcid\.org|AcademicSubjects|Published by Oxford University Press|All rights reserved\. For commercial re-use|Electronic address:|Correspondence:|Author contributions:)/i.test(s)) return false;
@@ -761,6 +773,11 @@ export function hasMissingResultNumbers(summaryJa, abstract = '') {
   const enResMatch = abs.match(/\b(?:RESULTS|METHODS AND RESULTS|FINDINGS)\s*:\s*([\s\S]*?)(?=\n(?:CONCLUSIONS?|IMPLICATIONS|TRIAL REGISTRATION|REGISTRATION)\s*:|$)/i);
   const enRes = enResMatch ? enResMatch[1] : abs;
 
+  // 【結果】が患者数・性別・年齢・施行事実のみ（例: 250人(56%男性)がSVC隔離を受けた）で転帰語が一切ない場合
+  const isPureEnrollment = /(?:対象とな|割り付け|登録され|含まれ|属して|構成され|分類され|平均年齢|年齢中央値|男性|女性|を受けました|を受けた)/.test(resJa) &&
+    !/(?:発生率|再発|無再発|成功率|達成|死亡|出血|脳卒中|合併症|改善|低下|減少|増加|延長|短縮|有意|HR|OR|RR|[Pp]\s*[=<>≤≥]|隔離率|完遂|有害事象|生存)/.test(resJa);
+  if (isPureEnrollment) return true;
+
   const enHasStat = /[Pp]\s*[=<>≤≥]\s*0?\.\d+|\b(?:HR|OR|RR|aHR|aOR|hazard ratio|odds ratio)\b/i.test(enRes);
   if (!enHasStat) return false;
 
@@ -768,10 +785,6 @@ export function hasMissingResultNumbers(summaryJa, abstract = '') {
     const hasStatOrTwoNums = /[Pp]\s*[=<>≤≥]\s*0?\.\d+|\b(?:HR|OR|RR|aHR|aOR)\b|ハザード比|オッズ比/.test(resJa) || (resJa.match(/\d+(?:\.\d+)?\s*[%％]/g) || []).length >= 2;
     if (hasStatOrTwoNums) return false;
   }
-
-  const isOnlyBaseline = /(?:対象とな|割り付け|登録され|含まれ|属して|構成され|分類され|平均年齢|年齢中央値)/.test(resJa) &&
-    !/(?:発生率|再発|無再発|成功率|達成|死亡|出血|脳卒中|合併症|改善|低下|減少|増加|延長|短縮|有意|HR|OR|RR|[Pp]\s*[=<>≤≥])/.test(resJa);
-  if (isOnlyBaseline) return true;
 
   const enPctCount = (enRes.match(/\d+(?:\.\d+)?\s*%/g) || []).length;
   const jaHasKeyStat = /[Pp]\s*[=<>≤≥]\s*0?\.\d+|\b(?:HR|OR|RR|aHR|aOR)\b|\d+(?:\.\d+)?\s*[%％]/.test(resJa);
@@ -797,8 +810,8 @@ export function isSummaryComplete(text, abstract = '') {
   // 括弧・引用の閉じ忘れ
   const countChar = (ch) => (s.match(new RegExp(ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length;
   if (countChar('（') !== countChar('）') || countChar('(') !== countChar(')') || countChar('「') !== countChar('」')) return false;
-  // P値記号脱落（; =0.02, ( =0.01 等）
-  if (/(?:[;,(]\s*=\s*\.?\d)/.test(s)) return false;
+  // P値記号脱落（; =0.02, ( =0.01, 、<0.001 等）
+  if (P_DROP_RE.test(s)) return false;
   // 中央値が IQR の範囲外という不可能な数値矛盾（例: 中央値65歳[IQR 57〜61歳]）
   const iqrMatch = s.match(/中央値\s*(\d+(?:\.\d+)?)[^\d\n]{0,8}\[\s*IQR[^\d\n]*(\d+(?:\.\d+)?)\s*[〜～~\-–,、]\s*(\d+(?:\.\d+)?)/);
   if (iqrMatch) {
@@ -830,7 +843,7 @@ export function isSummaryComplete(text, abstract = '') {
   // (b) 語尾誤り・助詞重複・見出し断片・同一語連続重複・誤訳パターン
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
   if (/(?:をの|にに|はは|がが|でで)|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]|設計、設定、および参加者\s*[:：]/.test(s)) return false;
-  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正/.test(s)) return false;
+  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|二元抗血小板療法|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
   // (c) 英語断片混入・英字途中切断（例: "ブランキングpe", "OBJECTI"）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
   if (/[ぁ-んァ-ヶ一-龥][a-z]{1,4}(?=[のはをがにでと、。\s]|$)/m.test(s)) return false;
