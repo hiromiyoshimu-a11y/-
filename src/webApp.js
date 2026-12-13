@@ -2407,9 +2407,11 @@ function renderPapers() {
     if (searchText) {
       const titleJa = (paper.titleJa || '').toLowerCase();
       const titleEn = (paper.title || '').toLowerCase();
+      const summaryJa = (paper.summaryJa || '').toLowerCase();
+      const absJa = (paper.abstractJa || '').toLowerCase();
       const abs = (paper.abstract || '').toLowerCase();
       const author = (paper.authors || '').toLowerCase();
-      if (!titleJa.includes(searchText) && !titleEn.includes(searchText) && !abs.includes(searchText) && !author.includes(searchText)) {
+      if (!titleJa.includes(searchText) && !titleEn.includes(searchText) && !summaryJa.includes(searchText) && !absJa.includes(searchText) && !abs.includes(searchText) && !author.includes(searchText)) {
         return false;
       }
     }

@@ -275,17 +275,42 @@ test('Production golden cases batch 2: LEAD-LBBP, Digoxin, S-ICD, ABLATION, 60W/
   assert.equal(extractTrialAndGroupMetadata(epic1).groupKey, 'trial:EPIC-CAD');
   assert.equal(extractTrialAndGroupMetadata(epic2).groupKey, 'trial:EPIC-CAD');
   assert.equal(groupPapersByTopic([epic1, epic2]).length, 1);
+
+  const vasc = getPaperOrFail('43046799');
+  assert.equal(vasc.designRank, 1);
+  assert.equal(vasc.sampleSize, 100);
+
+  const decaf = getPaperOrFail('41206802');
+  assert.equal(decaf.designRank, 1);
+  assert.equal(decaf.sampleSize, 200);
+
+  const sicdLvi = getPaperOrFail('43043966');
+  assert.equal(sicdLvi.sampleSize, 136);
+
+  const tinyUncertain = extractSampleSize('Randomized trial of pacing.', 'We compared 1 strategy vs 2 controls in a 1:1 ratio.', { isCaseReport: false });
+  assert.equal(tinyUncertain.sampleSize, 0);
+  assert.equal(tinyUncertain.sampleSizeConfidence, '不明');
 });
 
-test('Summary quality guards: parentheticals, typos, and mixed-language titles', () => {
+test('Summary quality guards: parentheticals, typos, fragments, and mixed-language titles', () => {
   assert.equal(isSummaryComplete('【背景】テスト（無作為化比較試験 (RCT) / 症例数: 不明）。'), false);
   assert.equal(isSummaryComplete('【背景】不整脈の発生を軽減しる。'), false);
   assert.equal(isSummaryComplete('【背景】予後の改善につながりる。'), false);
   assert.equal(isSummaryComplete('【背景】限られておりる。'), false);
+  assert.equal(isSummaryComplete('【背景】テスト\n【結果】重度または再発性の P'), false);
+  assert.equal(isSummaryComplete('【背景】テスト\n【方法】適用した - EPStarfixed Electr'), false);
+  assert.equal(isSummaryComplete('【背景】テスト\n【結論】有効性を示した。 臨床試験登録:。'), false);
+  assert.equal(isSummaryComplete('【背景】テスト\n【方法】連続患者が含まれ、。'), false);
+  assert.equal(isSummaryComplete('【背景】テスト（括弧が閉じていない'), false);
+  assert.equal(isSummaryComplete('【方法】対象集団および治療介入プロトコル\n【結果】主要評価項目および臨床経過の観察'), false);
+  assert.equal(isSummaryComplete('【結論】と関連性：有効性を示した。'), false);
+  assert.equal(isSummaryComplete('【方法】対照群にに割り付けた。'), false);
   assert.equal(isTitleComplete('パルスフィールドアブレーション 対 conventional thermal ablation for paroxysmal 心房細動'), false);
 
   const cleaned = cleanSummaryArtifacts('【背景】不整脈の発生を軽減しる。（観察研究・その他 / 症例数：不明）');
   assert.equal(cleaned, '【背景】不整脈の発生を軽減する。');
+  assert.equal(cleanSummaryArtifacts('【結論】と関連性：有効。 臨床試験登録:'), '【結論】有効。');
+  assert.equal(cleanSummaryArtifacts('対照群にに割り付けた。'), '対照群に割り付けた。');
 
   for (const p of papersData.papers || []) {
     if (p.summaryJa) {
