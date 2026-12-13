@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis } from '../src/pubmedFetcher.js';
+import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, isSummaryComplete, isTitleComplete } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings } from '../src/paperDisplayUtils.js';
 
@@ -495,4 +495,35 @@ test('Phase 14: language guards (Hangul, particle dup, truncated EN, dup words),
   const loop = getPaperOrFail('40521807');
   assert.equal(loop.sampleSize, 430);
   assert.ok(String(loop.sampleSizeBasis || '').includes('analyzed:'));
+});
+
+test('Phase 15: predicate-less fragments, foreign words, repeat clauses, inline XML order, SCN5A, 42669786', () => {
+  assert.equal(isSummaryComplete('【背景】アブレーションをメタ解析。\n【方法】検討した。\n【結論】有効である。'), false);
+  assert.equal(isSummaryComplete('【背景】多施設ランダム化比較試験。\n【方法】検討した。\n【結論】有効である。'), false);
+  assert.equal(isSummaryComplete('【背景】1:1で割付。\n【方法】検討した。\n【結論】有効である。'), false);
+  assert.equal(isSummaryComplete('【背景】(エレクトログラムCVインデックス[EGM-CVi])。\n【方法】検討した。\n【結論】有効である。'), false);
+  assert.equal(isSummaryComplete('【方法】患者も含めた。\n【結論】有効である。'), false);
+  assert.equal(isSummaryComplete('【背景】年齢を問 voz（問わず）有効であった。\n【結論】有効である。'), false);
+  assert.equal(isSummaryComplete('【背景】予測精度が限られていることが実証されており、予測精度は限られている。\n【結論】有効である。'), false);
+
+  assert.equal(ensureSummaryEndingPeriod('【結論】高い有効性と安全性を示す'), '【結論】高い有効性と安全性を示す。');
+  assert.equal(cleanSummaryArtifacts('SVC 絶縁への使用と耐久性のある絶縁を検討した。'), 'SVC隔離への使用と耐久性のある隔離を検討した。');
+
+  const xmlMap = extractInlineTextsFromXml('<PubmedArticle><MedlineCitation><PMID>123</PMID><Article><ArticleTitle>Phenotypic Severity of <i>SCN5A</i>-Related Bradycardia.</ArticleTitle><Abstract><AbstractText Label="RESULTS">8% vs 5% (<i>P</i> = 0.01).</AbstractText></Abstract></Article></MedlineCitation></PubmedArticle>');
+  assert.equal(xmlMap.get('123')?.rawTitle, 'Phenotypic Severity of SCN5A-Related Bradycardia.');
+  assert.equal(xmlMap.get('123')?.rawAbstract, 'RESULTS:\n8% vs 5% (P = 0.01).');
+
+  const scn = getPaperOrFail('41582807');
+  assert.ok(scn.title.includes('SCN5A-Related'));
+  assert.equal(scn.titleJa.endsWith('SCN5A'), false);
+
+  const europace = getPaperOrFail('42669786');
+  assert.equal(/pmc ヨーロッパ|AcademicSubjects|orcid\.org/i.test(europace.abstractJa || ''), false);
+
+  for (const p of papersData.papers || []) {
+    assert.equal(/\(\s*=\s*/.test(p.abstract || ''), false, `Missing char in abstract for PMID ${p.pmid}`);
+    assert.equal(/\(\s*=\s*0\./.test(p.abstractJa || ''), false, `Missing char in abstractJa for PMID ${p.pmid}`);
+    assert.equal(/\bvoz\b/i.test(p.summaryJa || ''), false, `Portuguese voz remains in PMID ${p.pmid}`);
+    assert.equal(/SVC\s*絶縁|耐久性のある絶縁/.test(`${p.titleJa || ''}${p.summaryJa || ''}${p.abstractJa || ''}`), false, `SVC絶縁 remains in PMID ${p.pmid}`);
+  }
 });

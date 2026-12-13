@@ -570,6 +570,8 @@ export function cleanSummaryArtifacts(text) {
        .replace(/上大静脈\s*\(?SVC\)?\s*の?\s*分離/g, '上大静脈 (SVC) の隔離')
        .replace(/完全な電気的絶縁/g, '完全な電気的隔離')
        .replace(/電気的絶縁/g, '電気的隔離')
+       .replace(/SVC\s*絶縁/g, 'SVC隔離')
+       .replace(/耐久性のある絶縁/g, '耐久性のある隔離')
        .replace(/直流電気的(?:電気的)?除細動/g, '直流除細動')
        .replace(/電気的電気的/g, '電気的')
        .replace(/電気的?ディオバージョン/g, 'カルディオバージョン')
@@ -606,8 +608,17 @@ export function cleanSummaryArtifacts(text) {
        .replace(/決まりる(?=[。、.,\s\n]|$)/g, '決まる')
        .replace(/([ぁ-んァ-ヶ一-龥])りる(?=[。、.,\s\n]|$)/g, '$1る');
   s = s.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-  if (s.includes('【結論】') && /[るたない]$/.test(s)) {
-    s += '。';
+  return ensureSummaryEndingPeriod(s);
+}
+
+/**
+ * 要約文の末尾に「。」が抜けている場合に補完する
+ */
+export function ensureSummaryEndingPeriod(text) {
+  const s = String(text || '').trim();
+  if (!s) return s;
+  if (s.includes('【結論】') && /[るたないす]$/.test(s)) {
+    return `${s}。`;
   }
   return s;
 }
@@ -651,15 +662,28 @@ export function isSummaryComplete(text) {
     const q3 = parseFloat(iqrMatch[3]);
     if (!isNaN(med) && !isNaN(q1) && !isNaN(q3) && (med < q1 || med > q3)) return false;
   }
-  // 同一文の重複チェック
+  // 同一文・同一節（8文字以上の連続句）の重複チェック
   const sents = s.split(/[。\n]+/).map(x => x.replace(/^【[^】]+】\s*/, '').trim()).filter(x => x.length >= 12);
   if (new Set(sents).size < sents.length) return false;
-  // (a) 日本語外スクリプト（ハングル等）混入
+  for (const sent of sents) {
+    if (/([\u3040-\u9fafー]{6,})[^\n]*\1/.test(sent)) return false;
+  }
+  // (a) 日本語外スクリプト（ハングル等）および日本語文中の非医学小文字外国語（ポルトガル語 "voz" 等）混入
   if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(s)) return false;
+  const ALLOWED_LOWER_TOKENS = new Set([
+    'vs', 'in', 'vitro', 'vivo', 'ex', 'de', 'novo', 'post', 'hoc', 'per', 'se', 'via',
+    'mm', 'cm', 'ms', 'kg', 'mg', 'ml', 'min', 'hr', 'bpm', 'kv', 'or', 'ci', 'al', 'et',
+    'to', 'of', 'and', 'the', 'for', 'with', 'on', 'at', 'by', 'as', 'is', 'an', 'no', 'if',
+    'p', 'n', 'r', 'q', 'g', 's', 'h', 'd', 'y', 'm', 'w', 'a', 'b', 'c', 'i', 'ii', 'iii', 'iv', 'v'
+  ]);
+  const foreignMatches = s.matchAll(/[\u3040-\u9faf]\s*([a-z]{2,})\s*[\u3040-\u9faf（(]/g);
+  for (const fm of foreignMatches) {
+    if (!ALLOWED_LOWER_TOKENS.has(fm[1].toLowerCase())) return false;
+  }
   // (b) 語尾誤り・助詞重複・見出し断片・同一語連続重複・誤訳パターン
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
   if (/(?:をの|にに|はは|がが|でで)|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]/.test(s)) return false;
-  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁/.test(s)) return false;
+  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ/.test(s)) return false;
   // (c) 英語断片混入・英字途中切断（例: "ブランキングpe", "OBJECTI"）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
   if (/[ぁ-んァ-ヶ一-龥][a-z]{1,4}(?=[のはをがにでと、。\s]|$)/m.test(s)) return false;
@@ -670,7 +694,9 @@ export function isSummaryComplete(text) {
   // 結果・結論が実質1文のみで極端に短いもの（例: タイトル言い換えのみ）
   const lines = s.split('\n').map(l => l.trim()).filter(Boolean);
   if (lines.length === 1 && s.length < 75) return false;
-  // 名詞句だけの断片文・接続詞のみ・助詞始まりの文（各セクション内の全文をチェック）
+  // 名詞句だけの断片文・括弧名詞句のみ・主語のない短文・接続詞のみ・助詞始まりの文（各セクション内の全文をチェック）
+  const NOUN_END_NO_PREDICATE_RE = /(?:をメタ解析|ランダム化比較試験|文献的考察|で割付|前向きに比較|の研究|の解析|の検討|の評価|の比較|症例報告|系統的レビュー)$/;
+  const PREDICATE_END_RE = /(?:る|た|だ|ない|ます|です|いる|ある|れる|られる|せる|させる|できる|可能|示唆|示す|認める|認めた|示した|行った|行う|検討した|評価した|比較した|解析した|報告した|確認した)$/;
   for (const line of lines) {
     const sections = line.split(/(?=【(?:背景|背景と目的|目的|方法|方法と結論|結果|結論)】)/);
     for (const sec of sections) {
@@ -680,8 +706,11 @@ export function isSummaryComplete(text) {
       for (const body of subSents) {
         if (/^(?:そして|しかし|また|なお|そのため|したがって|一方で|ただし)$/.test(body)) return false;
         if (/^(?:後\d+|前\d+|に|で|を|が|は|と|へ|より|から)/.test(body)) return false;
+        if (/^[（(][^）)]+[）)]$/.test(body)) return false;
+        if (/^患者も含めた$/.test(body)) return false;
+        if (NOUN_END_NO_PREDICATE_RE.test(body)) return false;
         if (body.length < 24 && /の(?:事後|サブ|追加)?(?:解析|検討|評価|比較)$/.test(body)) return false;
-        if (body.length < 18 && !/(?:る|た|だ|ない|いる|ある|れる|られる|せる|させる|できる|可能|示唆)$/.test(body)) {
+        if (body.length < 22 && !PREDICATE_END_RE.test(body)) {
           return false;
         }
       }

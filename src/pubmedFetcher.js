@@ -531,6 +531,57 @@ export function cleanTextContent(node) {
   return str.replace(/<\/?[a-zA-Z][^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
 
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
+}
+
+/**
+ * xml2js は混在コンテンツ (<i>P</i> = 0.01, <i>SCN5A</i>-Related) の子要素順を崩すため、
+ * 生XMLからインラインタグをその場で除去して正確な語順・不等号・遺伝子名位置を保持する。
+ */
+export function extractInlineTextsFromXml(xmlData) {
+  const map = new Map();
+  if (!xmlData || typeof xmlData !== 'string') return map;
+  const articleBlocks = xmlData.match(/<PubmedArticle>[\s\S]*?<\/PubmedArticle>/g) || [];
+  for (const block of articleBlocks) {
+    const pmidMatch = block.match(/<PMID[^>]*>(\d+)<\/PMID>/);
+    if (!pmidMatch) continue;
+    const pmid = pmidMatch[1];
+
+    let rawTitle = '';
+    const titleMatch = block.match(/<ArticleTitle>([\s\S]*?)<\/ArticleTitle>/);
+    if (titleMatch) {
+      rawTitle = decodeXmlEntities(titleMatch[1].replace(/<\/?[a-zA-Z][^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+    }
+
+    const absMatches = [...block.matchAll(/<AbstractText([^>]*)>([\s\S]*?)<\/AbstractText>/g)];
+    let rawAbstract = '';
+    if (absMatches.length > 0) {
+      const parts = absMatches.map((m) => {
+        const attrs = m[1] || '';
+        const labelMatch = attrs.match(/\bLabel="([^"]+)"/i);
+        const body = decodeXmlEntities(m[2].replace(/<\/?[a-zA-Z][^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+        if (!body) return '';
+        if (labelMatch && labelMatch[1] && labelMatch[1].toUpperCase() !== 'UNASSIGNED') {
+          return `${labelMatch[1]}:\n${body}`;
+        }
+        return body;
+      }).filter(Boolean);
+      rawAbstract = parts.join('\n\n').trim();
+    }
+
+    map.set(pmid, { rawTitle, rawAbstract });
+  }
+  return map;
+}
+
 /**
  * PubMed AbstractText (構造化抄録) から BACKGROUND / OBJECTIVE / METHODS / RESULTS / CONCLUSIONS の各セクションをLabel付きで漏れなく抽出整形
  */
@@ -669,6 +720,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
   const fetchUrl = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi';
   const BATCH_SIZE = 150;
   const articlesArray = [];
+  const rawInlineMap = new Map();
 
   for (let i = 0; i < idList.length; i += BATCH_SIZE) {
     const chunkIds = idList.slice(i, i + BATCH_SIZE);
@@ -688,6 +740,8 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
           timeout: 25000
         });
         const xmlData = fetchRes.data;
+        const batchInline = extractInlineTextsFromXml(xmlData);
+        for (const [k, v] of batchInline.entries()) rawInlineMap.set(k, v);
 
         // 3. XMLパース
         const parsedXml = await parseStringPromise(xmlData, { explicitArray: false, mergeAttrs: true });
@@ -721,8 +775,9 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       const pmid = medline.PMID?._ || medline.PMID;
       const article = medline.Article;
 
-      // 論文タイトルの完全テキスト抽出
-      let title = cleanTextContent(article.ArticleTitle) || 'No title available';
+      // 論文タイトルの完全テキスト抽出（生XMLインライン順優先）
+      const inlineEntry = rawInlineMap.get(String(pmid));
+      let title = inlineEntry?.rawTitle || cleanTextContent(article.ArticleTitle) || 'No title available';
 
       // 書簡・手紙・コメント・Editorial (Letter, Response, Reply, Comment等) の厳格除外判定
       const pubTypesRaw = article.PublicationTypeList?.PublicationType;
@@ -820,9 +875,9 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
         doi = normalizeDoi(cleanTextContent(doiObj));
       }
 
-      // 抄録 (Abstract) - BACKGROUND / OBJECTIVE / METHODS / RESULTS / CONCLUSIONS を漏れなく抽出
-      let abstractText = '';
-      if (article.Abstract?.AbstractText) {
+      // 抄録 (Abstract) - 生XMLインライン順優先（<i>P</i> = 0.01 等を完全保持）
+      let abstractText = inlineEntry?.rawAbstract || '';
+      if (!abstractText && article.Abstract?.AbstractText) {
         abstractText = formatAbstractStructured(article.Abstract.AbstractText);
       }
 
