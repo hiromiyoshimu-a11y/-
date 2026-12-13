@@ -312,7 +312,7 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 - Background and aimsがまとめられている抄録は【背景と目的】、Methods and resultsがまとめられている抄録は【方法と結論】とすること。
 - 「〜です」「〜ます」「〜でした」「〜されます」などの丁寧語表現は1文字も絶対に使用禁止！【体言止め】または常体（〜である/〜であった/〜を認めた）のみ。
 - 「および関連性：」「臨床試験登録：」などの見出し断片や、「にに割り付けた」などの助詞重複、空の「」や【】を絶対に出力しないこと。
-- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅、lead＝リード、aspiration（疣贅）＝吸引。P<0.05等の不等号・記号は原文どおり保持すること。
+- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号は原文どおり保持すること。
 - 【結論】は最も主要な臨床成果・統計的結論を1文でズバリ提示すること。資金提供情報や治験番号、研究の限界は除外。
 
 【出力フォーマット (合計10行以内・簡潔要約)】:
@@ -570,17 +570,29 @@ export function cleanSummaryArtifacts(text) {
        .replace(/上大静脈\s*\(?SVC\)?\s*の?\s*分離/g, '上大静脈 (SVC) の隔離')
        .replace(/完全な電気的絶縁/g, '完全な電気的隔離')
        .replace(/電気的絶縁/g, '電気的隔離')
+       .replace(/直流電気的(?:電気的)?除細動/g, '直流除細動')
+       .replace(/電気的電気的/g, '電気的')
        .replace(/電気的?ディオバージョン/g, 'カルディオバージョン')
        .replace(/副鼻腔周期/g, '洞周期')
+       .replace(/経皮的植生吸引/g, '経皮的疣贅吸引')
+       .replace(/鉛関連植生/g, 'リード関連疣贅')
        .replace(/植物の吸引/g, '疣贅の吸引')
+       .replace(/植生/g, '疣贅')
+       .replace(/誤嚥に関連/g, '吸引に関連')
        .replace(/鉛関連腫瘤/g, 'リード関連腫瘤')
        .replace(/完全誤嚥/g, '完全吸引')
+       .replace(/再帰(?=[はがをにで、。])/g, '再発')
+       .replace(/再手込み/g, '再手技')
+       .replace(/をの/g, 'を')
+       .replace(/はは/g, 'は')
+       .replace(/るる/g, 'ますます')
        .replace(/近づきる/g, '近づける')
        .replace(/横隔神経の気絶/g, '横隔神経スタニング')
        .replace(/気絶(?=[はがをにで、。])/g, 'スタニング')
        .replace(/抜歯(?=(?:戦略|手術|術|後|前|群|例|を|に|が|は|で|から|にお|への|適応|率|の|中))/g, '抜去')
        .replace(/完全な抜歯/g, '完全な抜去')
        .replace(/(リード[^。\n]{0,12})抜歯/g, '$1抜去')
+       .replace(/\(\s*=\s*(0\.\d+)\s*\)/g, '(P = $1)')
        .replace(/\bP\s*(0\.\d+)\b/g, 'P < $1')
        .replace(/にに/g, 'に')
        .replace(/ておりる/g, 'ている')
@@ -593,7 +605,11 @@ export function cleanSummaryArtifacts(text) {
        .replace(/戻りる(?=[。、.,\s\n]|$)/g, '戻る')
        .replace(/決まりる(?=[。、.,\s\n]|$)/g, '決まる')
        .replace(/([ぁ-んァ-ヶ一-龥])りる(?=[。、.,\s\n]|$)/g, '$1る');
-  return s.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  s = s.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (s.includes('【結論】') && /[るたない]$/.test(s)) {
+    s += '。';
+  }
+  return s;
 }
 
 /**
@@ -638,28 +654,36 @@ export function isSummaryComplete(text) {
   // 同一文の重複チェック
   const sents = s.split(/[。\n]+/).map(x => x.replace(/^【[^】]+】\s*/, '').trim()).filter(x => x.length >= 12);
   if (new Set(sents).size < sents.length) return false;
-  // 語尾誤り・助詞重複・見出し断片
+  // (a) 日本語外スクリプト（ハングル等）混入
+  if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(s)) return false;
+  // (b) 語尾誤り・助詞重複・見出し断片・同一語連続重複・誤訳パターン
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
-  if (/にに|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]/.test(s)) return false;
-  // 英語断片混入（4語以上の小文字英単語連続）
+  if (/(?:をの|にに|はは|がが|でで)|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]/.test(s)) return false;
+  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁/.test(s)) return false;
+  // (c) 英語断片混入・英字途中切断（例: "ブランキングpe", "OBJECTI"）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
+  if (/[ぁ-んァ-ヶ一-龥][a-z]{1,4}(?=[のはをがにでと、。\s]|$)/m.test(s)) return false;
+  if (/\b(?:OBJECTI|BACKGROU|CONCLUS|METHOD|RESUL)[A-Z]{0,2}(?:\s|[。.]|$)/m.test(s)) return false;
   // 定型挿入残存
   if (/[（(]\s*(?:[^()（）\n]*?(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/)?\s*(?:症例数\s*[:：]\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明)|N\s*=\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明))\s*[）)]/.test(s)) return false;
   if (/[（(]\s*(?:無作為化比較試験|メタ分析|前向き研究|後ろ向き研究|観察研究|症例報告|臨床試験|基礎研究|試験プロトコル)[^()（）\n]*(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/[^()（）\n]*[）)]/.test(s)) return false;
   // 結果・結論が実質1文のみで極端に短いもの（例: タイトル言い換えのみ）
   const lines = s.split('\n').map(l => l.trim()).filter(Boolean);
   if (lines.length === 1 && s.length < 75) return false;
-  // 名詞句だけの断片文・接続詞のみ・助詞始まりのセクション（例: "【背景】経静脈的リード抜去術（TLE）。", "LOOP試験の事後解析。", "後90日以内に…", "【方法】そして"）
+  // 名詞句だけの断片文・接続詞のみ・助詞始まりの文（各セクション内の全文をチェック）
   for (const line of lines) {
     const sections = line.split(/(?=【(?:背景|背景と目的|目的|方法|方法と結論|結果|結論)】)/);
     for (const sec of sections) {
-      const body = sec.replace(/^【[^】]+】\s*/, '').replace(/[。.]\s*$/, '').trim();
-      if (!body) continue;
-      if (/^(?:そして|しかし|また|なお|そのため|したがって|一方で|ただし)$/.test(body)) return false;
-      if (/^(?:後\d+|前\d+|に|で|を|が|は|と|へ|より|から)/.test(body)) return false;
-      if (body.length < 24 && /の(?:事後|サブ|追加)?(?:解析|検討|評価|比較)$/.test(body)) return false;
-      if (body.length < 18 && !/(?:る|た|だ|ない|いる|ある|れる|られる|せる|させる|できる|可能|示唆)$/.test(body)) {
-        return false;
+      const secBody = sec.replace(/^【[^】]+】\s*/, '').trim();
+      if (!secBody) continue;
+      const subSents = secBody.split(/[。]+/).map(x => x.trim()).filter(Boolean);
+      for (const body of subSents) {
+        if (/^(?:そして|しかし|また|なお|そのため|したがって|一方で|ただし)$/.test(body)) return false;
+        if (/^(?:後\d+|前\d+|に|で|を|が|は|と|へ|より|から)/.test(body)) return false;
+        if (body.length < 24 && /の(?:事後|サブ|追加)?(?:解析|検討|評価|比較)$/.test(body)) return false;
+        if (body.length < 18 && !/(?:る|た|だ|ない|いる|ある|れる|られる|せる|させる|できる|可能|示唆)$/.test(body)) {
+          return false;
+        }
       }
     }
   }

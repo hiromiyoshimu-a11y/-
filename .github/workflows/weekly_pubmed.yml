@@ -77,12 +77,12 @@ jobs:
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add outputs/*.xlsx outputs/translation_reports.json public/papers.json
+          git add outputs/*.xlsx outputs/translation_reports.json outputs/papers.json public/papers.json
           if git diff --cached --quiet; then
             echo "No data changes to commit."
             exit 0
           fi
-          STATS=$(node -e 'const d=JSON.parse(require("fs").readFileSync("public/papers.json","utf8"));const ps=d.papers||[];const ok=ps.filter(p=>(p.summaryJa||"").trim()).length;const pend=ps.filter(p=>{const a=p.abstract||"";return a&&!a.includes("抄録なし")&&!a.includes("抄録準備中")&&!a.includes("Abstract not available")&&p.summaryStatus==="pending"&&!(p.summaryJa||"").trim();}).length;console.log(`total=${ps.length}, ok=${ok}, pending_abs=${pend}`);')
+          STATS=$(node -e 'const d=JSON.parse(require("fs").readFileSync("public/papers.json","utf8"));const info=d.latestSyncInfo||{};console.log(`total=${d.totalCount||0}, ok=${info.summarizedCount||0}, pending_abs=${info.pendingWithAbstractCount||0}`);')
           git commit -m "auto: Update weekly PubMed reports (${STATS}) [skip ci]"
           git pull --no-rebase -s recursive -X ours origin main --no-edit
           git push origin main

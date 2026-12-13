@@ -459,3 +459,40 @@ test('Phase 13: MAP-PFA display label, DOI deep link after PMID assignment, JAMA
     }
   }
 });
+
+test('Phase 14: language guards (Hangul, particle dup, truncated EN, dup words), period-after headings, PROMOTE P>0.05, LOOP N=430', () => {
+  assert.equal(isSummaryComplete('【背景】不整脈治療に伴う心嚢液貯留の頻度や臨床적特徴に関するデータは限られている。'), false);
+  assert.equal(isSummaryComplete('【背景】有効性と安全性をの比較である。'), false);
+  assert.equal(isSummaryComplete('【方法】これがブランキングpeの定義となっていた。'), false);
+  assert.equal(isSummaryComplete('【背景】OBJECTI'), false);
+  assert.equal(isSummaryComplete('【背景】再帰は50%超であった。'), false);
+  assert.equal(isSummaryComplete('【方法】再手込みを行った。'), false);
+  assert.equal(isSummaryComplete('【結果】経皮的植生吸引を行った。'), false);
+  assert.equal(isSummaryComplete('【方法】LOOP試験の事後解析。高リスク高齢者1,410例のデータを抽出した。'), false);
+
+  assert.equal(cleanSummaryArtifacts('【結論】直流電気的電気的除細動が有効であった'), '【結論】直流除細動が有効であった。');
+
+  // Headings after "。" and without colon (Valsalva, SMARTBEATS, IMPACT-CTI)
+  const valsalva = getPaperOrFail('41670992');
+  const valHeadings = normalizeAbstractHeadings(valsalva.abstractJa);
+  assert.ok(valHeadings.includes('【重要】'));
+  assert.ok(valHeadings.includes('【設計・設定・参加者】'));
+
+  const noColonAfterPeriod = normalizeAbstractHeadings('背景文である。結論この研究の結果は有効性を示した。');
+  assert.ok(noColonAfterPeriod.includes('【結論】この研究の結果は'));
+
+  const impact = getPaperOrFail('42944676');
+  const impactHeadings = normalizeAbstractHeadings(impact.abstractJa);
+  assert.ok(impactHeadings.includes('【背景】'));
+  assert.ok(impactHeadings.includes('【目的】'));
+
+  // PROMOTE P>0.05 inequality preserved
+  const promote = getPaperOrFail('43172606');
+  assert.equal(/\bP0\.05\b/.test(promote.abstract || ''), false);
+  assert.ok(promote.abstract.includes('P>0.05') || promote.abstract.includes('P > 0.05'));
+
+  // LOOP circadian N=430 (analyzed AF episode cohort)
+  const loop = getPaperOrFail('40521807');
+  assert.equal(loop.sampleSize, 430);
+  assert.ok(String(loop.sampleSizeBasis || '').includes('analyzed:'));
+});

@@ -528,7 +528,7 @@ export function cleanTextContent(node) {
     }
   }
 
-  return str.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  return str.replace(/<\/?[a-zA-Z][^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
 
 /**

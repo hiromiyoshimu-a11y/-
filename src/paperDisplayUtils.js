@@ -50,16 +50,16 @@ export function normalizeAbstractHeadings(text) {
   str = str.replace(/【方法】\s*そして\s*\n*【結果】/g, '【方法と結論】');
   str = str.replace(/【方法】\s*そして/g, '【方法と結論】');
 
-  // 2. JAMA系見出し（重要 / 設計・設定・参加者 / 介入 / 主な結果と測定値 / 結論と関連性 / 治験登録）
-  str = str.replace(/(?:^|\n|\s)(?:IMPORTANCE|重要)[:：]/gi, '\n【重要】');
-  str = str.replace(/(?:^|\n|\s)(?:DESIGN,?\s*SETTING,?\s*(?:AND\s+)?PARTICIPANTS|設計[・、]\s*設定[・、]\s*(?:および\s*)?参加者|デザイン[・、]\s*設定[・、]\s*対象)[:：]/gi, '\n【設計・設定・参加者】');
-  str = str.replace(/(?:^|\n|\s)(?:INTERVENTIONS?|介入)[:：]/gi, '\n【介入】');
-  str = str.replace(/(?:^|\n|\s)(?:MAIN OUTCOMES?\s*(?:AND\s+MEASURES)?|主な結果と測定値?|主要評価項目)[:：]/gi, '\n【主な結果と測定値】');
-  str = str.replace(/(?:^|\n|\s)(?:CONCLUSIONS?\s+AND\s+RELEVANCE|結論と関連性)[:：]/gi, '\n【結論と関連性】');
-  str = str.replace(/(?:^|\n|\s)(?:TRIAL REGISTRATION|CLINICAL TRIAL REGISTRATION|治験登録|試験登録|臨床試験登録)[:：]/gi, '\n【試験登録】');
-  str = str.replace(/(?:^|\n|\s)結論(?=(?:この研究|この試験|本研究|本試験|以上より|これらの結果))/g, '\n【結論】');
+  // 2. JAMA系見出し（行頭・改行・空白だけでなく「。」の直後にも対応）
+  str = str.replace(/(?:^|\n|\s|。)(?:IMPORTANCE|重要)[:：]/gi, '\n【重要】');
+  str = str.replace(/(?:^|\n|\s|。)(?:DESIGN,?\s*SETTING,?\s*(?:AND\s+)?PARTICIPANTS|設計[・、]\s*設定[・、]\s*(?:および\s*)?参加者|デザイン[・、]\s*設定[・、]\s*対象)[:：]/gi, '\n【設計・設定・参加者】');
+  str = str.replace(/(?:^|\n|\s|。)(?:INTERVENTIONS?|介入)[:：]/gi, '\n【介入】');
+  str = str.replace(/(?:^|\n|\s|。)(?:MAIN OUTCOMES?\s*(?:AND\s+MEASURES)?|主な結果と測定値?|主要評価項目)[:：]/gi, '\n【主な結果と測定値】');
+  str = str.replace(/(?:^|\n|\s|。)(?:CONCLUSIONS?\s+AND\s+RELEVANCE|結論と関連性)[:：]/gi, '\n【結論と関連性】');
+  str = str.replace(/(?:^|\n|\s|。)(?:TRIAL REGISTRATION|CLINICAL TRIAL REGISTRATION|治験登録|試験登録|臨床試験登録)[:：]/gi, '\n【試験登録】');
+  str = str.replace(/(?:^|\n|\s|。)(背景|目的|方法|結果|結論)(?=(?:この|本|われわれ|我々|対象|合計|すべて|全て|患者|単一|多施設|20\d\d|19\d\d))/g, '\n【$1】');
 
-  // 3. 一般系・英語見出し（コロン付き + 行頭単独英語見出し）
+  // 3. 一般系・英語見出し（コロン付き + 行頭/句点後単独英語見出し）
   str = str.replace(/(?:Backgraand|Background|BACKGROUND|【概要】)[:：]?/gi, '【背景】');
   str = str.replace(/(?<!【)(?:背景)[:：]/g, '【背景】');
   str = str.replace(/【概要】/g, '【背景】');
@@ -68,8 +68,8 @@ export function normalizeAbstractHeadings(text) {
   str = str.replace(/(?<!【)(?:Results|Result|RESULTS|成績|結果)[:：]/gi, '【結果】');
   str = str.replace(/(?<!【)(?:Conclusions|Conclusion|CONCLUSIONS|考察|結論)[:：]/gi, '【結論】');
 
-  // 行頭の単独英語見出し（コロンなし）にも対応
-  str = str.replace(/(?:^|\n)\s*(BACKGROUND|OBJECTIVES?|AIMS?|METHODS|RESULTS|CONCLUSIONS?)\s*(?=\n|\s+[A-Z])/g, (_, h) => {
+  // 行頭・句点後の単独英語見出し（コロンなし）にも対応
+  str = str.replace(/(?:^|\n|。)\s*(BACKGROUND|OBJECTIVES?|AIMS?|METHODS|RESULTS|CONCLUSIONS?)\s*(?=\n|\s+[A-Z])/g, (_, h) => {
     const u = h.toUpperCase();
     if (u === 'BACKGROUND') return '\n【背景】';
     if (u.startsWith('OBJECTIVE') || u.startsWith('AIM')) return '\n【目的】';

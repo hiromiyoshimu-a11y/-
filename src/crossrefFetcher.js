@@ -21,7 +21,7 @@ function stripJatsXml(raw) {
   return String(raw)
     .replace(/<\/?(?:jats:)?title[^>]*>/gi, ' ')
     .replace(/<\/?(?:jats:)?p[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<\/?[a-zA-Z][^>]*>/g, '')
     .replace(/\s+\n/g, '\n')
     .replace(/\n{2,}/g, '\n')
     .trim();
