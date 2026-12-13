@@ -374,4 +374,32 @@ test('Non-article filter: excludes cover images, issue info, full issue PDF, sup
     designRank: 3
   };
   assert.equal(isNonArticleRecord(boundaryPaper), false);
+
+  // JACC EP December editorials excluded
+  for (const t of ['Catheter or Calendar? Defining Value in a New Era of AF Ablation', 'Beyond the Scar', 'Reading the Blank Signature', 'Goodness, Gracious, Great Balls of Fire']) {
+    assert.equal(isNonArticleRecord({ title: t, authors: 'Author A', abstract: '抄録準備中' }), true);
+  }
+});
+
+test('Phase 11: SMARTBEATS restored, sampleSize & sampleSizeBasis fixes, SVC term, duplicate/empty-quote/IQR guards', () => {
+  const smartbeats = getPaperOrFail('42234449');
+  assert.equal(isNonArticleRecord(smartbeats), false);
+  assert.equal(smartbeats.sampleSize, 206);
+  const smartRel = evaluateEpRelevance({ title: smartbeats.title, abstract: smartbeats.abstract, isEpSpecialty: false });
+  assert.equal(smartRel.isRelevant, true);
+
+  assert.equal(getPaperOrFail('42020833').sampleSize, 2);
+  assert.equal(getPaperOrFail('43144554').sampleSize, 50);
+  assert.equal(getPaperOrFail('41211931').sampleSize, 1284);
+  assert.equal(getPaperOrFail('43132203').sampleSize, 1323);
+  assert.equal(getPaperOrFail('42671687').sampleSize, 0);
+  assert.equal(getPaperOrFail('42671687').sampleSizeBasis, 'report-only:no-patient-count');
+  assert.equal(getPaperOrFail('42665178').sampleSize, 130);
+  assert.equal(getPaperOrFail('42430082').sampleSize, 439);
+
+  assert.equal(cleanSummaryArtifacts('ICEガイド下でSVC摘出術を実施した。'), 'ICEガイド下でSVC隔離を実施した。');
+  assert.equal(isSummaryComplete('【背景】テスト\n【】空の見出しがある。\n【結論】有効。'), false);
+  assert.equal(isSummaryComplete('【背景】テスト「」空の引用。\n【結論】有効。'), false);
+  assert.equal(isSummaryComplete('【背景】心房細動アブレーションの有効性を評価した。\n【結論】心房細動アブレーションの有効性を評価した。'), false);
+  assert.equal(isSummaryComplete('【結果】353人の患者（年齢中央値65歳[IQR、57～61歳]）を対象とした。\n【結論】有効。'), false);
 });

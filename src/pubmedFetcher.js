@@ -20,7 +20,7 @@ const ANIMAL_NOUN = '(?:mice|mouse|rats|rat|pigs|pig|swine|porcine|dogs|dog|cani
 const ANIMAL_SPECIES_RE = /\b(?:mice|mouse|murine|rats|rat|porcine|swine|pig|pigs|canine|canines|dog|dogs|rabbit|rabbits|sheep|ovine|animal model|large-animal model)\b/i;
 const SPECIMEN_NOUN = '(?:hearts|samples|specimens|tissues|cells|preparations|atria|ventricles)';
 
-const EP_CORE_RE = /\b(?:atrial fibrillation|atrial flutter|atrial tachycardia|supraventricular tachycardia|ventricular tachycardia|ventricular fibrillation|premature (?:atrial|ventricular)(?:\s+(?:contractions?|complexes?|beats?))?|arrhythmias?|antiarrhythmics?|catheter ablation|pulsed[- ]field ablation|pulmonary vein isolation|radiofrequency ablation|cryoablation|cryoballoon|pacemakers?|pacing|defibrillators?|icds?|s-icd|ev-icd|crt-d|crt-p|cardiac resynchronization|conduction system pacing|left bundle branch|his bundle|leadless|lead extraction|left atrial appendage|laao|laac|electroanatomical|electrophysiolog(?:y|ic|ical)|brugada|long qt|cpvt|arvc|sudden cardiac death|cardioneuroablation|wolff-parkinson-white|wpw|avnrt|avrt|atrioventricular block|sick sinus|sinus node|channelopath(?:y|ies)|implantable cardiac monitors?|loop recorders?|syncope|electrocardiogra(?:ms?|phy)|ecg)\b/i;
+const EP_CORE_RE = /\b(?:atrial fibrillation|atrial flutter|atrial tachycardia|supraventricular tachycardia|ventricular tachycardia|ventricular fibrillation|premature (?:atrial|ventricular)(?:\s+(?:contractions?|complexes?|beats?))?|arrhythmias?|antiarrhythmics?|catheter ablation|pulsed[- ]field ablation|pulmonary vein isolation|radiofrequency ablation|cryoablation|cryoballoon|cardioversion|heart rhythm|pacemakers?|pacing|defibrillators?|icds?|s-icd|ev-icd|crt-d|crt-p|cardiac resynchronization|conduction system pacing|left bundle branch|his bundle|leadless|lead extraction|left atrial appendage|laao|laac|electroanatomical|electrophysiolog(?:y|ic|ical)|brugada|long qt|cpvt|arvc|sudden cardiac death|cardioneuroablation|wolff-parkinson-white|wpw|avnrt|avrt|atrioventricular block|sick sinus|sinus node|channelopath(?:y|ies)|implantable cardiac monitors?|loop recorders?|syncope|electrocardiogra(?:ms?|phy)|ecg)\b/i;
 
 const OFF_TOPIC_EXCLUSION_RE = /\b(?:breast cancer|giredestrant|her2-negative|er-positive|car-t|chimeric antigen receptor|chemotherapy|immunotherapy|immune checkpoint|oncology|carcinoma|adenocarcinoma|melanoma|leukemia|lymphoma|blood-pressure-lowering|antihypertensive|acute kidney injury|renal replacement|dialysis|lvad|left ventricular assist device|mechanical circulatory support|heart transplantation|osteoarthritis|arthroplasty|psoriasis|rheumatoid|covid-19|sars-cov-2)\b/i;
 
@@ -34,7 +34,8 @@ const WORD_NUMS = {
 
 function parseWordNumber(str) {
   if (!str) return 0;
-  const parts = String(str).toLowerCase().trim().split(/[\s-]+/).filter(Boolean);
+  const normalized = String(str).toLowerCase().trim().replace(/\bfifty-free\b/g, 'fifty');
+  const parts = normalized.split(/[\s-]+/).filter(Boolean);
   if (parts.length === 2 && parts[1] === 'hundred' && WORD_NUMS[parts[0]] && WORD_NUMS[parts[0]] < 10) {
     return WORD_NUMS[parts[0]] * 100;
   }
@@ -44,7 +45,7 @@ function parseWordNumber(str) {
   }
   return 0;
 }
-const WORD_NUM_PATTERN = '(?:one|two|three|four|five|six|seven|eight|nine)\\s+hundred|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine|ten';
+const WORD_NUM_PATTERN = '(?:one|two|three|four|five|six|seven|eight|nine)\\s+hundred|fifty-free|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine|ten';
 
 const DOMAIN_DEVICE_RE = /(ペースメーカ|ペースメーカー|\bICD\b|\bS-ICD\b|\bEV-ICD\b|\bCRT-D\b|\bCRT-P\b|左脚領域ペーシング|左脚ペーシング|ヒス束ペーシング|刺激伝導系ペーシング|\bLBBAP\b|\bLBBP\b|\bHBP\b|\bCSP\b|心臓再同期療法|両心室ペーシング|リードレス|Micra|Aveir|房室ブロック|洞不全症候群|徐脈|植込み型除細動器|植込み型心臓モニタ|\bICM\b|\bILR\b|ループレコーダ|リード抜去|デバイス感染|pacemaker|pacing|leadless|cardiac resynchronization|conduction system pacing|left bundle branch|his bundle|defibrillator|bradycardia|atrioventricular block|sick sinus|lead extraction|loop recorder)/gi;
 const DOMAIN_EP_RE = /(アブレーション|パルスフィールド|\bPFA\b|高周波|クライオ|冷凍凝固|電気生理学的検査|電気生理|\bEPS\b|マッピング|頻脈|頻拍|肺静脈隔離|\bPVI\b|心房細動|心房粗動|心房頻拍|上室|PSVT|AVNRT|AVRT|WPW|心室頻拍|心室細動|心室性期外収縮|心室期外収縮|左心耳|\bLAAO\b|\bLAAC\b|\bPVC\b|\bVT\b|\bVF\b|\bAF\b|\bAFL\b|ablation|pulsed[- ]field|electrophysiolog|mapping|pulmonary vein|tachycardia|fibrillation|flutter|arrhythmia|supraventricular|premature ventricular)/gi;
@@ -166,7 +167,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
       if (val > 0 && val < 10000) animalCands.push(val);
     }
     if (animalCands.length > 0) {
-      return { sampleSize: Math.max(...animalCands), sampleUnit: '頭', sampleSizeConfidence: '確定' };
+      return { sampleSize: Math.max(...animalCands), sampleUnit: '頭', sampleSizeConfidence: '確定', sampleSizeBasis: 'basic:animal-noun' };
     }
     const unitForBasic = ANIMAL_SPECIES_RE.test(lowerCombined) ? '頭' : '検体';
     const specRe = new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z-]+\\s+){0,2}?${SPECIMEN_NOUN}\\b`, 'gi');
@@ -177,7 +178,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
       if (val > 0 && val < 100000) specCands.push(val);
     }
     if (specCands.length > 0) {
-      return { sampleSize: Math.max(...specCands), sampleUnit: unitForBasic, sampleSizeConfidence: '確定' };
+      return { sampleSize: Math.max(...specCands), sampleUnit: unitForBasic, sampleSizeConfidence: '確定', sampleSizeBasis: 'basic:specimen-noun' };
     }
     // 動物・基礎研究で群別 n = X のみ記載されている場合は合算（例: n=8 + n=8 + n=8 + n=7）
     const basicNEq = [];
@@ -189,12 +190,17 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     }
     if (basicNEq.length >= 2 && basicNEq.length <= 8) {
       const sum = basicNEq.reduce((a, b) => a + b, 0);
-      return { sampleSize: sum, sampleUnit: unitForBasic, sampleSizeConfidence: '推定' };
+      return { sampleSize: sum, sampleUnit: unitForBasic, sampleSizeConfidence: '推定', sampleSizeBasis: 'basic:n-eq-sum' };
     }
     if (basicNEq.length === 1) {
-      return { sampleSize: basicNEq[0], sampleUnit: unitForBasic, sampleSizeConfidence: '推定' };
+      return { sampleSize: basicNEq[0], sampleUnit: unitForBasic, sampleSizeConfidence: '推定', sampleSizeBasis: 'basic:n-eq-single' };
     }
-    return { sampleSize: 0, sampleUnit: unitForBasic, sampleSizeConfidence: '不明' };
+    return { sampleSize: 0, sampleUnit: unitForBasic, sampleSizeConfidence: '不明', sampleSizeBasis: 'basic:none' };
+  }
+
+  // FDA MAUDE 等の報告件数のみで患者数がないデータベース解析は N不明 とする
+  if (/\b(?:individual-case\s+reports|medical\s+device\s+reports|maude)\b/i.test(lowerCombined) && !/\b\d+\s+patients\b/i.test(lowerCombined)) {
+    return { sampleSize: 0, sampleUnit: '例', sampleSizeConfidence: '不明', sampleSizeBasis: 'report-only:no-patient-count' };
   }
 
   // スクリーニング数・目標症例数・細胞用量（× 10）・群内分母（23 of 98 patients等）を除外したテキスト
@@ -206,25 +212,31 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
 
   // 1. 最優先（Tier 1）：解析対象総数・ITT解析数・全体コホート数を明示するパターン
   const analyzedPriorityRegexes = [
+    new RegExp(`\\bfrom\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}[^.;]{0,60},\\s*(${NUM_TOKEN})\\s*(?:\\([^)]*\\)\\s*){0,2}were\\s+(?:included|analyzed|analysed|enrolled)\\b`, 'gi'),
     new RegExp(`\\boverall,\\s*(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\s+(?:underwent|were\\s+(?:included|analyzed|analysed))\\b`, 'gi'),
     new RegExp(`\\b(?:all\\s+)?(${NUM_TOKEN})\\s+(?:randomi[sz]ed\\s+)?${SUBJECT_NOUN}\\s+(?:took\\s+at\\s+least[^.;]{0,70}\\s+and\\s+)?were\\s+included\\s+in\\s+the\\s+(?:primary|intention-to-treat|final|main)\\s+analysis\\b`, 'gi'),
     new RegExp(`\\b(?:we\\s+analyzed|we\\s+analysed|analyzed|analysed)\\s+(?:all\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bamong\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
-    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
+    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,4}?(?:physicians|respondents|clinicians|electrophysiologists)[^.;]{0,40}\\bresponded\\b`, 'gi'),
+    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}(?!\\s+were\\s+(?:assigned|allocated|randomized)\\s+to\\s+(?:the\\s+)?[a-z0-9-]+\\s+(?:group|arm)\\b)`, 'gi'),
     new RegExp(`\\bcohort\\s+study\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bmeta-analysis\\s+of\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b`, 'gi')
   ];
 
   const analyzedCandidates = [];
+  let analyzedBasis = '';
   for (const re of analyzedPriorityRegexes) {
     let m;
     while ((m = re.exec(cleanCombined)) !== null) {
       const val = parseFlexibleInt(m[1]);
-      if (val > 0) analyzedCandidates.push(val);
+      if (val > 0) {
+        analyzedCandidates.push({ val, phrase: m[0].slice(0, 60) });
+      }
     }
   }
   if (analyzedCandidates.length > 0) {
-    return { sampleSize: Math.max(...analyzedCandidates), sampleUnit: '例', sampleSizeConfidence: '確定' };
+    analyzedCandidates.sort((a, b) => b.val - a.val);
+    return { sampleSize: analyzedCandidates[0].val, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `analyzed:${analyzedCandidates[0].phrase}` };
   }
 
   // 2. 次優先（Tier 2）：登録数・ランダム化総数（群別「to the X group」を除外、英語数詞にも対応）
@@ -232,7 +244,8 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\bof\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:enrolled\\s+|randomi[sz]ed\\s+|included\\s+)?(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+were\\s+(?:randomi[sz]ed|randomly\\s+(?:assigned|allocated))(?!\\s+to\\s+(?:the\\s+)?[a-z0-9-]+\\s+(?:group|arm)\\b)`, 'gi'),
     new RegExp(`\\b(?:patients|participants|subjects|individuals)\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)(?:\\s+were\\s+randomi[sz]ed)?`, 'gi'),
-    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}(?:\\s*\\([^)]{1,50}\\)|\\s+[^.;]{1,160})?\\s+(?:were\\s+(?:randomized|randomised|assigned|randomly\\s+assigned|randomly\\s+allocated)(?!\\s+to\\s+(?:the\\s+)?[a-z0-9-]+\\s+(?:group|arm)\\b)|underwent)\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}(?:\\s*\\([^)]{1,50}\\)|\\s+[^.;]{1,160})?\\s+(?:were\\s+(?:randomized|randomised|assigned|randomly\\s+assigned|randomly\\s+allocated|enrolled)(?!\\s+to\\s+(?:the\\s+)?[a-z0-9-]+\\s+(?:group|arm)\\b)|underwent)\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+consecutive\\s+(?:[a-z-]+\\s+){0,2}?(?:${SUBJECT_NOUN}|young\\s+adults)\\b`, 'gi'),
     new RegExp(`\\b(?:total\\s+of|including|involving|comprising|enrolled|randomized|randomised|included)\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s*\\)`, 'gi')
   ];
@@ -242,27 +255,27 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     let m;
     while ((m = re.exec(cleanCombined)) !== null) {
       const val = parseFlexibleInt(m[1]) || parseWordNumber(m[1]);
-      if (val > 0) highCandidates.push(val);
+      if (val > 0) highCandidates.push({ val, phrase: m[0].slice(0, 60) });
     }
   }
 
   if (highCandidates.length > 0) {
-    const best = Math.max(...highCandidates);
-    return { sampleSize: best, sampleUnit: '例', sampleSizeConfidence: '確定' };
+    highCandidates.sort((a, b) => b.val - a.val);
+    return { sampleSize: highCandidates[0].val, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `cohort:${highCandidates[0].phrase}` };
   }
 
   // 2. 次点：一般的な「N patients/subjects/cases/participants」表記（イベント発症文を除外）
-  const nonEventCombined = cleanCombined.replace(new RegExp(`\\b${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\s+(?:developed|experienced|died|had\\s+events|met\\s+the)\\b`, 'gi'), ' ');
+  const nonEventCombined = cleanCombined.replace(new RegExp(`\\b${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\s+(?:\\([^)]*\\)\\s+)?(?:developed|experienced|died|had\\s+events|met\\s+the)\\b`, 'gi'), ' ');
   const generalRegexes = [
-    new RegExp(`\\b(${NUM_TOKEN})\\s+(?:consecutive\\s+|adult\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:consecutive\\s+|adult\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\b(?:enrolled|included|studied|treated|evaluated|followed)\\s+(${NUM_TOKEN})\\b`, 'gi')
   ];
   const generalCandidates = [];
   for (const re of generalRegexes) {
     let m;
     while ((m = re.exec(nonEventCombined)) !== null) {
-      const val = parseFlexibleInt(m[1]);
-      if (val > 0) generalCandidates.push(val);
+      const val = parseFlexibleInt(m[1]) || parseWordNumber(m[1]);
+      if (val > 0) generalCandidates.push({ val, phrase: m[0].slice(0, 60) });
     }
   }
 
@@ -276,15 +289,16 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
   }
 
   if (generalCandidates.length > 0) {
-    const maxGeneral = Math.max(...generalCandidates);
+    generalCandidates.sort((a, b) => b.val - a.val);
+    const maxGeneral = generalCandidates[0].val;
     if (nEqValues.length >= 2) {
       const sumArms = nEqValues.slice(0, 4).reduce((a, b) => a + b, 0);
-      if (generalCandidates.includes(sumArms)) {
-        return { sampleSize: sumArms, sampleUnit: '例', sampleSizeConfidence: '確定' };
+      if (generalCandidates.some(c => c.val === sumArms)) {
+        return { sampleSize: sumArms, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `general+arms:${sumArms}` };
       }
     }
     if (maxGeneral > 2 || isCaseReport || isCaseSeries) {
-      return { sampleSize: maxGeneral, sampleUnit: '例', sampleSizeConfidence: '確定' };
+      return { sampleSize: maxGeneral, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `general:${generalCandidates[0].phrase}` };
     }
   }
 
@@ -292,26 +306,26 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     const armCandidates = nEqValues.filter(v => v >= 5);
     if (armCandidates.length >= 2 && armCandidates.length <= 4) {
       const sum = armCandidates.reduce((a, b) => a + b, 0);
-      return { sampleSize: sum, sampleUnit: '例', sampleSizeConfidence: '推定' };
+      return { sampleSize: sum, sampleUnit: '例', sampleSizeConfidence: '推定', sampleSizeBasis: `n-eq-sum:${armCandidates.join('+')}` };
     }
     const maxNEq = Math.max(...nEqValues);
     if (maxNEq > 2 || isCaseReport || isCaseSeries) {
-      return { sampleSize: maxNEq, sampleUnit: '例', sampleSizeConfidence: '推定' };
+      return { sampleSize: maxNEq, sampleUnit: '例', sampleSizeConfidence: '推定', sampleSizeBasis: `n-eq-max:${maxNEq}` };
     }
   }
   if (nEqValues.length === 1 && (nEqValues[0] > 2 || isCaseReport || isCaseSeries)) {
-    return { sampleSize: nEqValues[0], sampleUnit: '例', sampleSizeConfidence: '推定' };
+    return { sampleSize: nEqValues[0], sampleUnit: '例', sampleSizeConfidence: '推定', sampleSizeBasis: `n-eq-single:${nEqValues[0]}` };
   }
 
   // 4. 症例報告・ケースシリーズ
   if (isCaseReport && !isCaseSeries) {
     const singleCaseSignals = /\b(?:a\s+case\s+(?:of|report)|we\s+(?:report|present)\s+a\s+case|\d+-year-old\s+(?:man|woman|male|female|patient))\b/i;
     if (singleCaseSignals.test(combined)) {
-      return { sampleSize: 1, sampleUnit: '例', sampleSizeConfidence: '確定' };
+      return { sampleSize: 1, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: 'case-report:single' };
     }
   }
 
-  return { sampleSize: 0, sampleUnit: '例', sampleSizeConfidence: '不明' };
+  return { sampleSize: 0, sampleUnit: '例', sampleSizeConfidence: '不明', sampleSizeBasis: 'none' };
 }
 
 /**
@@ -450,13 +464,13 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     designBasis = 'text:prospective';
   }
 
-  const { sampleSize, sampleUnit, sampleSizeConfidence } = extractSampleSize(title, abs, {
+  const { sampleSize, sampleUnit, sampleSizeConfidence, sampleSizeBasis } = extractSampleSize(title, abs, {
     isCaseReport,
     isCaseSeries,
     isBasicStudy
   });
 
-  return { designRank, studyTypeLabel, designBasis, sampleSize, sampleUnit, sampleSizeConfidence, isBasicStudy };
+  return { designRank, studyTypeLabel, designBasis, sampleSize, sampleUnit, sampleSizeConfidence, sampleSizeBasis, isBasicStudy };
 }
 
 /**
@@ -873,7 +887,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       }
 
       // 研究デザイン判定 & 症例数 (N) 抽出
-      const { designRank, studyTypeLabel, designBasis, sampleSize, sampleUnit, sampleSizeConfidence, isBasicStudy } = classifyStudyDesignAndSampleSize(title, abstractText, pubTypeNames, meshTerms);
+      const { designRank, studyTypeLabel, designBasis, sampleSize, sampleUnit, sampleSizeConfidence, sampleSizeBasis, isBasicStudy } = classifyStudyDesignAndSampleSize(title, abstractText, pubTypeNames, meshTerms);
 
       const volumeIssuePage = `${volume}${issue ? '(' + issue + ')' : ''}${pagination ? ':' + pagination : ''}`;
       const nonArticleReason = getNonArticleReason({
@@ -916,6 +930,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
         sampleSize,
         sampleUnit,
         sampleSizeConfidence,
+        sampleSizeBasis,
         isBasicStudy,
         relevanceScore,
         relevanceReason,
@@ -1042,6 +1057,9 @@ export async function recheckRecentPapersMetadata(papers = [], daysWindow = 90) 
     kept.push(p);
   }
 
-  console.log(`[PubMed Recheck] 直近90日再確認で除外: ${removedCount}件`);
+  console.log(`[PubMed Recheck] 直近${daysWindow}日再確認で除外: ${removedCount}件`);
+  if (removedCount > 50) {
+    throw new Error(`[PubMed Recheck] 異常な大量除外を検知しました (${removedCount}件)。誤除外防止のため処理を中断します。`);
+  }
   return kept;
 }

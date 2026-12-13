@@ -156,7 +156,7 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
         if (!rel.isRelevant) continue;
         item._relevance = rel;
       }
-      const { designRank, studyTypeLabel, designBasis, sampleSize, sampleUnit, sampleSizeConfidence, isBasicStudy } = classifyFn(title, abstractText, []);
+      const { designRank, studyTypeLabel, designBasis, sampleSize, sampleUnit, sampleSizeConfidence, sampleSizeBasis, isBasicStudy } = classifyFn(title, abstractText, []);
       const domainInfo = domainFn ? domainFn({ title, abstract: abstractText }, isBasicStudy) : {};
 
       const pubDate = formatCrossrefDate(item);
@@ -191,6 +191,7 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
         sampleSize,
         sampleUnit: sampleUnit || '例',
         sampleSizeConfidence,
+        sampleSizeBasis,
         isBasicStudy: Boolean(isBasicStudy),
         relevanceScore: item._relevance?.relevanceScore ?? 60,
         relevanceReason: item._relevance?.relevanceReason ?? 'ep-journal',

@@ -189,7 +189,7 @@ export function removeDesuMasuStrict(text) {
   return normalizeJhrsTerms(s);
 }
 
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
 /**
  * 論文タイトルの日本語訳を生成 (です・ます完全排除)
@@ -310,7 +310,8 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 - 各項目（【背景】【方法】【結果】【結論】※抄録の構成に応じて【背景と目的】【方法と結論】）はそれぞれ【1〜2文（各60〜90文字以内）】の短文ポイントでまとめること。
 - Background and aimsがまとめられている抄録は【背景と目的】、Methods and resultsがまとめられている抄録は【方法と結論】とすること。
 - 「〜です」「〜ます」「〜でした」「〜されます」などの丁寧語表現は1文字も絶対に使用禁止！【体言止め】または常体（〜である/〜であった/〜を認めた）のみ。
-- 「および関連性：」「臨床試験登録：」などの見出し断片や、「にに割り付けた」などの助詞重複を絶対に出力しないこと。
+- 「および関連性：」「臨床試験登録：」などの見出し断片や、「にに割り付けた」などの助詞重複、空の「」や【】を絶対に出力しないこと。
+- 【必須訳語】isolation＝隔離（例: SVC isolation＝上大静脈隔離/SVC隔離、決して「摘出」にしない）、ablation＝アブレーション、cardioversion＝電気的除細動。
 - 【結論】は最も主要な臨床成果・統計的結論を1文でズバリ提示すること。資金提供情報や治験番号、研究の限界は除外。
 
 【出力フォーマット (合計10行以内・簡潔要約)】:
@@ -535,10 +536,12 @@ export function cleanSummaryArtifacts(text) {
   // 1. 全角・半角括弧・コロン・単位有無を網羅した定型挿入除去
   s = s.replace(/[（(]\s*(?:[^()（）\n]*?(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/)?\s*(?:症例数\s*[:：]\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明)|N\s*=\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明))\s*[）)]/g, '');
   s = s.replace(/[（(]\s*(?:無作為化比較試験|メタ分析|前向き研究|後ろ向き研究|観察研究|症例報告|臨床試験|基礎研究|試験プロトコル)[^()（）\n]*(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/[^()（）\n]*[）)]/g, '');
-  // 2. 語尾誤り（〜しる / 〜りる / ありる / なりる）・助詞重複・見出し断片の補正
+  // 2. 語尾誤り（〜しる / 〜りる / ありる / なりる）・助詞重複・見出し断片・訳語誤りの補正
   s = s.replace(/(【[^】]+】)\s*(?:および|と)関連性[:：]\s*/g, '$1')
        .replace(/(?:および|と)関連性[:：]\s*/g, '')
        .replace(/臨床試験登録\s*[:：]\s*[。.]?$/gm, '')
+       .replace(/SVC\s*摘出術?/g, 'SVC隔離')
+       .replace(/上大静脈\s*摘出術?/g, '上大静脈隔離')
        .replace(/にに/g, 'に')
        .replace(/ておりる/g, 'ている')
        .replace(/てありる/g, 'てある')
@@ -579,9 +582,22 @@ export function isSummaryComplete(text) {
   if (/(?:…|\.\.\.|[:：、,]\s*[。.]?|[:：、,はをがにでと])\s*$/m.test(s)) return false;
   // 行末が英字1文字またはハイフン後の英語断片で途切れている（例: "再発性の P", "- EPStarfixed Electr"）
   if (/(?:\s[A-Za-z][。.]?$|-\s*[A-Za-z]+(?:\s+[A-Za-z]+)?[。.]?$)/m.test(s)) return false;
+  // 空の括弧・引用・見出しタグ
+  if (/【\s*】|「\s*」|（\s*）|\(\s*\)/.test(s)) return false;
   // 括弧・引用の閉じ忘れ
   const countChar = (ch) => (s.match(new RegExp(ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length;
   if (countChar('（') !== countChar('）') || countChar('(') !== countChar(')') || countChar('「') !== countChar('」')) return false;
+  // 中央値が IQR の範囲外という不可能な数値矛盾（例: 中央値65歳[IQR 57〜61歳]）
+  const iqrMatch = s.match(/中央値\s*(\d+(?:\.\d+)?)[^\d\n]{0,8}\[\s*IQR[^\d\n]*(\d+(?:\.\d+)?)\s*[〜～~\-–,、]\s*(\d+(?:\.\d+)?)/);
+  if (iqrMatch) {
+    const med = parseFloat(iqrMatch[1]);
+    const q1 = parseFloat(iqrMatch[2]);
+    const q3 = parseFloat(iqrMatch[3]);
+    if (!isNaN(med) && !isNaN(q1) && !isNaN(q3) && (med < q1 || med > q3)) return false;
+  }
+  // 同一文の重複チェック
+  const sents = s.split(/[。\n]+/).map(x => x.replace(/^【[^】]+】\s*/, '').trim()).filter(x => x.length >= 12);
+  if (new Set(sents).size < sents.length) return false;
   // 語尾誤り・助詞重複・見出し断片
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
   if (/にに|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]/.test(s)) return false;
@@ -618,10 +634,15 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     } catch {}
   }
 
+  const MAX_REGEN_PER_RUN = parseInt(process.env.MAX_REGEN_PER_RUN || '60', 10);
+  const MAX_GUARD_RETRIES = 3;
+  const pendingCandidates = [];
+
   for (let i = 0; i < papers.length; i++) {
     const paper = papers[i];
     const pmidStr = String(paper.pmid);
     const cached = cachedPaperMap.get(pmidStr);
+    const prevRetry = cached?.summaryRetryCount || 0;
 
     // キャッシュに完全な要約がある場合は再利用
     if (cached && cached.titleJa && cached.summaryJa && cached.abstractJa) {
@@ -641,42 +662,113 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       }
     }
 
-    console.log(`[Summarizer] (${i + 1}/${papers.length}) 🤖 新規/再生成処理中: PMID ${paper.pmid} - ${paper.title.slice(0, 40)}...`);
-
+    // タイトル翻訳・抄録全訳はキャッシュがあれば再利用
     paper.titleJa = (cached && isTitleComplete(cached.titleJa))
       ? cleanSummaryArtifacts(cached.titleJa)
       : await translateTitle(paper.title);
 
-    // 抄録がない場合、Free Article の本文を自動取得
-    const isNoAbstract = !paper.abstract || paper.abstract.includes('抄録なし') || paper.abstract.includes('Abstract not available');
+    const isNoAbstract = !paper.abstract || paper.abstract.includes('抄録なし') || paper.abstract.includes('抄録準備中') || paper.abstract.includes('Abstract not available');
     if (isNoAbstract) {
-      const fullText = await fetchFreeArticleFullText(paper.pmid, paper.doi, paper.title);
-      if (fullText) {
-        const fullSummary = await summarizeFromFullText(paper, fullText);
-        if (fullSummary && fullSummary.summaryJa) {
-          const cleanedFull = cleanSummaryArtifacts(fullSummary.summaryJa);
-          paper.summaryJa = isSummaryComplete(cleanedFull) ? cleanedFull : '';
-          paper.summaryStatus = paper.summaryJa ? 'ok' : 'pending';
-          paper.abstractJa = fullSummary.abstractJa;
-          continue;
-        }
-      }
       paper.summaryJa = '';
       paper.summaryStatus = 'pending';
       paper.abstractJa = (cached && cached.abstractJa) ? cached.abstractJa : '抄録なし (Abstract not available)';
       continue;
     }
 
-    const rawSummary = await summarizeAbstract(paper.title, paper.abstract, paper.studyTypeLabel, paper.sampleSize);
-    const cleanedSummary = cleanSummaryArtifacts(rawSummary);
-    paper.summaryJa = isSummaryComplete(cleanedSummary) ? cleanedSummary : '';
-    paper.summaryStatus = paper.summaryJa ? 'ok' : 'pending';
     paper.abstractJa = (cached && cached.abstractJa && !cached.abstractJa.includes('抄録なし'))
       ? cached.abstractJa
       : await translateAbstractFull(paper.abstract);
 
-    await new Promise(r => setTimeout(r, 150));
+    // ガード不合格が上限回数に達したものは無限再試行せず確定
+    if (cached?.summaryStatus === 'failed' || prevRetry >= MAX_GUARD_RETRIES) {
+      paper.summaryJa = '';
+      paper.summaryStatus = 'failed';
+      paper.summaryRetryCount = prevRetry;
+      paper.summaryFailReason = cached?.summaryFailReason || 'guard-failed-max-retries';
+      continue;
+    }
+
+    paper.summaryJa = '';
+    paper.summaryStatus = 'pending';
+    paper.summaryRetryCount = prevRetry;
+    pendingCandidates.push(paper);
   }
+
+  // 新着・直近分を最優先でソートして上限件数まで再生成
+  const parseDateMs = (d) => {
+    const t = Date.parse(String(d || '').replace(/-/g, ' '));
+    return isNaN(t) ? 0 : t;
+  };
+  pendingCandidates.sort((a, b) => {
+    if (Boolean(a.isNew) !== Boolean(b.isNew)) return a.isNew ? -1 : 1;
+    const diff = parseDateMs(b.pubDate) - parseDateMs(a.pubDate);
+    if (diff !== 0) return diff;
+    return String(b.pmid || '').localeCompare(String(a.pmid || ''));
+  });
+
+  let processedCount = 0;
+  let successCount = 0;
+  let apiErrorCount = 0;
+  let guardFailCount = 0;
+  let consecutiveApiErrors = 0;
+
+  for (const paper of pendingCandidates) {
+    if (processedCount >= MAX_REGEN_PER_RUN) {
+      console.log(`[Summarizer] 1回あたりの再生成上限 (${MAX_REGEN_PER_RUN}件) に達したため残りは次回実行へ持ち越します。`);
+      break;
+    }
+    if (consecutiveApiErrors >= 5) {
+      console.warn('[Summarizer] Gemini APIエラーが連続5件発生したため今回の再生成を中断します（次回再試行）。');
+      break;
+    }
+
+    processedCount++;
+    console.log(`[Summarizer] (${processedCount}/${Math.min(pendingCandidates.length, MAX_REGEN_PER_RUN)}) 🤖 新着優先要約生成: PMID ${paper.pmid} (${paper.pubDate}) - ${paper.title.slice(0, 40)}...`);
+
+    const rawSummary = await summarizeAbstract(paper.title, paper.abstract, paper.studyTypeLabel, paper.sampleSize);
+    const isFallbackTruncated = !rawSummary || /(?:…|\.\.\.)(?:\s|$)/m.test(rawSummary) || /対象集団および治療介入プロトコル/.test(rawSummary);
+    if (!rawSummary || isFallbackTruncated) {
+      apiErrorCount++;
+      consecutiveApiErrors++;
+      paper.summaryJa = '';
+      paper.summaryStatus = 'pending';
+      paper.summaryFailReason = 'api-error-or-fallback';
+      console.warn(`[Summarizer] ❌ API失敗/フォールバック (次回再試行): PMID ${paper.pmid}`);
+      await new Promise(r => setTimeout(r, 300));
+      continue;
+    }
+
+    consecutiveApiErrors = 0;
+    const cleanedSummary = cleanSummaryArtifacts(rawSummary);
+    if (isSummaryComplete(cleanedSummary)) {
+      paper.summaryJa = cleanedSummary;
+      paper.summaryStatus = 'ok';
+      paper.summaryFailReason = '';
+      successCount++;
+    } else {
+      guardFailCount++;
+      paper.summaryRetryCount = (paper.summaryRetryCount || 0) + 1;
+      paper.summaryJa = '';
+      if (paper.summaryRetryCount >= MAX_GUARD_RETRIES) {
+        paper.summaryStatus = 'failed';
+        paper.summaryFailReason = 'guard-failed-max-retries';
+        console.warn(`[Summarizer] ⛔ ガード不合格上限 (${MAX_GUARD_RETRIES}回) により要約未生成確定: PMID ${paper.pmid}`);
+      } else {
+        paper.summaryStatus = 'pending';
+        paper.summaryFailReason = 'guard-failed';
+        console.warn(`[Summarizer] ⚠️ ガード不合格 (${paper.summaryRetryCount}/${MAX_GUARD_RETRIES}回目・次回再試行): PMID ${paper.pmid}`);
+      }
+    }
+
+    await new Promise(r => setTimeout(r, 200));
+  }
+
+  const remainingPendingWithAbs = papers.filter((p) => {
+    const isNoAbs = !p.abstract || p.abstract.includes('抄録なし') || p.abstract.includes('抄録準備中') || p.abstract.includes('Abstract not available');
+    return !isNoAbs && p.summaryStatus === 'pending' && !(p.summaryJa || '').trim();
+  }).length;
+
+  console.log(`[Summarizer] 要約サマリー: 処理=${processedCount}件, 成功=${successCount}件, APIエラー=${apiErrorCount}件, ガード不合格=${guardFailCount}件, 抄録あり再生成待ち残=${remainingPendingWithAbs}件`);
 
   return papers;
 }

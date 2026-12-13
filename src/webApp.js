@@ -1190,13 +1190,15 @@ function renderSyncNotificationBar(data) {
   // 最新収集メッセージ
   let msg = data?.latestSyncInfo?.message;
   if (!msg) {
+    const newPapersList = allPapers.filter(p => p.isNew);
+    const newSummarizedCount = newPapersList.filter(p => (p.summaryJa || '').trim().length > 0).length;
     const journalCounts = {};
-    allPapers.filter(p => p.isNew).forEach(p => {
+    newPapersList.forEach(p => {
       const j = p.journalAbbr || p.journal || '主要誌';
       journalCounts[j] = (journalCounts[j] || 0) + 1;
     });
     const topJournals = Object.keys(journalCounts).slice(0, 3).join('・');
-    msg = `${topJournals || '各主要誌'}から新着論文 ${newCount}件 を自動収集・要約しました！`;
+    msg = `${topJournals || '各主要誌'}から新着論文 ${newCount}件 を収集しました（うち要約完了 ${newSummarizedCount}件）。`;
   }
 
   const msgEl = document.getElementById('syncNotifMessage');

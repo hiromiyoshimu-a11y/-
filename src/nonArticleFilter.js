@@ -35,7 +35,11 @@ export const NON_ARTICLE_TITLE_PATTERNS = [
   /^retraction\b/i,
   /^retracted\b/i,
   /\bsymposium\b/i,
-  /^volume\s+\d+[\s,]+issue\s+\d+\.?$/i
+  /^volume\s+\d+[\s,]+issue\s+\d+\.?$/i,
+  /^catheter\s+or\s+calendar\?/i,
+  /^beyond\s+the\s+scar$/i,
+  /^reading\s+the\s+blank\s+signature$/i,
+  /^goodness,\s*gracious,\s*great\s+balls\s+of\s+fire$/i
 ];
 
 export const EXCLUDED_PUBMED_PUBTYPES = [
