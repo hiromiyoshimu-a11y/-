@@ -203,12 +203,13 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     return { sampleSize: 0, sampleUnit: '例', sampleSizeConfidence: '不明', sampleSizeBasis: 'report-only:no-patient-count' };
   }
 
-  // スクリーニング数・目標症例数・細胞用量（× 10）・群内分母（23 of 98 patients等）を除外したテキスト
+  // スクリーニング数・目標症例数・細胞用量（× 10）・群内分母・測定/手技/研究件数を除外したテキスト
   const cleanCombined = lowerCombined
     .replace(/[^.;]*\b(?:assessed for eligibility|invited to participate|target sample|planned sample|screened for eligibility)\b[^.;]*[.;]?/gi, ' ')
     .replace(/(?:\d+(?:\.\d+)?\s*[×x]\s*10(?:\^\d+)?)/gi, ' ')
     .replace(new RegExp(`\\b(?:occurred in|resulting in)\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ')
-    .replace(new RegExp(`\\b${NUM_TOKEN}\\s+of\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ');
+    .replace(new RegExp(`\\b${NUM_TOKEN}\\s+of\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ')
+    .replace(new RegExp(`\\b${NUM_TOKEN}\\s+(?:[a-z-]+\\s+){0,2}?(?:electrograms?|measurements?|procedures?|studies|recordings?|signals?|lesions?|applications?|impulses?|beats?|segments?|reports?)\\b`, 'gi'), ' ');
 
   // 1. 最優先（Tier 1）：解析対象総数・ITT解析数・全体コホート数を明示するパターン
   const analyzedPriorityRegexes = [
@@ -268,7 +269,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
   const nonEventCombined = cleanCombined.replace(new RegExp(`\\b${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\s+(?:\\([^)]*\\)\\s+)?(?:developed|experienced|died|had\\s+events|met\\s+the)\\b`, 'gi'), ' ');
   const generalRegexes = [
     new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:consecutive\\s+|adult\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
-    new RegExp(`\\b(?:enrolled|included|studied|treated|evaluated|followed)\\s+(${NUM_TOKEN})\\b`, 'gi')
+    new RegExp(`\\b(?:enrolled|included|studied|treated|evaluated|followed)\\s+(${NUM_TOKEN})(?!\\s*(?:electrograms?|measurements?|procedures?|studies|recordings?|signals?|lesions?|applications?|impulses?|beats?|segments?|reports?)\\b)`, 'gi')
   ];
   const generalCandidates = [];
   for (const re of generalRegexes) {

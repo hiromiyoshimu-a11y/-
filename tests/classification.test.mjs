@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, isSummaryComplete, isTitleComplete } from '../src/summarizer.js';
-import { isNonArticleRecord } from '../src/nonArticleFilter.js';
+import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -402,4 +402,25 @@ test('Phase 11: SMARTBEATS restored, sampleSize & sampleSizeBasis fixes, SVC ter
   assert.equal(isSummaryComplete('【背景】テスト「」空の引用。\n【結論】有効。'), false);
   assert.equal(isSummaryComplete('【背景】心房細動アブレーションの有効性を評価した。\n【結論】心房細動アブレーションの有効性を評価した。'), false);
   assert.equal(isSummaryComplete('【結果】353人の患者（年齢中央値65歳[IQR、57～61歳]）を対象とした。\n【結論】有効。'), false);
+});
+
+test('Phase 12: Contact Index N=10, Conduction N=1323, SVC abstractJa, noun-phrase fragment, MAP-PFA empty abs, latestSyncInfo', () => {
+  const ci = (papersData.papers || []).find((p) => String(p.doi || '').toLowerCase() === '10.1002/joa3.70545');
+  assert.ok(ci, 'Contact Index paper should exist');
+  assert.equal(ci.sampleSize, 10);
+  assert.ok(String(ci.sampleSizeBasis || '').includes('patients'));
+
+  const cond = getPaperOrFail('43132203');
+  assert.equal(cond.sampleSize, 1323);
+  assert.ok(String(cond.sampleSizeBasis || '').includes('patients'));
+
+  const svc = getPaperOrFail('43166849');
+  assert.equal(/摘出/.test(svc.abstractJa || ''), false);
+  assert.equal(/摘出/.test(svc.summaryJa || ''), false);
+
+  assert.equal(isSummaryComplete('【背景】経静脈的リード抜去術（TLE）。\n【方法】後ろ向き研究を実施した。\n【結論】有効性を示した。'), false);
+  assert.equal(isSummaryComplete('【背景】対象を検討した。\n【方法】そして\n【結論】有効性を示した。'), false);
+
+  assert.equal(hasPaperAbstract({ abstract: 'gov registration: NCT07014423.' }), false);
+  assert.match(String(papersData.latestSyncInfo?.message || ''), /新着論文 \d+件 を収集しました（うち要約完了 \d+件）/);
 });

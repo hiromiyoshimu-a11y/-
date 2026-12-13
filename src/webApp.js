@@ -2742,7 +2742,20 @@ window.openDetail = function(pmid, options = {}) {
     <div class="detail-meta-list">
       <div class="meta-item"><span class="meta-label">掲載日</span><span class="meta-value">${formatPubDateJa(paper.pubDate)}</span></div>
       <div class="meta-item"><span class="meta-label">雑誌名・巻号</span><span class="meta-value">${escapeHtml(getJournalDisplayName(paper))} ${escapeHtml(paper.volumeIssuePage || '')}</span></div>
-      <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value">${paper.studyTypeLabel} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'})</span></div>
+      <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value">${paper.studyTypeLabel} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'}${(() => {
+        const b = String(paper.sampleSizeBasis || '');
+        let label = '';
+        if (b.startsWith('analyzed:')) label = '解析対象数';
+        else if (b.startsWith('cohort:')) label = '患者数・コホート表記';
+        else if (b.startsWith('general:')) label = '患者数表記';
+        else if (b.startsWith('n-eq-sum:') || b.startsWith('general+arms:')) label = '群別合計';
+        else if (b.startsWith('n-eq-')) label = '群記載より推定';
+        else if (b.startsWith('case-report:')) label = '症例報告';
+        else if (b.startsWith('basic:animal')) label = '動物頭数';
+        else if (b.startsWith('basic:specimen')) label = '検体数';
+        else if (b.startsWith('report-only:')) label = '報告件数のみ・患者数不明';
+        return label ? ` <span style="font-size:11.5px; color:var(--text-muted);">（根拠: ${label}）</span>` : '';
+      })()})</span></div>
       <div class="meta-item"><span class="meta-label">著者</span><span class="meta-value">${escapeHtml(paper.authors || '著者情報なし（編集部記事等）')}</span></div>
       <div class="meta-item"><span class="meta-label">DOI</span><span class="meta-value">${(() => { const d = normalizeDoi(paper.doi); return d ? `<a href="${buildDoiUrl(d)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d)}</a>` : 'N/A'; })()}</span></div>
       <div class="meta-item"><span class="meta-label">出典フォーマット</span><span class="meta-value">${escapeHtml(paper.citation)}</span></div>

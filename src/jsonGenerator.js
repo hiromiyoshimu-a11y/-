@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { hasPaperAbstract } from './nonArticleFilter.js';
 import path from 'path';
 
 /**
@@ -62,11 +63,16 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json') {
   const sortedNewJournals = Object.entries(journalNewCounts)
     .sort((a, b) => b[1] - a[1]);
 
+  const newSummarizedCount = processedPapers.filter(p => p.isNew && (p.summaryJa || '').trim().length > 0).length;
+  const summarizedCount = processedPapers.filter(p => (p.summaryJa || '').trim().length > 0).length;
+  const pendingWithAbstractCount = processedPapers.filter(p => hasPaperAbstract(p) && !(p.summaryJa || '').trim()).length;
+  const pendingNoAbstractCount = processedPapers.filter(p => !hasPaperAbstract(p) && !(p.summaryJa || '').trim()).length;
+
   let syncSummaryMessage = '';
   if (newCount > 0 && sortedNewJournals.length > 0) {
     const topJournals = sortedNewJournals.slice(0, 3).map(([name, c]) => `${name} (${c}件)`).join('、');
     const etc = sortedNewJournals.length > 3 ? ` など${sortedNewJournals.length}誌` : '';
-    syncSummaryMessage = `${topJournals}${etc}から新着論文 ${newCount}件 を自動収集・要約しました！`;
+    syncSummaryMessage = `${topJournals}${etc}から新着論文 ${newCount}件 を収集しました（うち要約完了 ${newSummarizedCount}件）。`;
   }
 
   const payload = {
@@ -76,6 +82,10 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json') {
     latestSyncInfo: {
       syncDate: todayStr,
       newCount: newCount,
+      newSummarizedCount,
+      summarizedCount,
+      pendingWithAbstractCount,
+      pendingNoAbstractCount,
       journalCounts: journalNewCounts,
       message: syncSummaryMessage
     },

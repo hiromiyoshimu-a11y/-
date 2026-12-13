@@ -3,6 +3,7 @@ import axios from 'axios';
 import dotenv from 'dotenv';
 import { fetchFreeArticleFullText, summarizeFromFullText } from './freeArticleFetcher.js';
 import { jhrsPromptInstructions, normalizeJhrsTerms } from './jhrsTermsHelper.js';
+import { hasPaperAbstract } from './nonArticleFilter.js';
 dotenv.config();
 
 let genAI = null;
@@ -470,15 +471,12 @@ export async function translateAbstractFull(abstract) {
   if (!abstract || abstract.includes('抄録なし') || abstract.includes('抄録準備中')) return 'PubMedに抄録が掲載されていません。リンク先の原文サイトを参照してください。';
 
   if (genAI) {
-    try {
-      let model;
+    for (const modelName of GEMINI_MODELS) {
       try {
-        model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-      } catch {
-        model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-      }
-      const prompt = `あなたは医学論文の厳格な専門翻訳者です。
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const prompt = `あなたは医学論文の厳格な専門翻訳者です。
 以下の英語論文抄録（Abstract）を、**1文も要約・省略・端折ることなく、文頭から最後の結論 (CONCLUSIONS) まで全ての文章・数値・統計データを漏らさず日本語に全文直訳・専門翻訳**してください。
+※重要用語: isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出術」にしない）、ablation＝アブレーション。
 
 【見出し・改行の厳格ルール】
 - 抄録の各セクションは、必ず以下の【見出し】を付け、**見出し直後で改行し、各パラグラフ（段落）の間に【必ず1行の空欄（空行）】を挟んで**可読性を高めて記述してください：
@@ -504,26 +502,52 @@ export async function translateAbstractFull(abstract) {
 【対象の英語抄録 (Abstract)】:
 ${abstract}`;
 
-      const result = await model.generateContent(prompt);
-      let text = result.response.text().trim();
-      if (text && /[\u3040-\u30ff\u4e00-\u9faf]/.test(text)) {
-        // パラグラフ毎の見出し直後改行＋無駄な空白行圧縮
-        text = text
-          .replace(/\n*【(背景|背景・目的|目的|方法|結果|結論)】\n*/g, '\n【$1】\n')
-          .replace(/\n{2,}/g, '\n')
-          .replace(/^\n+/, '')
-          .trim();
-        return text;
+        const result = await model.generateContent(prompt);
+        let text = result.response.text().trim();
+        if (text && /[\u3040-\u30ff\u4e00-\u9faf]/.test(text)) {
+          text = text
+            .replace(/\n*【(背景|背景・目的|目的|方法|結果|結論)】\n*/g, '\n【$1】\n')
+            .replace(/\n{2,}/g, '\n')
+            .replace(/^\n+/, '')
+            .trim();
+          return cleanSummaryArtifacts(text);
+        }
+      } catch {}
+    }
+  }
+
+  // セクション見出しごとに分割して翻訳し、見出しズレや長文途切れを防ぐ
+  const sectionBlocks = String(abstract).split(/\n(?=(?:IMPORTANCE|BACKGROUND|OBJECTIVE|OBJECTIVES|AIMS|DESIGN|SETTING|METHODS|INTERVENTIONS|MAIN OUTCOMES?|RESULTS|CONCLUSIONS?|IMPLICATIONS|TRIAL REGISTRATION)[^a-z\n]{0,40}:)/i);
+  if (sectionBlocks.length >= 2) {
+    const outBlocks = [];
+    for (const blk of sectionBlocks) {
+      const m = blk.match(/^([A-Z][A-Z\s,&/-]{2,40}):\s*([\s\S]*)$/);
+      if (m) {
+        const rawLabel = m[1].toUpperCase();
+        let jaLabel = 'その他';
+        if (/IMPORTANCE|BACKGROUND/.test(rawLabel)) jaLabel = '背景';
+        else if (/OBJECTIVE|AIM/.test(rawLabel)) jaLabel = '目的';
+        else if (/DESIGN|SETTING|METHOD|INTERVENTION|OUTCOME/.test(rawLabel)) jaLabel = '方法';
+        else if (/RESULT|FINDING/.test(rawLabel)) jaLabel = '結果';
+        else if (/CONCLUSION|IMPLICATION/.test(rawLabel)) jaLabel = '結論';
+        else if (/REGISTRATION/.test(rawLabel)) jaLabel = '試験登録';
+        const bodyJa = await translateToNaturalJapanese(m[2].trim());
+        outBlocks.push(`【${jaLabel}】\n${cleanSummaryArtifacts(bodyJa)}`);
+      } else {
+        outBlocks.push(cleanSummaryArtifacts(await translateToNaturalJapanese(blk.trim())));
       }
-    } catch {}
+    }
+    return outBlocks.join('\n').trim();
   }
 
   const translated = await translateToNaturalJapanese(abstract);
-  return translated
-    .replace(/\n*【(背景|背景・目的|目的|方法|結果|結論)】\n*/g, '\n【$1】\n')
-    .replace(/\n{2,}/g, '\n')
-    .replace(/^\n+/, '')
-    .trim();
+  return cleanSummaryArtifacts(
+    translated
+      .replace(/\n*【(背景|背景・目的|目的|方法|結果|結論)】\n*/g, '\n【$1】\n')
+      .replace(/\n{2,}/g, '\n')
+      .replace(/^\n+/, '')
+      .trim()
+  );
 }
 
 import fs from 'fs';
@@ -542,6 +566,8 @@ export function cleanSummaryArtifacts(text) {
        .replace(/臨床試験登録\s*[:：]\s*[。.]?$/gm, '')
        .replace(/SVC\s*摘出術?/g, 'SVC隔離')
        .replace(/上大静脈\s*摘出術?/g, '上大静脈隔離')
+       .replace(/SVC\s*分離/g, 'SVC隔離')
+       .replace(/上大静脈\s*\(?SVC\)?\s*の?\s*分離/g, '上大静脈 (SVC) の隔離')
        .replace(/にに/g, 'に')
        .replace(/ておりる/g, 'ている')
        .replace(/てありる/g, 'てある')
@@ -609,6 +635,18 @@ export function isSummaryComplete(text) {
   // 結果・結論が実質1文のみで極端に短いもの（例: タイトル言い換えのみ）
   const lines = s.split('\n').map(l => l.trim()).filter(Boolean);
   if (lines.length === 1 && s.length < 75) return false;
+  // 名詞句だけの断片文・接続詞のみのセクション（例: "【背景】経静脈的リード抜去術（TLE）。", "【方法】そして"）
+  for (const line of lines) {
+    const sections = line.split(/(?=【(?:背景|背景と目的|目的|方法|方法と結論|結果|結論)】)/);
+    for (const sec of sections) {
+      const body = sec.replace(/^【[^】]+】\s*/, '').replace(/[。.]\s*$/, '').trim();
+      if (!body) continue;
+      if (/^(?:そして|しかし|また|なお|そのため|したがって|一方で|ただし)$/.test(body)) return false;
+      if (body.length < 18 && !/(?:る|た|だ|ない|いる|ある|れる|られる|せる|させる|できる|可能|示唆|検討|評価|比較|解析|報告|確認|改善|低下|増加|減少|達成)$/.test(body)) {
+        return false;
+      }
+    }
+  }
   return true;
 }
 
@@ -634,7 +672,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     } catch {}
   }
 
-  const MAX_REGEN_PER_RUN = parseInt(process.env.MAX_REGEN_PER_RUN || '60', 10);
+  const MAX_REGEN_PER_RUN = parseInt(process.env.MAX_REGEN_PER_RUN || '100', 10);
   const MAX_GUARD_RETRIES = 3;
   const pendingCandidates = [];
 
@@ -657,7 +695,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
         paper.titleJa = isTitleComplete(cached.titleJa) ? cleanSummaryArtifacts(cached.titleJa) : await translateTitle(paper.title);
         paper.summaryJa = cleanedCached;
         paper.summaryStatus = 'ok';
-        paper.abstractJa = cached.abstractJa;
+        paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa);
         continue;
       }
     }
@@ -667,16 +705,17 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       ? cleanSummaryArtifacts(cached.titleJa)
       : await translateTitle(paper.title);
 
-    const isNoAbstract = !paper.abstract || paper.abstract.includes('抄録なし') || paper.abstract.includes('抄録準備中') || paper.abstract.includes('Abstract not available');
-    if (isNoAbstract) {
+    if (!hasPaperAbstract(paper)) {
       paper.summaryJa = '';
       paper.summaryStatus = 'pending';
-      paper.abstractJa = (cached && cached.abstractJa) ? cached.abstractJa : '抄録なし (Abstract not available)';
+      paper.abstractJa = (cached && cached.abstractJa && !cached.abstractJa.includes('抄録なし'))
+        ? cleanSummaryArtifacts(cached.abstractJa)
+        : '抄録なし (Abstract not available)';
       continue;
     }
 
     paper.abstractJa = (cached && cached.abstractJa && !cached.abstractJa.includes('抄録なし'))
-      ? cached.abstractJa
+      ? cleanSummaryArtifacts(cached.abstractJa)
       : await translateAbstractFull(paper.abstract);
 
     // ガード不合格が上限回数に達したものは無限再試行せず確定
@@ -694,7 +733,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     pendingCandidates.push(paper);
   }
 
-  // 新着・直近分を最優先でソートして上限件数まで再生成
+  // 新着・直近70% ＋ 古い順30% のハイブリッドキューで古い論文の取り残しを防ぐ
   const parseDateMs = (d) => {
     const t = Date.parse(String(d || '').replace(/-/g, ' '));
     return isNaN(t) ? 0 : t;
@@ -706,17 +745,20 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     return String(b.pmid || '').localeCompare(String(a.pmid || ''));
   });
 
+  const newestQuota = Math.ceil(MAX_REGEN_PER_RUN * 0.7);
+  const newestSlice = pendingCandidates.slice(0, newestQuota);
+  const remainder = pendingCandidates.slice(newestQuota);
+  const oldestQuota = MAX_REGEN_PER_RUN - newestSlice.length;
+  const oldestSlice = remainder.slice(-oldestQuota).reverse();
+  const batchQueue = [...newestSlice, ...oldestSlice];
+
   let processedCount = 0;
   let successCount = 0;
   let apiErrorCount = 0;
   let guardFailCount = 0;
   let consecutiveApiErrors = 0;
 
-  for (const paper of pendingCandidates) {
-    if (processedCount >= MAX_REGEN_PER_RUN) {
-      console.log(`[Summarizer] 1回あたりの再生成上限 (${MAX_REGEN_PER_RUN}件) に達したため残りは次回実行へ持ち越します。`);
-      break;
-    }
+  for (const paper of batchQueue) {
     if (consecutiveApiErrors >= 5) {
       console.warn('[Summarizer] Gemini APIエラーが連続5件発生したため今回の再生成を中断します（次回再試行）。');
       break;

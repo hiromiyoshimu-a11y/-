@@ -70,6 +70,10 @@ export function hasPaperAbstract(paper) {
   ) {
     return false;
   }
+  // 登録番号のみ等の実質空抄録（例: MAP-PFA の "gov registration: NCT07014423."）は抄録待ち扱い
+  if (abs.length < 80 || /^(?:clinicaltrials\.gov|gov\s+registration|trial\s+registration|registration\s*:)/i.test(abs)) {
+    return false;
+  }
   return true;
 }
 
