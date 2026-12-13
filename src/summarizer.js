@@ -161,6 +161,14 @@ export function removeDesuMasuStrict(text) {
        .replace(/得られます/g, '得られる')
        .replace(/でした/g, 'であった')
        .replace(/です([。.\s]|$)/g, 'である$1')
+       .replace(/ております([。.\s]|$)/g, 'ている$1')
+       .replace(/します([。.\s]|$)/g, 'する$1')
+       .replace(/あります([。.\s]|$)/g, 'ある$1')
+       .replace(/なります([。.\s]|$)/g, 'なる$1')
+       .replace(/([きぎしじちぢにひびみり])ます([。.\s]|$)/g, (_, ch, end) => {
+         const uMap = { 'き': 'く', 'ぎ': 'ぐ', 'し': 'す', 'じ': 'ず', 'ち': 'つ', 'ぢ': 'づ', 'に': 'ぬ', 'ひ': 'ふ', 'び': 'ぶ', 'み': 'む', 'り': 'る' };
+         return (uMap[ch] || ch) + end;
+       })
        .replace(/ます([。.\s]|$)/g, 'る$1')
        .replace(/[。.\s]+$/g, '')
        .trim();
@@ -524,15 +532,53 @@ ${abstract}`;
 import fs from 'fs';
 
 /**
+ * 要約文・タイトル中の定型挿入および「〜しる」「〜りる」等の語尾誤りを除去・補正する
+ */
+export function cleanSummaryArtifacts(text) {
+  let s = String(text || '');
+  // 1. 全角・半角括弧・コロン・単位有無を網羅した定型挿入除去
+  s = s.replace(/[（(]\s*(?:[^()（）\n]*?(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/)?\s*(?:症例数\s*[:：]\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明)|N\s*=\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明))\s*[）)]/g, '');
+  s = s.replace(/[（(]\s*(?:無作為化比較試験|メタ分析|前向き研究|後ろ向き研究|観察研究|症例報告|臨床試験|基礎研究|試験プロトコル)[^()（）\n]*(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/[^()（）\n]*[）)]/g, '');
+  // 2. 語尾誤り（〜しる / 〜りる / ありる / なりる）の補正
+  s = s.replace(/ておりる/g, 'ている')
+       .replace(/てありる/g, 'てある')
+       .replace(/([ぁ-んァ-ヶ一-龥A-Za-z0-9])しる(?=[。、.,\s\n]|$)/g, '$1する')
+       .replace(/ありる(?=[。、.,\s\n]|$)/g, 'ある')
+       .replace(/なりる(?=[。、.,\s\n]|$)/g, 'なる')
+       .replace(/つながりる(?=[。、.,\s\n]|$)/g, 'つながる')
+       .replace(/上回りる(?=[。、.,\s\n]|$)/g, '上回る')
+       .replace(/戻りる(?=[。、.,\s\n]|$)/g, '戻る')
+       .replace(/決まりる(?=[。、.,\s\n]|$)/g, '決まる')
+       .replace(/([ぁ-んァ-ヶ一-龥])りる(?=[。、.,\s\n]|$)/g, '$1る');
+  return s.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * 日本語タイトルが日英混在・語尾誤り・途切れのない完全な訳文かを判定
+ */
+export function isTitleComplete(titleJa) {
+  const s = String(titleJa || '').trim();
+  if (!s) return false;
+  if (!/[\u3040-\u30ff\u4e00-\u9faf]/.test(s)) return false;
+  if (/(?:…|\.\.\.)$/.test(s)) return false;
+  if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
+  // 4語以上の小文字英単語連続（英語断片混入）
+  if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
+  return true;
+}
+
+/**
  * 要約文が途中で切れておらず、語尾崩れや英語断片・定型挿入がないかを判定
  */
 export function isSummaryComplete(text) {
   const s = String(text || '').trim();
   if (!s || s.length < 15) return false;
-  if (/(?:…|\.\.\.|[、,はをがにでと])$/.test(s)) return false;
-  if (/(?:しる|ありる|なりる)/.test(s)) return false;
-  if (/\b[a-z]{3,}(?:\s+[a-z]{3,}){4,}\b/i.test(s)) return false;
-  if (/\((?:無作為化比較試験|メタ分析|前向き研究|観察研究|症例報告|臨床試験|基礎研究|試験プロトコル)[^)]*(?:N\s*=|症例数)[^)]*\)/.test(s)) return false;
+  if (/(?:…|\.\.\.)(?:\s|$)/m.test(s)) return false;
+  if (/[、,はをがにでと]$/.test(s)) return false;
+  if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
+  if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
+  if (/[（(]\s*(?:[^()（）\n]*?(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/)?\s*(?:症例数\s*[:：]\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明)|N\s*=\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明))\s*[）)]/.test(s)) return false;
+  if (/[（(]\s*(?:無作為化比較試験|メタ分析|前向き研究|後ろ向き研究|観察研究|症例報告|臨床試験|基礎研究|試験プロトコル)[^()（）\n]*(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/[^()（）\n]*[）)]/.test(s)) return false;
   return true;
 }
 

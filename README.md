@@ -23,7 +23,7 @@
                           └─▶ src/mailer.js + src/xDraftGenerator.js (メール通知 & X投稿下書き)
 ```
 
-### 対象14誌グループ
+### 対象15誌グループ
 - **総合医学・循環器トップ誌**（EP関連論文のみ抽出）: NEJM / Nat Med / JAMA / JAMA Cardiology / Circulation / European Heart Journal
 - **不整脈専門誌**（全原著を対象、Letter/Editorial/Comment除外）: Heart Rhythm / Heart Rhythm O2 / EP Europace / JACC: Clinical Electrophysiology / Circulation: Arrhythmia and Electrophysiology / JCE / JICE / Heart Rhythm Case Reports / Journal of Arrhythmia / 和文誌（心電図・心臓）
 

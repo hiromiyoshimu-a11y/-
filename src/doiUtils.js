@@ -102,8 +102,8 @@ export function extractTrialAndGroupMetadata(paper) {
   // 2. 試験名 (大文字アクロニム + Trial 等)
   let trialName = '';
   const trialPatterns = [
-    /(?:Extended Follow-Up of the|Follow-Up of the|Outcomes of the|Substudy of the|Results (?:From|of) the)\s+([A-Z][A-Z0-9-]{2,}(?:\s+[A-Z0-9-]{2,})?)\s+Trial\b/,
-    /\b(?:The\s+)?([A-Z][A-Z0-9-]{2,}(?:\s+[A-Z0-9-]{2,})?)\s+(?:Randomized\s+(?:Clinical\s+)?)?Trial\b/,
+    /(?:(?:A\s+)?Secondary\s+Analysis\s+of\s+the|Post-?[Hh]oc\s+Analysis\s+of\s+the|Extended\s+Follow-Up\s+of\s+the|Follow-Up\s+of\s+the|Outcomes\s+of\s+the|Substudy\s+of\s+the|Results\s+(?:From|of)\s+the)\s+([A-Z][A-Z0-9-]{2,}(?:\s+[A-Z0-9-]{2,})?)\s+(?:Randomi[sz]ed\s+(?:Controlled\s+|Clinical\s+)?)?Trial\b/,
+    /\b(?:The\s+)?([A-Z][A-Z0-9-]{2,}(?:\s+[A-Z0-9-]{2,})?)\s+(?:Randomi[sz]ed\s+(?:Controlled\s+|Clinical\s+)?)?Trial\b/,
     /\b([A-Z][A-Z0-9-]{3,})\s+trial\b/
   ];
   for (const re of trialPatterns) {

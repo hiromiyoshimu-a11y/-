@@ -678,7 +678,13 @@ function applyPaperData(data, skipPopup = false) {
       updatedBadgeEl.textContent = `📅 最終更新: ${updatedRaw}`;
     }
   }
-  document.getElementById('paperCountBadge').textContent = `📄 未読 ${unreadCount}件 (既読 ${readCount}件)`;
+  const groupedAllCount = groupPapersByTopic(allPapers).length;
+  const countBadgeEl = document.getElementById('paperCountBadge');
+  if (countBadgeEl) {
+    countBadgeEl.textContent = allPapers.length > groupedAllCount
+      ? `📄 全${allPapers.length.toLocaleString()}件（集約後 ${groupedAllCount.toLocaleString()}件表示・未読 ${unreadCount.toLocaleString()}件）`
+      : `📄 未読 ${unreadCount.toLocaleString()}件 (既読 ${readCount.toLocaleString()}件)`;
+  }
 
   const readTabBtn = document.getElementById('readTabBtn');
   if (readTabBtn) readTabBtn.textContent = `☑ 既読のみ (${readCount})`;
@@ -2348,7 +2354,13 @@ function renderPapers() {
   const unreadCount = allPapers.filter(p => !readPapers.includes(String(p.pmid))).length;
   const readCount = readPapers.length;
 
-  document.getElementById('paperCountBadge').textContent = `📄 未読 ${unreadCount}件 (既読 ${readCount}件)`;
+  const groupedAllCount = groupPapersByTopic(allPapers).length;
+  const countBadgeEl = document.getElementById('paperCountBadge');
+  if (countBadgeEl) {
+    countBadgeEl.textContent = allPapers.length > groupedAllCount
+      ? `📄 全${allPapers.length.toLocaleString()}件（集約後 ${groupedAllCount.toLocaleString()}件表示・未読 ${unreadCount.toLocaleString()}件）`
+      : `📄 未読 ${unreadCount.toLocaleString()}件 (既読 ${readCount.toLocaleString()}件)`;
+  }
   const readTabBtn = document.getElementById('readTabBtn');
   if (readTabBtn) readTabBtn.textContent = `☑ 既読のみ (${readCount})`;
   const showAllTabBtn = document.getElementById('showAllTabBtn');
@@ -2476,13 +2488,6 @@ function renderPapers() {
 
   // 同一試験・同一テーマ・同一ベースタイトルの重複集約（代表1件＋関連論文リスト）
   const groupedItems = groupPapersByTopic(filtered);
-
-  const countBadgeEl = document.getElementById('paperCountBadge');
-  if (countBadgeEl && currentFilterTab === 'all' && !searchText && (!periodVal || periodVal === '1y') && !selectedJournals && (!currentDomainFilter || currentDomainFilter === 'all') && !clinicalOnlyFilter) {
-    countBadgeEl.textContent = filtered.length > groupedItems.length
-      ? `📄 全${allPapers.length.toLocaleString()}件（未読 ${filtered.length.toLocaleString()}件 / 集約後 ${groupedItems.length.toLocaleString()}件表示）`
-      : `📄 未読 ${filtered.length.toLocaleString()}件 (既読 ${readCount}件)`;
-  }
 
   renderActiveFilterBar(searchText, periodVal, filtered.length, groupedItems.length);
 
@@ -2733,7 +2738,7 @@ window.openDetail = function(pmid, options = {}) {
       <div class="meta-item"><span class="meta-label">掲載日</span><span class="meta-value">${formatPubDateJa(paper.pubDate)}</span></div>
       <div class="meta-item"><span class="meta-label">雑誌名・巻号</span><span class="meta-value">${escapeHtml(getJournalDisplayName(paper))} ${escapeHtml(paper.volumeIssuePage || '')}</span></div>
       <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value">${paper.studyTypeLabel} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'})</span></div>
-      <div class="meta-item"><span class="meta-label">著者</span><span class="meta-value">${escapeHtml(paper.authors)}</span></div>
+      <div class="meta-item"><span class="meta-label">著者</span><span class="meta-value">${escapeHtml(paper.authors || '著者情報なし（編集部記事等）')}</span></div>
       <div class="meta-item"><span class="meta-label">DOI</span><span class="meta-value">${(() => { const d = normalizeDoi(paper.doi); return d ? `<a href="${buildDoiUrl(d)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d)}</a>` : 'N/A'; })()}</span></div>
       <div class="meta-item"><span class="meta-label">出典フォーマット</span><span class="meta-value">${escapeHtml(paper.citation)}</span></div>
     </div>

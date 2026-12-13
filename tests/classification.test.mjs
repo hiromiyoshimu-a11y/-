@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, isSummaryComplete, isTitleComplete } from '../src/summarizer.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -223,4 +223,76 @@ test('Production golden cases: DRIVE-AF, LOSE-AF, PFA-SHAM, BOX-AF, EARLY-RESYNC
   assert.notEqual(pig.designRank, 1);
   assert.equal(pig.sampleSize, 24);
   assert.equal(pig.sampleUnit, '頭');
+});
+
+test('Production golden cases batch 2: LEAD-LBBP, Digoxin, S-ICD, ABLATION, 60W/90W, h-iPSC, Canine, EGF, EPIC-CAD', () => {
+  const lead = getPaperOrFail('42429724');
+  assert.equal(lead.designRank, 1);
+  assert.equal(lead.sampleSize, 226);
+
+  const digoxin = getPaperOrFail('42106990');
+  assert.equal(digoxin.designRank, 1);
+  assert.equal(digoxin.sampleSize, 1769);
+
+  const sicdImp = getPaperOrFail('42283664');
+  assert.equal(sicdImp.designRank, 1);
+  assert.equal(sicdImp.sampleSize, 457);
+
+  const sicdBat = getPaperOrFail('43158661');
+  assert.equal(sicdBat.sampleSize, 4924);
+
+  const ablation = getPaperOrFail('43038430');
+  assert.equal(ablation.designRank, 1);
+  assert.equal(ablation.sampleSize, 323);
+
+  const pilot60 = getPaperOrFail('42781049');
+  assert.equal(pilot60.designRank, 1);
+  assert.equal(pilot60.sampleSize, 50);
+
+  const hipsc = getPaperOrFail('42398564');
+  assert.equal(hipsc.isBasicStudy, false);
+  assert.equal(hipsc.sampleSize, 24);
+  assert.equal(hipsc.sampleUnit, '例');
+
+  const brugadaDog = getPaperOrFail('42250894');
+  assert.equal(brugadaDog.isBasicStudy, true);
+  assert.equal(brugadaDog.sampleSize, 15);
+  assert.equal(brugadaDog.sampleUnit, '頭');
+
+  const canineLbb = getPaperOrFail('41528069');
+  assert.equal(canineLbb.isBasicStudy, true);
+  assert.equal(canineLbb.sampleSize, 31);
+  assert.equal(canineLbb.sampleUnit, '頭');
+
+  const egf = getPaperOrFail('42623431');
+  assert.notEqual(egf.designRank, 1);
+
+  const cna = getPaperOrFail('42060067');
+  assert.equal(cna.sampleSize, 20);
+
+  const epic1 = getPaperOrFail('43140225');
+  const epic2 = getPaperOrFail('42690164');
+  assert.equal(extractTrialAndGroupMetadata(epic1).groupKey, 'trial:EPIC-CAD');
+  assert.equal(extractTrialAndGroupMetadata(epic2).groupKey, 'trial:EPIC-CAD');
+  assert.equal(groupPapersByTopic([epic1, epic2]).length, 1);
+});
+
+test('Summary quality guards: parentheticals, typos, and mixed-language titles', () => {
+  assert.equal(isSummaryComplete('【背景】テスト（無作為化比較試験 (RCT) / 症例数: 不明）。'), false);
+  assert.equal(isSummaryComplete('【背景】不整脈の発生を軽減しる。'), false);
+  assert.equal(isSummaryComplete('【背景】予後の改善につながりる。'), false);
+  assert.equal(isSummaryComplete('【背景】限られておりる。'), false);
+  assert.equal(isTitleComplete('パルスフィールドアブレーション 対 conventional thermal ablation for paroxysmal 心房細動'), false);
+
+  const cleaned = cleanSummaryArtifacts('【背景】不整脈の発生を軽減しる。（観察研究・その他 / 症例数：不明）');
+  assert.equal(cleaned, '【背景】不整脈の発生を軽減する。');
+
+  for (const p of papersData.papers || []) {
+    if (p.summaryJa) {
+      assert.equal(isSummaryComplete(p.summaryJa), true, `Broken summaryJa remains for PMID ${p.pmid}`);
+    }
+    if (p.titleJa) {
+      assert.equal(isTitleComplete(p.titleJa), true, `Broken titleJa remains for PMID ${p.pmid}`);
+    }
+  }
 });
