@@ -55,6 +55,30 @@ export function getSummaryDisplayLabel(paper) {
 }
 
 /**
+ * カード・検索・RCTフィルタ・詳細モーダルの全表示経路で共通利用する要約解決ヘルパー
+ * 自身のsummaryJaがある場合はそれを返し、自身は未生成でも同一集約グループに要約済み論文がある場合は
+ * グループ代表要約として参照情報を返す。
+ */
+export function getEffectiveSummary(paper, groupSiblings = []) {
+  if (!hasPaperAbstract(paper)) {
+    return { status: 'no-abstract', text: '', sourcePaper: null };
+  }
+  const own = String(paper?.summaryJa || '').trim();
+  if (own) {
+    return { status: 'ok', text: own, sourcePaper: paper };
+  }
+  if (Array.isArray(groupSiblings) && groupSiblings.length > 0) {
+    const summarized = groupSiblings.find(
+      (s) => s && String(s.pmid) !== String(paper?.pmid) && String(s.summaryJa || '').trim()
+    );
+    if (summarized) {
+      return { status: 'group-fallback', text: String(summarized.summaryJa).trim(), sourcePaper: summarized };
+    }
+  }
+  return { status: 'pending', text: '', sourcePaper: null };
+}
+
+/**
  * JAMA系・一般系・英語見出しを含む抄録見出しを【見出し】形式へ正規化する
  */
 export function normalizeAbstractHeadings(text) {

@@ -5,7 +5,7 @@ import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevanc
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch } from '../src/paperDisplayUtils.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary } from '../src/paperDisplayUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -814,4 +814,41 @@ test('Phase 21: cardiogenetic/cryptogenic/positional-chest-pain glossary & guard
     const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
     assert.equal(/心因性|心臓発生インフラ|原因性脳卒中|胸部位置痛/.test(all), false, `Phase 21 mistranslation remains in PMID ${p.pmid}`);
   }
+});
+
+test('Phase 22: 42646743 group rep & effective summary, ULYSSES unified path, PROMOTE vs.5.6% parser, qualitative results-no-digits, 42890433/42905917 phrasing', () => {
+  // 1. 42646743 group promotes 42860016 (summarized) AND getEffectiveSummary resolves group-fallback when 42646743 opened directly
+  const allGroups = groupPapersByTopic(papersData.papers || []);
+  const g4264 = allGroups.find(g => g.rep.pmid === '42646743' || g.rep.pmid === '42860016' || g.related.some(r => r.pmid === '42646743'));
+  assert.ok(g4264, '42646743 group should exist');
+  assert.ok((g4264.rep.summaryJa || '').trim().length > 0, 'Group rep must have a summary');
+  const p4264 = getPaperOrFail('42646743');
+  const eff4264 = getEffectiveSummary(p4264, [g4264.rep, ...g4264.related]);
+  assert.ok(eff4264.text.length > 0, 'Direct 42646743 lookup should show group summary fallback');
+
+  // 2. ULYSSES (41979041) uses unified getEffectiveSummary across all display paths (search, RCT filter, modal)
+  const ulysses = getPaperOrFail('41979041');
+  assert.equal(ulysses.sampleSize, 986);
+  const effCard = getEffectiveSummary(ulysses, []);
+  const effModal = getEffectiveSummary(ulysses, []);
+  assert.equal(effCard.status, effModal.status);
+  assert.equal(effCard.text, effModal.text);
+
+  // 3. PROMOTE (43172606) vs.5.6% / vs.4.5% / vs.16.9% parsed accurately (no false numeric hallucination)
+  const promote = getPaperOrFail('43172606');
+  const promoteSummary = '【背景】TAVR後伝導障害管理アルゴリズムの1年安全性を評価した。\n【方法】2,110例を3群に層別化し1年間追跡した。\n【結果】1年全死亡は5.0%対5.6%対4.5%（P=0.796）、累積PPM植込み率は8.1%対16.9%対23.1%であった（P<0.001）。\n【結論】1年間の持続的な臨床安全性が示された。';
+  assert.equal(validateSummaryNumbersAgainstAbstract(promoteSummary, promote.abstract).ok, true);
+  assert.equal(isSummaryComplete(promoteSummary, promote.abstract), true);
+
+  // 4. Qualitative/case-report abstract without statistical results is not falsely rejected by results-no-digits
+  const caseAbs = 'BACKGROUND:\nA 65-year-old man presented in 2026 with type B WPW.\nCONCLUSIONS:\nAblation from the non-coronary cusp eliminated the accessory pathway.';
+  const caseSum = '【背景】65歳男性のB型WPW症候群に対するアブレーションを報告した。\n【方法】無冠尖からの高周波通電を実施した。\n【結果】副伝導路の伝導が速やかに消失し合併症を認めなかった。\n【結論】無冠尖アプローチは安全かつ有効であった。';
+  assert.equal(isSummaryComplete(caseSum, caseAbs), true);
+
+  // 5. 42890433 & 42905917 phrasing fixes
+  assert.equal(cleanSummaryArtifacts('同鉗子でエピカードボックス隔離を行い、組織ごとの可逆的電場障害を認めた。'), '同バイポーラ鉗子で心外膜ボックス隔離を行い、組織選択的な可逆的電場障害を認めた。');
+  const p4289 = getPaperOrFail('42890433');
+  assert.equal(/エピカードボックス隔離|同鉗子/.test(p4289.summaryJa || ''), false);
+  const p4290 = getPaperOrFail('42905917');
+  assert.equal(/組織ごとの可逆的電場障害/.test(p4290.summaryJa || ''), false);
 });

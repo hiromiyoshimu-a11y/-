@@ -7,7 +7,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
-import { findPaperByUrlParam, normalizeAbstractHeadings } from './paperDisplayUtils.js';
+import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary } from './paperDisplayUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -2509,10 +2509,11 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
 
     const titleJaHtml = highlightEscapedHtml(escapeHtml(normalizeMedicalTerms(paper.titleJa || paper.title)), searchText);
     const titleEnHtml = highlightEscapedHtml(escapeHtml(paper.title), searchText);
-    const summaryRawHtml = isNoAbstract
+    const effSum = getEffectiveSummary(paper, related);
+    const summaryRawHtml = effSum.status === 'no-abstract'
       ? ''
-      : ((paper.summaryJa || '').trim()
-          ? formatPaperPointsHtml(paper.summaryJa, true)
+      : (effSum.text
+          ? formatPaperPointsHtml(effSum.text, true)
           : '<div style="color: var(--text-muted); font-size: 12.5px;">要約未生成</div>');
     const summaryInnerHtml = searchText && summaryRawHtml
       ? summaryRawHtml.replace(/>([^<]+)</g, (_, t) => `>${highlightEscapedHtml(t, searchText)}<`)
@@ -2695,13 +2696,18 @@ window.openDetail = function(pmid, options = {}) {
   const isRead = readPapers.includes(pmidStr);
   const isBookmarked = bookmarks.includes(pmidStr);
 
-  // 論文のポイント (summaryJa)
-  const isNoAbsModal = !hasPaperAbstract(paper);
-  let formattedPointsHtml = isNoAbsModal
+  // 論文のポイント (summaryJa) — カード・検索・RCTフィルタ・詳細モーダルで同一の getEffectiveSummary を使用
+  const allGroupsForModal = groupPapersByTopic(allPapers);
+  const myGroupForModal = allGroupsForModal.find(g => String(g.rep.pmid) === pmidStr || g.related.some(r => String(r.pmid) === pmidStr));
+  const modalSiblings = myGroupForModal ? [myGroupForModal.rep, ...myGroupForModal.related].filter(r => String(r.pmid) !== pmidStr) : [];
+  const effModalSum = getEffectiveSummary(paper, modalSiblings);
+  let formattedPointsHtml = effModalSum.status === 'no-abstract'
     ? '<span style="color: var(--text-muted);">抄録待ち（PubMed登録後に自動生成されます）</span>'
-    : ((paper.summaryJa || '').trim()
-        ? formatPaperPointsHtml(paper.summaryJa, false)
-        : '<span style="color: var(--text-muted);">要約未生成</span>');
+    : (effModalSum.status === 'ok'
+        ? formatPaperPointsHtml(effModalSum.text, false)
+        : (effModalSum.status === 'group-fallback' && effModalSum.sourcePaper
+            ? `<div style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">※同一グループの要約済み論文（<a href="?paper=${encodeURIComponent(String(effModalSum.sourcePaper.pmid))}" onclick="event.preventDefault(); openDetail('${effModalSum.sourcePaper.pmid}');">PMID ${escapeHtml(String(effModalSum.sourcePaper.pmid))}</a>）の要点を表示</div>${formatPaperPointsHtml(effModalSum.text, false)}`
+            : '<span style="color: var(--text-muted);">要約未生成</span>'));
 
   // 抄録全訳 (abstractJa) の見出しバッジ化＆無駄な空白行完全排除
   let formattedAbsJa = formatSectionText(paper.abstractJa || paper.abstract || '抄録の全訳がありません。');
