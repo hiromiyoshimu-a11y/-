@@ -338,7 +338,7 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 - 各項目（【背景】【方法】【結果】【結論】※抄録がBackground and aimsで統合されている場合のみ【背景と目的】可）はそれぞれ【1〜2文（各60〜90文字以内）】の短文ポイントでまとめること。【結果】セクションは絶対に省略せず、【方法と結論】のような統合見出しも使わないこと。
 - 「〜です」「〜ます」「〜でした」「〜されます」などの丁寧語表現は1文字も絶対に使用禁止！また、体言止め（名詞・サ変名詞終わり：「〜を実施」「〜の解析」「〜の解明」「〜シリーズ」「〜に登録」等）も禁止し、すべての文を必ず常体の述語（〜である。/〜であった。/〜した。/〜を示した。/〜を認めた。）で完結させること。
 - 「および関連性：」「臨床試験登録：」などの見出し断片や、「にに割り付けた」などの助詞重複、空の「」や【】を絶対に出力しないこと。
-- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション、first-time ablation＝初回アブレーション（決して「初発例」にしない）、cardiac syncope＝心原性失神（決して「心因性失神」にしない）、serial cardiac magnetic resonance / serial CMR＝経時的心臓MRI／経時的CMR（決して「連続心臓磁気共鳴」にしない）、direct oral anticoagulant (DOAC)＝直接経口抗凝固薬（決して「直接口内抗凝固薬」にしない）、dual antiplatelet therapy＝2剤併用抗血小板療法（決して「二元抗血小板療法」にしない）、primary AF（vs stressor-associated AF / AF-mediated cardiomyopathy）＝一次性心房細動（決して「原発性心房細動」「原発性」にしない）、femoral approach/group＝大腿静脈アプローチ／大腿静脈群（決して「大腿骨アプローチ／大腿骨群」にしない）、left bundle branch＝左脚（決して「左束」にしない）、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号およびcm³等の単位は原文どおり保持すること。
+- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション、first-time ablation＝初回アブレーション（決して「初発例」にしない）、cardiac syncope＝心原性失神（決して「心因性失神」にしない）、cardiogenetic＝心臓遺伝学的（決して「心因性」「心臓発生」にしない）、cryptogenic stroke＝潜因性脳卒中（決して「原因性脳卒中」にしない）、positional chest pain＝体位性胸痛（決して「胸部位置痛」にしない）、post-procedural chest pain＝手技後の胸痛（決して「後の胸痛」にしない）、serial cardiac magnetic resonance / serial CMR＝経時的心臓MRI／経時的CMR（決して「連続心臓磁気共鳴」にしない）、direct oral anticoagulant (DOAC)＝直接経口抗凝固薬（決して「直接口内抗凝固薬」にしない）、dual antiplatelet therapy＝2剤併用抗血小板療法（決して「二元抗血小板療法」にしない）、primary AF（vs stressor-associated AF / AF-mediated cardiomyopathy）＝一次性心房細動（決して「原発性心房細動」「原発性」にしない）、femoral approach/group＝大腿静脈アプローチ／大腿静脈群（決して「大腿骨アプローチ／大腿骨群」にしない）、left bundle branch＝左脚（決して「左束」にしない）、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号およびcm³等の単位は原文どおり保持すること。
 - 【数値厳守】【結果】には必ず英語抄録に記載された実際の転帰数値（%、P値、HR/OR、症例数など）を含めること。英語抄録に存在しない数値（特にP値や%）を推測・捏造して記載することは絶対禁止！
 - 【結論】は最も主要な臨床成果・統計的結論を1文でズバリ提示すること。資金提供情報や治験番号、研究の限界は除外。
 
@@ -656,6 +656,11 @@ export function cleanSummaryArtifacts(text) {
        .replace(/原発性(?=\s*(?:AF|対|と|の|群))/g, '一次性')
        .replace(/連続心臓磁気共鳴/g, '経時的心臓MRI')
        .replace(/連続\s*CMR/g, '経時的CMR')
+       .replace(/心因性評価/g, '心臓遺伝学的評価')
+       .replace(/心臓発生インフラ/g, '心臓遺伝学インフラ')
+       .replace(/原因性脳卒中/g, '潜因性脳卒中')
+       .replace(/胸部位置痛/g, '体位性胸痛')
+       .replace(/(?<![手技術術])後の胸痛/g, '手技後の胸痛')
        .replace(/実例[。.]\s*TM\b/g, '実例')
        .replace(/\s+TM$/g, '')
        .replace(/\]\)[。.]\s*([Pp]\s*[=<>≤≥]\s*0?\.\d+)\)/g, ']; $1)')
@@ -707,7 +712,7 @@ export function isTitleComplete(titleJa) {
   if (!/[\u3040-\u30ff\u4e00-\u9faf]/.test(s)) return false;
   if (/(?:…|\.\.\.)$/.test(s)) return false;
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
-  if (/原発性心房細動|直接口内抗凝固薬|二元抗血小板療法|大腿骨アプローチ|大腿骨群|左束|連続心臓磁気共鳴|心因性失神|実例[。.]\s*TM/.test(s)) return false;
+  if (/原発性心房細動|直接口内抗凝固薬|二元抗血小板療法|大腿骨アプローチ|大腿骨群|左束|連続心臓磁気共鳴|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|実例[。.]\s*TM/.test(s)) return false;
   // 4語以上の小文字英単語連続（英語断片混入）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
   return true;
@@ -807,7 +812,7 @@ export function isAbstractJaValid(abstractJa, originalAbstract = '') {
   if (!s || s.includes('抄録なし') || s.includes('Abstract not available')) return false;
   if (P_DROP_RE.test(s)) return false;
   if (/[（(]\s*[）)]/.test(s)) return false;
-  if (/方法と結論|直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束/.test(s)) return false;
+  if (/方法と結論|直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛/.test(s)) return false;
   if (/(?:を使用してを|を対象にを|におけるをの|を評価するを|に割り付けを|\b[A-Z]\s+[A-Z]{2,}-[A-Z0-9]+\b)/.test(s)) return false;
   if (/(?:pmc-status|orcid\.org|AcademicSubjects|Published by Oxford University Press|All rights reserved\. For commercial re-use|Electronic address:|Correspondence:|Author contributions:)/i.test(s)) return false;
   if (/[\u3040-\u9faf]/.test(s) && /[A-Za-z]{4,}(?:\s+[A-Za-z]{2,}){6,}/.test(s)) return false;
@@ -904,7 +909,7 @@ export function isSummaryComplete(text, abstract = '') {
   // (b) 語尾誤り・助詞重複・見出し断片・同一語連続重複・誤訳パターン
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
   if (/(?:をの|にに|はは|がが|でで)|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]|設計、設定、および参加者\s*[:：]/.test(s)) return false;
-  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|心因性失神|連続心臓磁気共鳴|直接口内抗凝固薬|二元抗血小板療法|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
+  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|(?<![手技術術])後の胸痛|連続心臓磁気共鳴|直接口内抗凝固薬|二元抗血小板療法|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
   // (c) 英語断片混入・英字途中切断（例: "ブランキングpe", "OBJECTI"）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
   if (/[ぁ-んァ-ヶ一-龥][a-z]{1,4}(?=[のはをがにでと、。\s]|$)/m.test(s)) return false;

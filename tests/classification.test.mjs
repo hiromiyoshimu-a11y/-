@@ -765,3 +765,53 @@ test('Phase 20: failed-status non-blocking CI, 43145978 cardiac syncope, CAMERA-
     assert.equal(/対原発性|連続心臓磁気共鳴/.test(p.abstractJa || ''), false, `Mistranslation remains in abstractJa for PMID ${p.pmid}`);
   }
 });
+
+test('Phase 21: cardiogenetic/cryptogenic/positional-chest-pain glossary & guards, group rep summary promotion, grouped paper reachability', () => {
+  // 1. 42430082 cardiogenetic (no 心因性, no 心臓発生インフラ)
+  const p4243 = getPaperOrFail('42430082');
+  assert.equal(/心因性|心臓発生インフラ/.test(`${p4243.titleJa || ''}${p4243.summaryJa || ''}${p4243.abstractJa || ''}`), false);
+
+  // 2. 42936027 cryptogenic stroke (潜因性脳卒中, no 原因性脳卒中)
+  const ilr = getPaperOrFail('42936027');
+  assert.ok((ilr.titleJa || '').includes('潜因性脳卒中'));
+  assert.equal(/原因性脳卒中/.test(`${ilr.titleJa || ''}${ilr.summaryJa || ''}${ilr.abstractJa || ''}`), false);
+
+  // 3. 42378485 positional chest pain (体位性胸痛 / 手技後の胸痛)
+  const p4237 = getPaperOrFail('42378485');
+  assert.equal(/胸部位置痛|(?<![手技術術])後の胸痛/.test(`${p4237.titleJa || ''}${p4237.summaryJa || ''}${p4237.abstractJa || ''}`), false);
+
+  // 4. Unit tests for glossary & guards
+  assert.equal(cleanSummaryArtifacts('心因性評価と心臓発生インフラ、原因性脳卒中、胸部位置痛と後の胸痛。'), '心臓遺伝学的評価と心臓遺伝学インフラ、潜因性脳卒中、体位性胸痛と手技後の胸痛。');
+  assert.equal(isTitleComplete('原因性脳卒中後の植込み型ループレコーダー'), false);
+  assert.equal(isAbstractJaValid('結果：心因性評価および胸部位置痛を認めた。'), false);
+
+  // 5. PROMOTE (43172606) exists & groupPapersByTopic promotes summarized member over unsummarized representative
+  const promote = getPaperOrFail('43172606');
+  assert.equal(promote.sampleSize, 2110);
+  const mockGroup = groupPapersByTopic([
+    { pmid: '1001', title: 'PROMOTE Trial 1-year results', groupKey: 'trial:PROMOTE', summaryJa: '' },
+    { pmid: '1002', title: 'PROMOTE Trial main results', groupKey: 'trial:PROMOTE', summaryJa: '【背景】検討した。\n【方法】2110例を解析した。\n【結果】達成率95%であった。\n【結論】有効であった。' }
+  ]);
+  assert.equal(mockGroup.length, 1);
+  assert.equal(mockGroup[0].rep.pmid, '1002');
+  assert.equal(mockGroup[0].related[0].pmid, '1001');
+
+  // 6. All grouped papers are reachable by PMID search & deep link, and no group hides a summarized paper behind an unsummarized rep
+  const allGroups = groupPapersByTopic(papersData.papers || []);
+  for (const g of allGroups) {
+    if (g.related.length > 0 && !(g.rep.summaryJa || '').trim()) {
+      const relWithSum = g.related.filter(r => (r.summaryJa || '').trim());
+      assert.equal(relWithSum.length, 0, `Unsummarized rep ${g.rep.pmid} hides summarized related paper(s): ${relWithSum.map(r => r.pmid).join(',')}`);
+    }
+    for (const r of g.related) {
+      assert.equal(matchesPaperSearch(r, String(r.pmid)), true, `Grouped paper ${r.pmid} must match PMID search`);
+      assert.equal(findPaperByUrlParam(papersData.papers, String(r.pmid))?.pmid, r.pmid, `Grouped paper ${r.pmid} must resolve via deep link`);
+    }
+  }
+
+  // 7. Dataset-wide Phase 21 invariants: zero 心因性 / 原因性脳卒中 / 胸部位置痛
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/心因性|心臓発生インフラ|原因性脳卒中|胸部位置痛/.test(all), false, `Phase 21 mistranslation remains in PMID ${p.pmid}`);
+  }
+});

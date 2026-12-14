@@ -193,8 +193,10 @@ export function groupPapersByTopic(papers = []) {
       }
       groupedItems.push(entry);
     } else {
-      // Research Summary が先に代表になっていた場合は本論文を代表に繰り上げる
-      if (isSummaryArticle(entry.rep) && !isSummaryArticle(paper)) {
+      // Research Summary が先に代表になっていた場合、または代表に要約がなく追加論文（非Summary）に要約がある場合は代表に繰り上げる
+      const repHasSum = Boolean((entry.rep?.summaryJa || '').trim());
+      const paperHasSum = Boolean((paper?.summaryJa || '').trim());
+      if ((isSummaryArticle(entry.rep) && !isSummaryArticle(paper)) || (!isSummaryArticle(paper) && paperHasSum && !repHasSum)) {
         entry.related.push(entry.rep);
         entry.rep = paper;
       } else {

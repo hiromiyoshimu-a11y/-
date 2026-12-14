@@ -735,18 +735,20 @@ function getPaperAppUrl(pmid) {
 
 function restorePaperFromUrl() {
   try {
-    const param = new URLSearchParams(window.location.search).get('paper');
+    const urlParams = new URLSearchParams(window.location.search);
+    const hashMatch = window.location.hash.match(/paper=([^&]+)/);
+    const param = urlParams.get('paper') || (hashMatch ? decodeURIComponent(hashMatch[1]) : '');
     if (!param) return;
+    const match = findPaperByUrlParam(allPapers, param);
+    if (!match) return;
     const modal = document.getElementById('detailModal');
-    if (modal && modal.style.display === 'flex' && currentDetailPaper && String(currentDetailPaper.pmid) === param) {
+    if (modal && modal.style.display === 'flex' && currentDetailPaper && String(currentDetailPaper.pmid) === String(match.pmid)) {
       return;
     }
-    const match = findPaperByUrlParam(allPapers, param);
-    if (match) {
-      window.openDetail(match.pmid, { skipHistory: true });
-    }
+    window.openDetail(match.pmid, { skipHistory: true });
   } catch (_) {}
 }
+window.restorePaperFromUrl = restorePaperFromUrl;
 
 /**
  * クラウド（GitHub / サーバー）から最新論文データを自動同期
@@ -2462,8 +2464,10 @@ function renderPapers() {
     return;
   }
 
-  // 同一試験・同一テーマ・同一ベースタイトルの重複集約（代表1件＋関連論文リスト）
-  const groupedItems = groupPapersByTopic(filtered);
+  // 検索語がある場合は集約内論文も直接ヒット・表示させる。通常一覧では同一試験・同一テーマを集約表示
+  const groupedItems = searchText
+    ? filtered.map(p => ({ rep: p, related: [] }))
+    : groupPapersByTopic(filtered);
 
   renderActiveFilterBar(searchText, periodVal, filtered.length, groupedItems.length);
 
@@ -2637,8 +2641,10 @@ window.toggleBookmark = function(pmid) {
   pushUserStateToCloud(getSyncCode());
 };
 
-window.addEventListener('popstate', () => {
-  const param = new URLSearchParams(window.location.search).get('paper');
+function syncModalFromCurrentUrl() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const hashMatch = window.location.hash.match(/paper=([^&]+)/);
+  const param = urlParams.get('paper') || (hashMatch ? decodeURIComponent(hashMatch[1]) : '');
   if (param) {
     restorePaperFromUrl();
   } else {
@@ -2647,6 +2653,23 @@ window.addEventListener('popstate', () => {
       closeModal({ skipHistory: true });
     }
   }
+}
+window.addEventListener('popstate', syncModalFromCurrentUrl);
+window.addEventListener('hashchange', syncModalFromCurrentUrl);
+document.addEventListener('click', (ev) => {
+  const anchor = ev.target?.closest?.('a[href]');
+  if (!anchor) return;
+  try {
+    const u = new URL(anchor.href, window.location.href);
+    const param = u.searchParams.get('paper');
+    if (param && u.origin === window.location.origin) {
+      const match = findPaperByUrlParam(allPapers, param);
+      if (match) {
+        ev.preventDefault();
+        window.openDetail(match.pmid);
+      }
+    }
+  } catch (_) {}
 });
 
 window.openDetail = function(pmid, options = {}) {
@@ -2746,8 +2769,30 @@ window.openDetail = function(pmid, options = {}) {
       <div class="section-title">🔤 抄録 (Abstract) 英語原文</div>
       <div class="section-content en">${formattedAbsEn}</div>
     </div>
+
+    ${(() => {
+      const allGroups = groupPapersByTopic(allPapers);
+      const myGroup = allGroups.find(g => String(g.rep.pmid) === pmidStr || g.related.some(r => String(r.pmid) === pmidStr));
+      if (!myGroup || myGroup.related.length === 0) return '';
+      const siblings = [myGroup.rep, ...myGroup.related].filter(r => String(r.pmid) !== pmidStr);
+      if (siblings.length === 0) return '';
+      return `
+        <div class="section-block">
+          <div class="section-title">🔗 同一試験・関連論文 (${siblings.length}件)</div>
+          <div class="section-content">
+            ${siblings.map(r => `
+              <div class="related-paper-item" style="cursor:pointer; margin-bottom:8px;" onclick="openDetail('${r.pmid}')">
+                <div class="related-paper-meta">${formatPubDateJa(r.pubDate)} | ${escapeHtml(getJournalDisplayName(r))} | PMID: ${escapeHtml(String(r.pmid))}</div>
+                <div class="related-paper-title">${escapeHtml(normalizeMedicalTerms(r.titleJa || r.title))}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    })()}
   `;
 
+  modalBody.scrollTop = 0;
   const suggestBar = document.getElementById('selectionSuggestBar');
   if (suggestBar) suggestBar.style.display = 'none';
   document.getElementById('detailModal').style.display = 'flex';
