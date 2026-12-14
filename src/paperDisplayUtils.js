@@ -79,7 +79,7 @@ export function normalizeAbstractHeadings(text) {
   str = str.replace(/(?:^|\n|\s|。)(背景|目的|方法|結果|結論)(?=(?:この|本|われわれ|我々|対象|合計|すべて|全て|患者|単一|多施設|20\d\d|19\d\d))/g, '\n【$1】');
 
   // 3. 一般系・英語見出し（コロン付き + 行頭/句点後単独英語見出し）
-  str = str.replace(/(?:Backgraand|Background|BACKGROUND|【概要】)[:：]?/gi, '【背景】');
+  str = str.replace(/(?:Backgraand|Background|BACKGROUND|INTRODUCTION|【概要】|はじめに)[:：]?/gi, '【背景】');
   str = str.replace(/(?<!【)(?:背景)[:：]/g, '【背景】');
   str = str.replace(/【概要】/g, '【背景】');
   str = str.replace(/(?<!【背景と)(?:Aims|Aim|Objectives|Objective|AIMS|OBJECTIVES|目的)[:：]/gi, '【目的】');
