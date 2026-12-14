@@ -944,6 +944,29 @@ export function isSummaryComplete(text, abstract = '') {
 }
 
 /**
+ * isSummaryComplete 不合格時の主要理由を特定してログ用に返す（合格なら null）
+ */
+export function getSummaryGuardFailureReason(text, abstract = '') {
+  if (isSummaryComplete(text, abstract)) return null;
+  const s = String(text || '').trim();
+  if (!s || s.length < 15) return 'too-short';
+  if (P_DROP_RE.test(s)) return 'missing-p-symbol';
+  if (/【(?:背景|背景と目的|方法|結論)】/.test(s)) {
+    const resMatch = s.match(/【結果】([\s\S]*?)(?=【|$)/);
+    if (!resMatch || !resMatch[1].trim()) return 'missing-results-section';
+    if ((!abstract || /\d/.test(abstract)) && !/\d/.test(resMatch[1])) return 'results-no-digits';
+    if (hasMissingResultNumbers(s, abstract)) return 'results-missing-outcome-numbers';
+  }
+  if (abstract && abstract.length >= 80) {
+    const numCheck = validateSummaryNumbersAgainstAbstract(s, abstract);
+    if (!numCheck.ok) return `numeric-hallucination:${numCheck.mismatches.join(',')}`;
+  }
+  if (/(?:…|\.\.\.|[:：、,]\s*[。.]?|[:：、,はをがにでと])\s*$/m.test(s)) return 'truncated-end';
+  if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(s)) return 'hangul';
+  return 'predicate-or-language-guard';
+}
+
+/**
  * 英語抄録の変更や既存abstractJaの欠陥（文字脱落・PMC書誌情報混入・未訳英文）に基づき
  * abstractJaを無効化して再翻訳すべきかを判定する
  */
@@ -1110,7 +1133,8 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
 
     consecutiveApiErrors = 0;
     const cleanedSummary = cleanSummaryArtifacts(rawSummary);
-    if (isSummaryComplete(cleanedSummary, paper.abstract)) {
+    const guardFailReason = getSummaryGuardFailureReason(cleanedSummary, paper.abstract);
+    if (!guardFailReason) {
       paper.summaryJa = cleanedSummary;
       paper.summaryStatus = 'ok';
       paper.summaryFailReason = '';
@@ -1121,12 +1145,12 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       paper.summaryJa = '';
       if (paper.summaryRetryCount >= MAX_GUARD_RETRIES) {
         paper.summaryStatus = 'failed';
-        paper.summaryFailReason = 'guard-failed-max-retries';
-        console.warn(`[Summarizer] ⛔ ガード不合格上限 (${MAX_GUARD_RETRIES}回) により要約未生成確定: PMID ${paper.pmid}`);
+        paper.summaryFailReason = `guard-failed-max-retries:${guardFailReason}`;
+        console.warn(`[Summarizer] ⛔ ガード不合格上限 (${MAX_GUARD_RETRIES}回) により要約未生成確定: PMID ${paper.pmid} (${guardFailReason})`);
       } else {
         paper.summaryStatus = 'pending';
-        paper.summaryFailReason = 'guard-failed';
-        console.warn(`[Summarizer] ⚠️ ガード不合格 (${paper.summaryRetryCount}/${MAX_GUARD_RETRIES}回目・次回再試行): PMID ${paper.pmid}`);
+        paper.summaryFailReason = `guard-failed:${guardFailReason}`;
+        console.warn(`[Summarizer] ⚠️ ガード不合格 (${paper.summaryRetryCount}/${MAX_GUARD_RETRIES}回目・次回再試行): PMID ${paper.pmid} (${guardFailReason})`);
       }
     }
 
