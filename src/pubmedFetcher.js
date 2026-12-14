@@ -240,6 +240,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\b(${NUM_TOKEN})\\s+met\\s+inclusion\\s+criteria\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN})\\s*\\/\\s*${NUM_TOKEN}\\s*(?:\\([^)]*\\)\\s*)?completed\\s+data\\s+transfer\\b`, 'gi'),
     new RegExp(`\\bfrom\\s+(${NUM_TOKEN})\\s+individual\\s+patients\\b`, 'gi'),
+    new RegExp(`\\ball\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s+(?:implanted|undergoing|enrolled|included|treated|followed)\\b`, 'gi'),
     new RegExp(`\\ba\\s+subset\\s+of\\s+${SUBJECT_NOUN}\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)`, 'gi'),
     new RegExp(`\\bfrom\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}[^.;]{0,60},\\s*(${NUM_TOKEN})\\s*(?:\\([^)]*\\)\\s*){0,2}were\\s+(?:included|analyzed|analysed|enrolled)\\b`, 'gi')
   ];

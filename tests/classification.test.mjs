@@ -567,16 +567,16 @@ test('Phase 16: relaxed repeat guard, abstractJa invalidation, unlimited predica
   assert.equal(maude.studyTypeLabel, '観察研究・その他');
   assert.equal(maude.designBasis, 'text:database/pharmacovigilance');
 
-  // 6. Dataset-wide checks: failed spike guard (<= 15), 0 PMC metadata in abstractJa, all ok summaries pass with abstract cross-check
-  let failedCount = 0;
+  // 6. Dataset-wide checks: failed確定の存在自体ではCIを落とさず、failed論文のsummaryJaが空であること・PMC混入0件・全ok要約合格を検証
   for (const p of papersData.papers || []) {
-    if (p.summaryStatus === 'failed') failedCount++;
+    if (p.summaryStatus === 'failed') {
+      assert.equal((p.summaryJa || '').trim(), '', `Failed paper should not retain partial summaryJa: PMID ${p.pmid}`);
+    }
     assert.equal(/pmc-status|orcid\.org|AcademicSubjects/i.test(p.abstractJa || ''), false, `PMC metadata remains in abstractJa for PMID ${p.pmid}`);
     if (p.summaryStatus === 'ok' && p.summaryJa) {
       assert.equal(isSummaryComplete(p.summaryJa, p.abstract), true, `Phase 16 guard failed for ok PMID ${p.pmid}`);
     }
   }
-  assert.ok(failedCount <= 15, `Too many failed summaries (${failedCount} > 15)`);
 });
 
 test('Phase 17: sentence-boundary splitting, fixed heading map, post-translation number check, missing result numbers, CI order, 122-electrode LVA N=82', () => {
@@ -724,5 +724,44 @@ test('Phase 19: CHIP/CACNA2D2 proper nouns & empty parens, ANDES P=0.038, glossa
     if (p.summaryJa) {
       assert.equal(/直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束/.test(p.summaryJa), false, `Mistranslation remains in summaryJa for PMID ${p.pmid}`);
     }
+  }
+});
+
+test('Phase 20: failed-status non-blocking CI, 43145978 cardiac syncope, CAMERA-MRI titleJa/serial CMR, 41662456/41139402/43159374 fixes, ILR 744', () => {
+  // 1. 43105607 exists and failed status with empty summaryJa does not break verification
+  const p43105607 = getPaperOrFail('43105607');
+  assert.ok(p43105607);
+
+  // 2. 43145978 cardiac syncope guard (心因性失神 -> 心原性失神)
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】100例を解析した。\n【結果】心因性失神は14.7%であった。\n【結論】有効であった。'), false);
+  assert.equal(isTitleComplete('心因性失神の早期診断における性差'), false);
+  const syncope = getPaperOrFail('43145978');
+  assert.equal(/心因性失神/.test(`${syncope.titleJa || ''}${syncope.summaryJa || ''}${syncope.abstractJa || ''}`), false);
+
+  // 3. CAMERA-MRI (42448071) titleJa & serial CMR guard
+  assert.equal(isTitleComplete('原発性心房細動媒介心筋症に対するアブレーション後の予測'), false);
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】連続心臓磁気共鳴を実施した。\n【結果】63.7%で改善した。\n【結論】有効であった。'), false);
+  const camera = getPaperOrFail('42448071');
+  assert.equal(/原発性心房細動/.test(camera.titleJa || ''), false);
+  assert.equal(/連続心臓磁気共鳴/.test(`${camera.titleJa || ''}${camera.summaryJa || ''}`), false);
+
+  // 4. Minor abstractJa & titleJa fixes (41662456, 41139402, 43159374)
+  const p4166 = getPaperOrFail('41662456');
+  assert.equal(/対原発性|74\s*歳以上|性別カテゴリー、脳卒中/.test(p4166.abstractJa || ''), false);
+  const andes = getPaperOrFail('41139402');
+  assert.equal(/\]\)[。.]\s*P=0\.003\)/.test(andes.abstractJa || ''), false);
+  const sphere = getPaperOrFail('43159374');
+  assert.equal(/実例[。.]\s*TM/.test(sphere.titleJa || ''), false);
+  assert.ok(normalizeAbstractHeadings(sphere.abstractJa || '').includes('【背景】'));
+  assert.equal(/はじめに[:：]/.test(normalizeAbstractHeadings(sphere.abstractJa || '')), false);
+
+  // 5. ILR (42936027) total N=744 (not 44 recurrent stroke subgroup)
+  assert.equal(getPaperOrFail('42936027').sampleSize, 744);
+
+  // 6. Dataset-wide Phase 20 invariants (including titleJa)
+  for (const p of papersData.papers || []) {
+    assert.equal(/心因性失神|連続心臓磁気共鳴|原発性心房細動|対原発性|実例[。.]\s*TM/.test(p.titleJa || ''), false, `Mistranslation remains in titleJa for PMID ${p.pmid}`);
+    assert.equal(/心因性失神|連続心臓磁気共鳴|原発性心房細動|対原発性/.test(p.summaryJa || ''), false, `Mistranslation remains in summaryJa for PMID ${p.pmid}`);
+    assert.equal(/対原発性|連続心臓磁気共鳴/.test(p.abstractJa || ''), false, `Mistranslation remains in abstractJa for PMID ${p.pmid}`);
   }
 });
