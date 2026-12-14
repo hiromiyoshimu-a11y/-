@@ -28,6 +28,25 @@ export function findPaperByUrlParam(papers = [], param = '') {
 }
 
 /**
+ * サイト内検索のヒット判定（タイトル・要約・抄録・著者に加え PMID・DOI を対象に含める）
+ */
+export function matchesPaperSearch(paper, query) {
+  const q = String(query || '').toLowerCase().trim();
+  if (!q) return true;
+  if (!paper) return false;
+  return (
+    String(paper.pmid || '').toLowerCase().includes(q) ||
+    String(paper.doi || '').toLowerCase().includes(q) ||
+    String(paper.titleJa || '').toLowerCase().includes(q) ||
+    String(paper.title || '').toLowerCase().includes(q) ||
+    String(paper.summaryJa || '').toLowerCase().includes(q) ||
+    String(paper.abstractJa || '').toLowerCase().includes(q) ||
+    String(paper.abstract || '').toLowerCase().includes(q) ||
+    String(paper.authors || '').toLowerCase().includes(q)
+  );
+}
+
+/**
  * 抄録表示ステータスラベルを返す（hasPaperAbstract 共有判定を使用）
  */
 export function getSummaryDisplayLabel(paper) {

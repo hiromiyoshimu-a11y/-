@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings } from '../src/paperDisplayUtils.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch } from '../src/paperDisplayUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -667,6 +667,60 @@ test('Phase 18: display-side heading fix, comma-lt P-drop, CRT QRS 152 / 4311650
     }
     if (p.summaryJa) {
       assert.equal(P_DROP_RE.test(p.summaryJa), false, `P-drop remains in summaryJa for PMID ${p.pmid}`);
+    }
+  }
+});
+
+test('Phase 19: CHIP/CACNA2D2 proper nouns & empty parens, ANDES P=0.038, glossary, PMID search, sample sizes (40996829/43145978/43159374), off-peak cron', () => {
+  // 1. CHIP (42610248), CACNA2D2 (43070174), ANDES (41139402)
+  const chip = getPaperOrFail('42610248');
+  assert.ok(chip.abstractJa.includes('DNMT3A'));
+  assert.ok(chip.abstractJa.includes('TET2'));
+  assert.equal(/[（(]\s*[）)]/.test(chip.abstractJa), false);
+  assert.equal(hasMissingProperNouns(chip.abstract, chip.abstractJa).ok, true);
+
+  const cacna = getPaperOrFail('43070174');
+  assert.ok(cacna.abstractJa.toUpperCase().includes('CACNA2D2'));
+  assert.equal(/[（(]\s*[）)]/.test(cacna.abstractJa), false);
+  assert.equal(hasMissingProperNouns(cacna.abstract, cacna.abstractJa).ok, true);
+
+  const andes = getPaperOrFail('41139402');
+  assert.ok(andes.abstractJa.includes('0.038'));
+  assert.equal(validateTranslationNumbers(andes.abstract, andes.abstractJa).ok, true);
+  assert.equal(/直接口内抗凝固薬/.test(`${andes.summaryJa || ''}${andes.abstractJa || ''}`), false);
+
+  // 2. Unit checks for proper noun & empty paren detection
+  assert.equal(hasMissingProperNouns('Most common in DNMT3A (49.4%) and TET2 (28.3%).', '最も一般的だったのは（49.4%）と（28.3%）であった。').ok, false);
+  assert.equal(isAbstractJaValid('補助サブユニット alpha2delta2 () の発現が減少した。'), false);
+
+  // 3. Glossary normalization
+  assert.equal(cleanSummaryArtifacts('直接口内抗凝固薬、原発性心房細動、大腿骨アプローチ、大腿骨群、遠位左束束。'), '直接経口抗凝固薬、一次性心房細動、大腿静脈アプローチ、大腿静脈群、遠位左脚。');
+
+  // 4. PMID search
+  const p42 = getPaperOrFail('42322512');
+  assert.equal(matchesPaperSearch(p42, '42322512'), true);
+  assert.equal(matchesPaperSearch(p42, '99999999'), false);
+
+  // 5. Sample size discrepancies
+  assert.equal(getPaperOrFail('40996829').sampleSize, 340);
+  assert.equal(getPaperOrFail('43145978').sampleSize, 2703);
+  assert.equal(getPaperOrFail('43159374').sampleSize, 45);
+  assert.equal(getPaperOrFail('42537974').sampleSize, 0);
+  assert.equal(getPaperOrFail('42537974').sampleSizeBasis, 'report-only:no-patient-count');
+
+  // 6. Off-peak cron slot
+  const yml = fs.readFileSync(new URL('../.github/workflows/weekly_pubmed.yml', import.meta.url), 'utf8');
+  assert.match(yml, /cron:\s*'17 21 \* \* 0,1,3,4'/);
+
+  // 7. Dataset-wide Phase 19 invariants
+  for (const p of papersData.papers || []) {
+    if (hasPaperAbstract(p)) {
+      assert.equal(/[（(]\s*[）)]/.test(p.abstractJa || ''), false, `Empty parens remain in abstractJa for PMID ${p.pmid}`);
+      assert.equal(hasMissingProperNouns(p.abstract, p.abstractJa).ok, true, `Missing proper nouns in abstractJa for PMID ${p.pmid}`);
+      assert.equal(/直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束/.test(p.abstractJa || ''), false, `Mistranslation remains in abstractJa for PMID ${p.pmid}`);
+    }
+    if (p.summaryJa) {
+      assert.equal(/直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束/.test(p.summaryJa), false, `Mistranslation remains in summaryJa for PMID ${p.pmid}`);
     }
   }
 });

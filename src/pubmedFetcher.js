@@ -203,8 +203,8 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     return { sampleSize: 0, sampleUnit: unitForBasic, sampleSizeConfidence: '不明', sampleSizeBasis: 'basic:none' };
   }
 
-  // FDA MAUDE 等の報告件数のみで患者数がないデータベース解析は N不明 とする
-  if (/\b(?:individual-case\s+reports|medical\s+device\s+reports|maude)\b/i.test(lowerCombined) && !/\b\d+\s+patients\b/i.test(lowerCombined)) {
+  // FDA MAUDE 等の報告件数のみで患者数がないデータベース解析は N不明 とする（45 individual patients 等のように患者数が明記されている場合は抽出を続行）
+  if (/\b(?:individual-case\s+reports|medical\s+device\s+reports|maude)\b/i.test(lowerCombined) && !/\b\d[\d,]*\s+(?:[a-z-]+\s+)?patients\b/i.test(lowerCombined)) {
     return { sampleSize: 0, sampleUnit: '例', sampleSizeConfidence: '不明', sampleSizeBasis: 'report-only:no-patient-count' };
   }
 
@@ -218,11 +218,28 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     .replace(new RegExp(`\\b(?:among|of)\\s+(?:the\\s+)?${NUM_TOKEN}\\s+(?:screened|eligible)\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ');
 
   // 1. 最優先（Tier 1）：解析対象総数・ITT解析数・全体コホート数を明示するパターン
-  // 1a. 「Among N consecutive ..., M patients ... were included in the analysis」や「N met inclusion criteria」「N/M completed data transfer」等の明示的解析コホートを最優先
+  // 1a. 「Among N consecutive ..., M patients ... were included in the analysis」や「N met inclusion criteria」「N/M completed data transfer」「from N individual patients」「Of N women and M men」「performed on N patients ... Of the M patients without」等の明示的解析コホートを最優先
+  const sumWomenMen = cleanCombined.match(new RegExp(`\\bof\\s+(${NUM_TOKEN})\\s+(?:women|men)\\s+and\\s+(${NUM_TOKEN})\\s+(?:men|women)\\b`, 'i'));
+  if (sumWomenMen) {
+    const v1 = parseFlexibleInt(sumWomenMen[1]);
+    const v2 = parseFlexibleInt(sumWomenMen[2]);
+    if (v1 > 0 && v2 > 0) {
+      return { sampleSize: v1 + v2, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `cohort:${v1}+${v2} (${sumWomenMen[0].slice(0, 45)})` };
+    }
+  }
+  const sumBiopsyTwoGroups = cleanCombined.match(new RegExp(`\\bperformed\\s+on\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}[\\s\\S]{0,180}?\\bof\\s+the\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s+without\\b`, 'i'));
+  if (sumBiopsyTwoGroups) {
+    const v1 = parseFlexibleInt(sumBiopsyTwoGroups[1]);
+    const v2 = parseFlexibleInt(sumBiopsyTwoGroups[2]);
+    if (v1 > 0 && v2 > 0) {
+      return { sampleSize: v1 + v2, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `cohort:${v1}+${v2} patients` };
+    }
+  }
   const explicitAnalyzedRegexes = [
     new RegExp(`\\bamong\\s+${NUM_TOKEN}\\s+[^.;]{0,90},\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b(?:[^.]|\\d\\.\\d){0,150}\\bwere\\s+included\\s+in\\s+the\\s+analysis\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN})\\s+met\\s+inclusion\\s+criteria\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN})\\s*\\/\\s*${NUM_TOKEN}\\s*(?:\\([^)]*\\)\\s*)?completed\\s+data\\s+transfer\\b`, 'gi'),
+    new RegExp(`\\bfrom\\s+(${NUM_TOKEN})\\s+individual\\s+patients\\b`, 'gi'),
     new RegExp(`\\ba\\s+subset\\s+of\\s+${SUBJECT_NOUN}\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)`, 'gi'),
     new RegExp(`\\bfrom\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}[^.;]{0,60},\\s*(${NUM_TOKEN})\\s*(?:\\([^)]*\\)\\s*){0,2}were\\s+(?:included|analyzed|analysed|enrolled)\\b`, 'gi')
   ];
@@ -512,11 +529,11 @@ function extractTextContent(node) {
   if (!node) return '';
   if (typeof node === 'string') return node;
   if (typeof node === 'number') return String(node);
-  
+
   if (Array.isArray(node)) {
     return node.map(extractTextContent).join('');
   }
-  
+
   if (typeof node === 'object') {
     let result = '';
     // xml2js のテキストノードキー '_' を最優先
@@ -534,7 +551,7 @@ function extractTextContent(node) {
     }
     return result;
   }
-  
+
   return String(node);
 }
 
@@ -545,7 +562,7 @@ function extractTextContent(node) {
 export function cleanTextContent(node) {
   if (!node) return '';
   let str = typeof node === 'object' ? extractTextContent(node) : String(node);
-  
+
   // JSON 化け文字列の最終防御
   if (str.includes('{"_":') || str.includes('{ "_":')) {
     try {
@@ -617,7 +634,7 @@ export function extractInlineTextsFromXml(xmlData) {
  */
 function formatAbstractStructured(absNode) {
   if (!absNode) return '';
-  
+
   const nodes = Array.isArray(absNode) ? absNode : [absNode];
   const parts = [];
 
@@ -627,7 +644,7 @@ function formatAbstractStructured(absNode) {
       if (text) parts.push(text);
       continue;
     }
-    
+
     if (typeof node === 'object' && node) {
       const label = node.Label || node.label || node.NlmCategory || node.nlmCategory || '';
       const content = cleanTextContent(node._ || node);
@@ -818,11 +835,11 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       const isLetterOrComment = pubTypeNames.some(pt =>
         EXCLUDED_PUBMED_PUBTYPES.some(ex => pt.includes(ex))
       ) ||
-      NON_ARTICLE_TITLE_PATTERNS.some(re => re.test(title)) ||
-      lowerTitle.startsWith('letter ') || lowerTitle.startsWith('letter:') || lowerTitle.includes('letter by ') || lowerTitle.includes('letter regarding') || lowerTitle.includes('letter to') ||
-      lowerTitle.startsWith('response ') || lowerTitle.startsWith('response:') || lowerTitle.includes('response by ') || lowerTitle.includes('response to ') || lowerTitle.includes('in response') ||
-      lowerTitle.startsWith('reply ') || lowerTitle.startsWith('reply:') || lowerTitle.includes('reply to ') || lowerTitle.includes('reply by ') || lowerTitle.includes('author reply') || lowerTitle.includes("author's reply") || lowerTitle.includes("authors' reply") ||
-      lowerTitle.startsWith('comment ') || lowerTitle.includes('comment on ') || lowerTitle.includes('comments on ') || lowerTitle.startsWith('editorial') || lowerTitle.includes('corrigendum');
+        NON_ARTICLE_TITLE_PATTERNS.some(re => re.test(title)) ||
+        lowerTitle.startsWith('letter ') || lowerTitle.startsWith('letter:') || lowerTitle.includes('letter by ') || lowerTitle.includes('letter regarding') || lowerTitle.includes('letter to') ||
+        lowerTitle.startsWith('response ') || lowerTitle.startsWith('response:') || lowerTitle.includes('response by ') || lowerTitle.includes('response to ') || lowerTitle.includes('in response') ||
+        lowerTitle.startsWith('reply ') || lowerTitle.startsWith('reply:') || lowerTitle.includes('reply to ') || lowerTitle.includes('reply by ') || lowerTitle.includes('author reply') || lowerTitle.includes("author's reply") || lowerTitle.includes("authors' reply") ||
+        lowerTitle.startsWith('comment ') || lowerTitle.includes('comment on ') || lowerTitle.includes('comments on ') || lowerTitle.startsWith('editorial') || lowerTitle.includes('corrigendum');
 
       const ccRaw = medline.CommentsCorrectionsList?.CommentsCorrections;
       const ccArr = Array.isArray(ccRaw) ? ccRaw : (ccRaw ? [ccRaw] : []);
