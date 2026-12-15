@@ -2464,6 +2464,18 @@ function renderPapers() {
     return;
   }
 
+  // 全論文の集約グループから各PMIDの兄弟論文マップを構築（検索・RCT等のフラット表示でもグループ要約フォールバックを効かせる）
+  const allGroupsMap = new Map();
+  for (const g of groupPapersByTopic(allPapers)) {
+    const members = [g.rep, ...g.related];
+    if (members.length > 1) {
+      for (const m of members) {
+        allGroupsMap.set(String(m.pmid), members.filter(x => String(x.pmid) !== String(m.pmid)));
+      }
+    }
+  }
+  currentAllGroupsMap = allGroupsMap;
+
   // 検索語がある場合は集約内論文も直接ヒット・表示させる。通常一覧では同一試験・同一テーマを集約表示
   const groupedItems = searchText
     ? filtered.map(p => ({ rep: p, related: [] }))
@@ -2480,6 +2492,7 @@ function renderPapers() {
 const PAGE_SIZE = 30;
 let visibleCount = PAGE_SIZE;
 let currentGroupedItems = [];
+let currentAllGroupsMap = new Map();
 let currentSearchText = '';
 let loadMoreObserver = null;
 
@@ -2494,7 +2507,10 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
     else if (paper.designRank === 99) designBadgeClass = 'case';
 
     const sampleUnit = paper.sampleUnit || '例';
-    const sampleStr = paper.sampleSize > 0 ? `N=${paper.sampleSize.toLocaleString()}${sampleUnit}` : 'N不明';
+    const isPatientVsProc = /patients?/i.test(String(paper.sampleSizeBasis || '')) && /手技|procedures?/i.test(`${paper.summaryJa || ''} ${paper.abstract || ''}`);
+    const sampleStr = paper.sampleSize > 0
+      ? `N=${paper.sampleSize.toLocaleString()}${sampleUnit}${isPatientVsProc ? '（患者数）' : ''}`
+      : 'N不明';
     const isNoAbstract = !hasPaperAbstract(paper);
     let domainBadgeHtml = '';
     if (paper._domain === 'basic') {
@@ -2509,11 +2525,15 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
 
     const titleJaHtml = highlightEscapedHtml(escapeHtml(normalizeMedicalTerms(paper.titleJa || paper.title)), searchText);
     const titleEnHtml = highlightEscapedHtml(escapeHtml(paper.title), searchText);
-    const effSum = getEffectiveSummary(paper, related);
+    const cardSiblings = related.length > 0 ? related : (currentAllGroupsMap.get(pmidStr) || []);
+    const effSum = getEffectiveSummary(paper, cardSiblings);
+    const fallbackNoteHtml = effSum.status === 'group-fallback' && effSum.sourcePaper
+      ? `<div style="font-size:11.5px; color: var(--text-muted); margin-bottom:4px;">※同一グループの要約済み論文（PMID ${escapeHtml(String(effSum.sourcePaper.pmid))}${effSum.sourcePaper.sampleSize > 0 ? `・N=${effSum.sourcePaper.sampleSize.toLocaleString()}${effSum.sourcePaper.sampleUnit || '例'}` : ''}）の要点を参照表示</div>`
+      : '';
     const summaryRawHtml = effSum.status === 'no-abstract'
       ? ''
       : (effSum.text
-          ? formatPaperPointsHtml(effSum.text, true)
+          ? `${fallbackNoteHtml}${formatPaperPointsHtml(effSum.text, true)}`
           : '<div style="color: var(--text-muted); font-size: 12.5px;">要約未生成</div>');
     const summaryInnerHtml = searchText && summaryRawHtml
       ? summaryRawHtml.replace(/>([^<]+)</g, (_, t) => `>${highlightEscapedHtml(t, searchText)}<`)
@@ -2706,7 +2726,7 @@ window.openDetail = function(pmid, options = {}) {
     : (effModalSum.status === 'ok'
         ? formatPaperPointsHtml(effModalSum.text, false)
         : (effModalSum.status === 'group-fallback' && effModalSum.sourcePaper
-            ? `<div style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">※同一グループの要約済み論文（<a href="?paper=${encodeURIComponent(String(effModalSum.sourcePaper.pmid))}" onclick="event.preventDefault(); openDetail('${effModalSum.sourcePaper.pmid}');">PMID ${escapeHtml(String(effModalSum.sourcePaper.pmid))}</a>）の要点を表示</div>${formatPaperPointsHtml(effModalSum.text, false)}`
+            ? `<div style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">※同一グループの要約済み論文（<a href="?paper=${encodeURIComponent(String(effModalSum.sourcePaper.pmid))}" onclick="event.preventDefault(); openDetail('${effModalSum.sourcePaper.pmid}');">PMID ${escapeHtml(String(effModalSum.sourcePaper.pmid))}</a>${effModalSum.sourcePaper.sampleSize > 0 ? `・N=${effModalSum.sourcePaper.sampleSize.toLocaleString()}${effModalSum.sourcePaper.sampleUnit || '例'}` : ''}）の要点を参照表示（本論文と症例数が異なる場合があります）</div>${formatPaperPointsHtml(effModalSum.text, false)}`
             : '<span style="color: var(--text-muted);">要約未生成</span>'));
 
   // 抄録全訳 (abstractJa) の見出しバッジ化＆無駄な空白行完全排除

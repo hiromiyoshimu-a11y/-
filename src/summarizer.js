@@ -318,7 +318,14 @@ export async function summarizeFromTitleOnly(title, studyTypeLabel = '', sampleS
 /**
  * 論文抄録から「です・ます」を完全排除し、体言止め・常体（である/であった）で要点をまとめた4行要約を生成
  */
+// 直近の summarizeAbstract 呼び出しで Gemini 429/503 が発生したかを記録（429劣化フォールバック時に retry 予算を消費しないため）
+let lastSummarizeHadApiError = false;
+export function didLastSummarizeHaveApiError() {
+  return lastSummarizeHadApiError;
+}
+
 export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sampleSize = 0, lastFailReason = '') {
+  lastSummarizeHadApiError = false;
   const nText = sampleSize > 0 ? `N = ${sampleSize.toLocaleString()}例` : '症例数: 不明';
 
   if (!abstract || abstract.includes('抄録なし') || abstract.includes('抄録準備中') || abstract.includes('Abstract not available')) {
@@ -373,6 +380,7 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
         const msg = String(err?.message || '');
         console.warn(`[Summarizer] Gemini API要約失敗 (${modelName}):`, msg);
         if (/429|503|quota|rate|resource exhausted/i.test(msg)) {
+          lastSummarizeHadApiError = true;
           await new Promise(r => setTimeout(r, 8000));
         }
       }
@@ -550,7 +558,21 @@ export function validateTranslationNumbers(originalEn, translatedJa) {
 }
 
 /**
- * 抄録（Abstract）テキスト全体の完全日本語全訳を生成 (見出し固定・文境界分割・翻訳後数値照合)
+ * 英語抄録に P = / P < が明記されているのに翻訳で P 文字が脱落した箇所を自動復元する
+ */
+export function restoreDroppedPSymbol(jaText, originalAbstract = '') {
+  let ja = String(jaText || '');
+  if (!ja || !originalAbstract) return ja;
+  const enHasP = /[Pp]\s*[=<>≤≥]\s*0?\.\d+/.test(originalAbstract);
+  if (!enHasP) return ja;
+  return ja.replace(
+    /([;,(、，]\s*)([=<]\s*)(0?\.\d+)(?!\s*(?:mm|cm|ms|mV|V|s|%|％|歳|年|か月|ヶ月|日|例|人|倍|kg|mg|mL|L|Hz|kV|W|J|Fr|F|μ|u|m\b|h\b|および|と|and\b|[-〜~]\s*mV))/g,
+    '$1P $2$3'
+  );
+}
+
+/**
+ * 抄録（Abstract）テキスト全体の完全日本語全訳を生成 (見出し固定・文境界分割・翻訳後数値照合・P脱落自動復元)
  */
 export async function translateAbstractFull(abstract) {
   if (!abstract || abstract.includes('抄録なし') || abstract.includes('抄録準備中')) return 'PubMedに抄録が掲載されていません。リンク先の原文サイトを参照してください。';
@@ -589,11 +611,11 @@ export async function translateAbstractFull(abstract) {
     );
   };
 
-  let result = await translateSectioned(abstract, 1200);
+  let result = restoreDroppedPSymbol(await translateSectioned(abstract, 1200), abstract);
   // 翻訳後に数値（P値・%・HR/OR）または遺伝子名/固有名詞が改変・脱落した場合は、短文境界で再翻訳
   let numCheck = validateTranslationNumbers(abstract, result);
   if (!numCheck.ok || hasMissingProperNouns(abstract, result).missing.length > 0) {
-    const retried = await translateSectioned(abstract, 260);
+    const retried = restoreDroppedPSymbol(await translateSectioned(abstract, 260), abstract);
     if (retried) {
       const retryNumCheck = validateTranslationNumbers(abstract, retried);
       if (retryNumCheck.missing.length <= numCheck.missing.length) {
@@ -668,6 +690,10 @@ export function cleanSummaryArtifacts(text) {
        .replace(/エピカードボックス隔離/g, '心外膜ボックス隔離')
        .replace(/同鉗子/g, '同バイポーラ鉗子')
        .replace(/組織ごとの可逆的電場障害/g, '組織選択的な可逆的電場障害')
+       .replace(/アプレーション/g, 'アブレーション')
+       .replace(/心房祖動/g, '心房粗動')
+       .replace(/低左心駆出率/g, '左室駆出率低下')
+       .replace(/無不整脈生存率/g, '不整脈非再発率')
        .replace(/実例[。.]\s*TM\b/g, '実例')
        .replace(/\s+TM$/g, '')
        .replace(/\]\)[。.]\s*([Pp]\s*[=<>≤≥]\s*0?\.\d+)\)/g, ']; $1)')
@@ -780,8 +806,9 @@ export function validateSummaryNumbersAgainstAbstract(summaryJa, abstract) {
 
 /**
  * P文字が脱落した不等号・等号表記（例: 「; =0.02」「、<0.001」「( = .01)」）を検出する
+ * 電圧閾値（例: "(< 0.5 および < 1.5 mV)", "(< 0.5-mV)"）や物理単位付き表記は除外する
  */
-export const P_DROP_RE = /(?:[;,(、，]\s*=\s*\.?\d|[;,(、，]\s*<\s*0?\.\d+(?!\s*(?:mm|cm|ms|mV|V|s|%|％|歳|年|か月|ヶ月|日|例|人|倍|kg|mg|mL|L|Hz|kV|W|J|Fr|F|μ|u|m\b|h\b)))/;
+export const P_DROP_RE = /(?:[;,(、，]\s*=\s*\.?\d|[;,(、，]\s*<\s*0?\.\d+(?!\s*(?:mm|cm|ms|mV|V|s|%|％|歳|年|か月|ヶ月|日|例|人|倍|kg|mg|mL|L|Hz|kV|W|J|Fr|F|μ|u|m\b|h\b|および|と|and\b|[-〜~]\s*mV)))/;
 
 /**
  * 原文の英字遺伝子名・固有名詞トークン（例: DNMT3A, TET2, CACNA2D2, ASXL1, SCN5A 等）が
@@ -821,7 +848,7 @@ export function isAbstractJaValid(abstractJa, originalAbstract = '') {
   if (!s || s.includes('抄録なし') || s.includes('Abstract not available')) return false;
   if (P_DROP_RE.test(s)) return false;
   if (/[（(]\s*[）)]/.test(s)) return false;
-  if (/方法と結論|直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛/.test(s)) return false;
+  if (/方法と結論|直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|アプレーション|心房祖動|低左心駆出率|無不整脈生存率/.test(s)) return false;
   if (/(?:を使用してを|を対象にを|におけるをの|を評価するを|に割り付けを|\b[A-Z]\s+[A-Z]{2,}-[A-Z0-9]+\b)/.test(s)) return false;
   if (/(?:pmc-status|orcid\.org|AcademicSubjects|Published by Oxford University Press|All rights reserved\. For commercial re-use|Electronic address:|Correspondence:|Author contributions:)/i.test(s)) return false;
   if (/[\u3040-\u9faf]/.test(s) && /[A-Za-z]{4,}(?:\s+[A-Za-z]{2,}){6,}/.test(s)) return false;
@@ -918,7 +945,7 @@ export function isSummaryComplete(text, abstract = '') {
   // (b) 語尾誤り・助詞重複・見出し断片・同一語連続重複・誤訳パターン
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
   if (/(?:をの|にに|はは|がが|でで)|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]|設計、設定、および参加者\s*[:：]/.test(s)) return false;
-  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|(?<![手技術術])後の胸痛|連続心臓磁気共鳴|直接口内抗凝固薬|二元抗血小板療法|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
+  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|(?<![手技術術])後の胸痛|アプレーション|心房祖動|低左心駆出率|無不整脈生存率|連続心臓磁気共鳴|直接口内抗凝固薬|二元抗血小板療法|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
   // (c) 英語断片混入・英字途中切断（例: "ブランキングpe", "OBJECTI"）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
   if (/[ぁ-んァ-ヶ一-龥][a-z]{1,4}(?=[のはをがにでと、。\s]|$)/m.test(s)) return false;
@@ -1184,6 +1211,13 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       paper.summaryStatus = 'ok';
       paper.summaryFailReason = '';
       successCount++;
+    } else if (lastSummarizeHadApiError) {
+      // Gemini 429/503発生後の劣化フォールバックでガード不合格になった場合は retry 予算を消費しない
+      apiErrorCount++;
+      paper.summaryJa = '';
+      paper.summaryStatus = 'pending';
+      paper.summaryFailReason = `api-degraded-guard-failed:${guardFailReason}`;
+      console.warn(`[Summarizer] ⚠️ 429/503劣化フォールバックにより保留（retry未消費・次回再試行）: PMID ${paper.pmid} (${guardFailReason})`);
     } else {
       guardFailCount++;
       paper.summaryRetryCount = (paper.summaryRetryCount || 0) + 1;
