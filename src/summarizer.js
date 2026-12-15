@@ -202,7 +202,7 @@ export function removeDesuMasuStrict(text) {
        .trim();
 
   // 6. 文頭の不自然な助詞（「を」「が」「で」スタート）や助詞＋動詞スタートの文法異常を100%修正
-  s = s.replace(/^(?:を|が|で|に|へ|より)(?:認めた|確認した|評価した|示した|解析した)?\s*/g, '');
+  s = s.replace(/^(?:を|が(?!ん)|で(?!き)|に|へ|より)(?:認めた|確認した|評価した|示した|解析した)?\s*/g, '');
   s = s.replace(/^観察された/g, '');
   s = s.replace(/^認められた/g, '');
 
@@ -349,7 +349,7 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 - 各項目（【背景】【方法】【結果】【結論】※抄録がBackground and aimsで統合されている場合のみ【背景と目的】可）はそれぞれ【1〜2文（各60〜90文字以内）】の短文ポイントでまとめること。【結果】セクションは絶対に省略せず、【方法と結論】のような統合見出しも使わないこと。
 - 「〜です」「〜ます」「〜でした」「〜されます」などの丁寧語表現は1文字も絶対に使用禁止！また、体言止め（名詞・サ変名詞終わり：「〜を実施」「〜の解析」「〜の解明」「〜シリーズ」「〜に登録」等）も禁止し、すべての文を必ず常体の述語（〜である。/〜であった。/〜した。/〜を示した。/〜を認めた。）で完結させること。
 - 「および関連性：」「臨床試験登録：」などの見出し断片や、「にに割り付けた」などの助詞重複、空の「」や【】を絶対に出力しないこと。
-- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション（決して「アプレーション」「アプリテーション」にしない）、balloon catheter＝バルーンカテーテル（決して「バルコンカテーテル」にしない）、transmural＝貫壁性（決して「壁外側」にしない）、non-coronary cusp＝無冠尖（決して「非冠状動脈確」にしない）、electrical dyssynchrony (e-DYS)＝電気的不同調（決して「電気的不作為」「電気的同期不全」にしない）、ultra-high-frequency ECG (UHF-ECG)＝超高周波心電図（決して「超短波心電図」にしない）、occluder surveillance＝閉鎖デバイスのフォローアップ（決して「閉塞者の監視」にしない）、at 45-90 days after LAAC＝術後45〜90日（決して「生後45〜90日」にしない）、first-time ablation＝初回アブレーション（決して「初発例」にしない）、cardiac syncope＝心原性失神（決して「心因性失神」にしない）、cardiogenetic＝心臓遺伝学的（決して「心因性」「心臓発生」にしない）、cryptogenic stroke＝潜因性脳卒中（決して「原因性脳卒中」にしない）、positional chest pain＝体位性胸痛（決して「胸部位置痛」にしない）、post-procedural chest pain＝手技後の胸痛（決して「後の胸痛」にしない）、serial cardiac magnetic resonance / serial CMR＝経時的心臓MRI／経時的CMR（決して「連続心臓磁気共鳴」にしない）、direct oral anticoagulant (DOAC)＝直接経口抗凝固薬（決して「直接口内抗凝固薬」にしない）、dual antiplatelet therapy＝2剤併用抗血小板療法（決して「二元抗血小板療法」にしない）、primary AF（vs stressor-associated AF / AF-mediated cardiomyopathy）＝一次性心房細動（決して「原発性心房細動」「原発性」にしない）、femoral approach/group＝大腿静脈アプローチ／大腿静脈群（決して「大腿骨アプローチ／大腿骨群」にしない）、left bundle branch＝左脚（決して「左束」にしない）、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない。※phytobezoarは植物性胃石のまま維持すること）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号およびcm³等の単位は原文どおり保持すること。
+- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション（決して「アプレーション」「アプリテーション」「アレーション」「アディション」にしない）、ganglionated plexus ablation＝神経節叢アブレーション（決して「神経節叢アディション」にしない）、catheter ablation vs drug therapy＝カテーテルアブレーションと薬物療法（決して「アプローチと薬物療法」にしない）、cancer＝がん（文頭で「が」が欠落した「ん合併」「ん既往例」にしない）、balloon catheter＝バルーンカテーテル（決して「バルコンカテーテル」にしない）、transmural＝貫壁性（決して「壁外側」にしない）、non-coronary cusp＝無冠尖（決して「非冠状動脈確」にしない）、electrical dyssynchrony (e-DYS)＝電気的不同調（決して「電気的不作為」「電気的同期不全」にしない）、ultra-high-frequency ECG (UHF-ECG)＝超高周波心電図（決して「超短波心電図」にしない）、occluder surveillance＝閉鎖デバイスのフォローアップ（決して「閉塞者の監視」にしない）、at 45-90 days after LAAC＝術後45〜90日（決して「生後45〜90日」にしない）、first-time ablation＝初回アブレーション（決して「初発例」にしない）、cardiac syncope＝心原性失神（決して「心因性失神」にしない）、cardiogenetic＝心臓遺伝学的（決して「心因性」「心臓発生」にしない）、cryptogenic stroke＝潜因性脳卒中（決して「原因性脳卒中」にしない）、positional chest pain＝体位性胸痛（決して「胸部位置痛」にしない）、post-procedural chest pain＝手技後の胸痛（決して「後の胸痛」にしない）、serial cardiac magnetic resonance / serial CMR＝経時的心臓MRI／経時的CMR（決して「連続心臓磁気共鳴」にしない）、direct oral anticoagulant (DOAC)＝直接経口抗凝固薬（決して「直接口内抗凝固薬」にしない）、dual antiplatelet therapy＝2剤併用抗血小板療法（決して「二元抗血小板療法」にしない）、primary AF（vs stressor-associated AF / AF-mediated cardiomyopathy）＝一次性心房細動（決して「原発性心房細動」「原発性」にしない）、femoral approach/group＝大腿静脈アプローチ／大腿静脈群（決して「大腿骨アプローチ／大腿骨群」にしない）、left bundle branch＝左脚（決して「左束」にしない）、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない。※phytobezoarは植物性胃石のまま維持し「植物胃石」「疣贅」にしない）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号およびcm³等の単位は原文どおり保持すること。
 - 【数値厳守】【結果】には必ず英語抄録に記載された実際の転帰数値（%、P値、HR/OR、症例数など）を含めること。英語抄録に存在しない数値（特にP値や%）を推測・捏造して記載することは絶対禁止！${retryHint}
 - 【結論】は最も主要な臨床成果・統計的結論を1文でズバリ提示すること。資金提供情報や治験番号、研究の限界は除外。
 
@@ -710,6 +710,13 @@ export function cleanSummaryArtifacts(text) {
        .replace(/生後45([〜～~-]\s*90日)/g, '術後45$1')
        .replace(/閉塞者の監視/g, '閉鎖デバイスのフォローアップ')
        .replace(/ユリシーズ臨床試験政府番号/g, 'ULYSSES試験（ClinicalTrials.gov登録番号）')
+       .replace(/アレーション/g, 'アブレーション')
+       .replace(/神経節叢アディション/g, '神経節叢アブレーション')
+       .replace(/非アディション群/g, '非アブレーション群')
+       .replace(/アディション/g, 'アブレーション')
+       .replace(/アプローチと薬物療法/g, 'カテーテルアブレーションと薬物療法')
+       .replace(/(【[^】]+】)ん(?=合併|既往|患者|治療|診断|再発|発症|リスク|例)/g, '$1がん')
+       .replace(/植物胃石/g, '植物性胃石')
        .replace(/心房祖動/g, '心房粗動')
        .replace(/低左心駆出率/g, '左室駆出率低下')
        .replace(/無不整脈生存率/g, '不整脈非再発率')
@@ -937,7 +944,7 @@ export function isAbstractJaValid(abstractJa, originalAbstract = '') {
   if (!s || s.includes('抄録なし') || s.includes('Abstract not available')) return false;
   if (P_DROP_RE.test(s)) return false;
   if (/[（(]\s*[）)]/.test(s)) return false;
-  if (/方法と結論|直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|アプレーション|心房祖動|低左心駆出率|無不整脈生存率|電気的不作為|超短波心電図|電気的同期不全|生後45[〜～~-]\s*90日|閉塞者の監視|ユリシーズ臨床試験政府番号/.test(s)) return false;
+  if (/方法と結論|直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|アプレーション|アレーション|アディション|植物胃石|心房祖動|低左心駆出率|無不整脈生存率|電気的不作為|超短波心電図|電気的同期不全|生後45[〜～~-]\s*90日|閉塞者の監視|ユリシーズ臨床試験政府番号/.test(s)) return false;
   if (/(?:を使用してを|を対象にを|におけるをの|を評価するを|に割り付けを|\b[A-Z]\s+[A-Z]{2,}-[A-Z0-9]+\b)/.test(s)) return false;
   if (/(?:pmc-status|orcid\.org|AcademicSubjects|Published by Oxford University Press|All rights reserved\. For commercial re-use|Electronic address:|Correspondence:|Author contributions:)/i.test(s)) return false;
   if (/[\u3040-\u9faf]/.test(s) && /[A-Za-z]{4,}(?:\s+[A-Za-z]{2,}){6,}/.test(s)) return false;
@@ -1034,7 +1041,7 @@ export function isSummaryComplete(text, abstract = '') {
   // (b) 語尾誤り・助詞重複・見出し断片・同一語連続重複・誤訳パターン
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
   if (/(?:をの|にに|はは|がが|でで)|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]|設計、設定、および参加者\s*[:：]/.test(s)) return false;
-  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|(?<![手技術術])後の胸痛|アプレーション|アプリテーション|バルコンカテーテル|壁外側|非冠状動脈確|少く|心房祖動|低左心駆出率|無不整脈生存率|容積脈波調律監視|出願番号の効果|リーダレスペースメーカ|\bavir\s+VR\b|胃運動低下[^。\n]{0,10}疣贅|電気的不作為|超短波心電図|電気的同期不全|生後45[〜～~-]\s*90日|閉塞者の監視|ユリシーズ臨床試験政府番号|連続心臓磁気共鳴|直接口内抗凝固薬|二元抗血小板療法|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
+  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|(?<![手技術術])後の胸痛|アプレーション|アプリテーション|アレーション|アディション|アプローチと薬物療法|植物胃石|【[^】]+】[んっゃゅょァィゥェォッャュョー]|バルコンカテーテル|壁外側|非冠状動脈確|少く|心房祖動|低左心駆出率|無不整脈生存率|容積脈波調律監視|出願番号の効果|リーダレスペースメーカ|\bavir\s+VR\b|胃運動低下[^。\n]{0,10}疣贅|電気的不作為|超短波心電図|電気的同期不全|生後45[〜～~-]\s*90日|閉塞者の監視|ユリシーズ臨床試験政府番号|連続心臓磁気共鳴|直接口内抗凝固薬|二元抗血小板療法|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
   // (c) 英語断片混入・英字途中切断（例: "ブランキングpe", "OBJECTI"）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
   if (/[ぁ-んァ-ヶ一-龥][a-z]{1,4}(?=[のはをがにでと、。\s]|$)/m.test(s)) return false;
@@ -1072,7 +1079,7 @@ export function isSummaryComplete(text, abstract = '') {
       const subSents = secBody.split(/[。]+/).map(x => x.trim()).filter(Boolean);
       for (const rawBody of subSents) {
         if (/^(?:そして|しかし|また|なお|そのため|したがって|一方で|ただし)$/.test(rawBody)) return false;
-        if (/^(?:後\d+|前\d+|に|で|を|が|は|と|へ|より|から)/.test(rawBody)) return false;
+        if (/^(?:後\d+|前\d+|に|で(?!き)|を|が(?!ん)|は(?!じ)|と(?!も)|へ|より(?!高|低|多|少|長|短|早|遅)|から)/.test(rawBody)) return false;
         if (/^[（(][^）)]+[）)]$/.test(rawBody)) return false;
         if (/^患者も含めた$/.test(rawBody)) return false;
         const body = rawBody.replace(/(?:\s*[（(][^）)\n]+[）)])+$/g, '').trim();
@@ -1241,41 +1248,11 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     pendingCandidates.push(paper);
   }
 
-  // 新着・直近70% ＋ 古い順30% のハイブリッドキューで古い論文の取り残しを防ぐ
+  const { batchQueue, tierOf } = buildSummarizationBatchQueue(pendingCandidates, fallbackUpgradeCandidates, MAX_REGEN_PER_RUN);
   const parseDateMs = (d) => {
     const t = Date.parse(String(d || '').replace(/-/g, ' '));
     return isNaN(t) ? 0 : t;
   };
-  pendingCandidates.sort((a, b) => {
-    if (Boolean(a.isNew) !== Boolean(b.isNew)) return a.isNew ? -1 : 1;
-    const aRct = a.designRank === 1 ? 1 : 0;
-    const bRct = b.designRank === 1 ? 1 : 0;
-    if (aRct !== bRct) return bRct - aRct;
-    const diff = parseDateMs(b.pubDate) - parseDateMs(a.pubDate);
-    if (diff !== 0) return diff;
-    return String(b.pmid || '').localeCompare(String(a.pmid || ''));
-  });
-  fallbackUpgradeCandidates.sort((a, b) => parseDateMs(b.pubDate) - parseDateMs(a.pubDate));
-
-  // fallback品質のアップグレード枠を最大15%確保し、残りを3層（newest 35% / middle 45% / oldest 20%）へ配分
-  const fallbackUpgradeQuota = Math.min(fallbackUpgradeCandidates.length, Math.floor(MAX_REGEN_PER_RUN * 0.15));
-  const pendingBudget = Math.max(0, MAX_REGEN_PER_RUN - fallbackUpgradeQuota);
-  const newestQuota = Math.ceil(pendingBudget * 0.35);
-  const newestSlice = pendingCandidates.slice(0, newestQuota);
-  const remainder = pendingCandidates.slice(newestQuota);
-  const oldestQuota = Math.floor(pendingBudget * 0.2);
-  const oldestSlice = remainder.slice(-oldestQuota).reverse();
-  const midPool = remainder.slice(0, Math.max(0, remainder.length - oldestSlice.length));
-  const middleQuota = Math.max(0, pendingBudget - newestSlice.length - oldestSlice.length);
-  const midStart = Math.max(0, Math.min(midPool.length - middleQuota, Math.floor(midPool.length * 0.6) - Math.floor(middleQuota / 2)));
-  const middleSlice = midPool.slice(midStart, midStart + middleQuota);
-  const tierOf = new Map();
-  newestSlice.forEach(p => tierOf.set(String(p.pmid), 'newest'));
-  middleSlice.forEach(p => tierOf.set(String(p.pmid), 'middle'));
-  oldestSlice.forEach(p => tierOf.set(String(p.pmid), 'oldest'));
-  const fallbackUpgradeSlice = fallbackUpgradeCandidates.slice(0, fallbackUpgradeQuota);
-  fallbackUpgradeSlice.forEach(p => tierOf.set(String(p.pmid), 'fallback-upgrade'));
-  const batchQueue = [...newestSlice, ...middleSlice, ...oldestSlice, ...fallbackUpgradeSlice];
 
   const tierStats = { newest: 0, middle: 0, oldest: 0, 'fallback-upgrade': 0 };
   let processedCount = 0;
@@ -1283,6 +1260,9 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
   let apiErrorCount = 0;
   let guardFailCount = 0;
   let consecutiveApiErrors = 0;
+  let primaryQuotaExhausted = false;
+  let fallbackUpgradedCount = 0;
+  let fallbackSkippedDueToQuota = 0;
 
   for (const paper of batchQueue) {
     if (consecutiveApiErrors >= 5) {
@@ -1290,14 +1270,20 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       break;
     }
 
-    processedCount++;
     const tier = tierOf.get(String(paper.pmid)) || 'newest';
     const isFallbackUpgrade = tier === 'fallback-upgrade';
+    if (isFallbackUpgrade && primaryQuotaExhausted) {
+      fallbackSkippedDueToQuota++;
+      continue;
+    }
+
+    processedCount++;
     const prevFallbackSummary = isFallbackUpgrade ? paper.summaryJa : '';
     tierStats[tier] = (tierStats[tier] || 0) + 1;
     console.log(`[Summarizer] (${processedCount}/${batchQueue.length}) [${tier}] 🤖 要約生成: PMID ${paper.pmid} (${paper.pubDate}) - ${paper.title.slice(0, 40)}...`);
 
     const rawSummary = await summarizeAbstract(paper.title, paper.abstract, paper.studyTypeLabel, paper.sampleSize, paper.summaryFailReason || '');
+    if (lastSummarizeHadApiError) primaryQuotaExhausted = true;
     const isFallbackTruncated = !rawSummary || /(?:…|\.\.\.)(?:\s|$)/m.test(rawSummary) || /対象集団および治療介入プロトコル/.test(rawSummary);
     if (!rawSummary || isFallbackTruncated) {
       apiErrorCount++;
@@ -1331,6 +1317,9 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
         paper.summaryQuality = lastSummarizeHadApiError ? 'fallback' : 'primary';
         paper.summaryFailReason = '';
         successCount++;
+        if (isFallbackUpgrade && paper.summaryQuality === 'primary') {
+          fallbackUpgradedCount++;
+        }
       }
     } else if (lastSummarizeHadApiError) {
       // Gemini 429/503発生後の劣化フォールバックでガード不合格になった場合は retry 予算を消費しない
@@ -1385,7 +1374,64 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
   const successRatePct = processedCount > 0 ? ((successCount / processedCount) * 100).toFixed(1) : '0.0';
 
   const fallbackQualityCount = papers.filter((p) => p.summaryStatus === 'ok' && p.summaryQuality === 'fallback').length;
-  console.log(`[Summarizer] 要約サマリー: 処理=${processedCount}件 (層別: newest=${tierStats.newest}, middle=${tierStats.middle}, oldest=${tierStats.oldest}, fallback-upgrade=${tierStats['fallback-upgrade'] || 0}), 成功=${successCount}件 (${successRatePct}%), APIエラー=${apiErrorCount}件, ガード不合格=${guardFailCount}件, fallback品質=${fallbackQualityCount}件, abstractJa再翻訳=${retranslatedAbstractCount}件, abstractJa数値欠落残=${abstractJaNumMismatchCount}件, 抄録あり再生成待ち残=${remainingPendingWithAbs}件 (最古未処理日=${oldestRemainingDate})`);
+  console.log(`[Summarizer] 要約サマリー: 処理=${processedCount}件 (層別: newest=${tierStats.newest}, middle=${tierStats.middle}, oldest=${tierStats.oldest}, fallback-upgrade=${tierStats['fallback-upgrade'] || 0}), 成功=${successCount}件 (${successRatePct}%), APIエラー=${apiErrorCount}件, ガード不合格=${guardFailCount}件, fallback品質=${fallbackQualityCount}件 (昇格=${fallbackUpgradedCount}件, 枠枯渇スキップ=${fallbackSkippedDueToQuota}件), abstractJa再翻訳=${retranslatedAbstractCount}件, abstractJa数値欠落残=${abstractJaNumMismatchCount}件, 抄録あり再生成待ち残=${remainingPendingWithAbs}件 (最古未処理日=${oldestRemainingDate})`);
 
   return papers;
+}
+
+/**
+ * primaryモデル日次無料枠（20件/日）を有効活用するバッチ実行キューを構築する
+ * 優先順位:
+ *  1. 新着論文（isNew）
+ *  2. fallback品質の昇格枠（最大6件・直近優先）— 新着直後に配置しprimary枠回復時に確実に昇格させる
+ *  3. 既存pendingの3層配分（newest 35% [RCT優先] / middle 45% / oldest 20%）
+ */
+export function buildSummarizationBatchQueue(pendingCandidates = [], fallbackUpgradeCandidates = [], maxRegen = 80) {
+  const parseDateMs = (d) => {
+    const t = Date.parse(String(d || '').replace(/-/g, ' '));
+    return isNaN(t) ? 0 : t;
+  };
+  const sortPending = (a, b) => {
+    if (Boolean(a.isNew) !== Boolean(b.isNew)) return a.isNew ? -1 : 1;
+    const aRct = a.designRank === 1 ? 1 : 0;
+    const bRct = b.designRank === 1 ? 1 : 0;
+    if (aRct !== bRct) return bRct - aRct;
+    const diff = parseDateMs(b.pubDate) - parseDateMs(a.pubDate);
+    if (diff !== 0) return diff;
+    return String(b.pmid || '').localeCompare(String(a.pmid || ''));
+  };
+
+  const sortedPending = [...pendingCandidates].sort(sortPending);
+  const sortedFallback = [...fallbackUpgradeCandidates].sort((a, b) => parseDateMs(b.pubDate) - parseDateMs(a.pubDate));
+
+  const isNewPending = sortedPending.filter(p => Boolean(p.isNew));
+  const backlogPending = sortedPending.filter(p => !p.isNew);
+
+  const isNewSlice = isNewPending.slice(0, maxRegen);
+  const remainingAfterNew = Math.max(0, maxRegen - isNewSlice.length);
+
+  // primary日次枠（20件）のうち最大6件をfallback昇格に割り当て、新着直後に実行する
+  const fallbackUpgradeQuota = Math.min(sortedFallback.length, Math.min(6, remainingAfterNew));
+  const fallbackUpgradeSlice = sortedFallback.slice(0, fallbackUpgradeQuota);
+
+  const backlogBudget = Math.max(0, remainingAfterNew - fallbackUpgradeSlice.length);
+  const newestQuota = Math.ceil(backlogBudget * 0.35);
+  const newestBacklog = backlogPending.slice(0, newestQuota);
+  const remainder = backlogPending.slice(newestQuota);
+  const oldestQuota = Math.floor(backlogBudget * 0.2);
+  const oldestSlice = remainder.slice(-oldestQuota).reverse();
+  const midPool = remainder.slice(0, Math.max(0, remainder.length - oldestSlice.length));
+  const middleQuota = Math.max(0, backlogBudget - newestBacklog.length - oldestSlice.length);
+  const midStart = Math.max(0, Math.min(midPool.length - middleQuota, Math.floor(midPool.length * 0.6) - Math.floor(middleQuota / 2)));
+  const middleSlice = midPool.slice(midStart, midStart + middleQuota);
+
+  const tierOf = new Map();
+  isNewSlice.forEach(p => tierOf.set(String(p.pmid), 'newest'));
+  fallbackUpgradeSlice.forEach(p => tierOf.set(String(p.pmid), 'fallback-upgrade'));
+  newestBacklog.forEach(p => tierOf.set(String(p.pmid), 'newest'));
+  middleSlice.forEach(p => tierOf.set(String(p.pmid), 'middle'));
+  oldestSlice.forEach(p => tierOf.set(String(p.pmid), 'oldest'));
+
+  const batchQueue = [...isNewSlice, ...fallbackUpgradeSlice, ...newestBacklog, ...middleSlice, ...oldestSlice];
+  return { batchQueue, tierOf };
 }

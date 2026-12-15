@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml, mergePreservedCachedPapers } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary } from '../src/paperDisplayUtils.js';
 
@@ -1024,4 +1024,49 @@ test('Phase 26: synthetic numeric guard (Δ/P=.047/neg/×10), 42991385 intact, 4
 
   // 5. latestSyncInfo.abstractJaNumMismatchCount is present and matches exact count
   assert.equal(typeof papersData.latestSyncInfo?.abstractJaNumMismatchCount, 'number');
+});
+
+test('Phase 27: fallback language guards, 41211931/42954928/42758310/42836743/42967029 cleaned, fallback-upgrade priority queue', () => {
+  // 1. Cleanup & guard reject all 5 Phase 27 language defects
+  assert.equal(
+    cleanSummaryArtifacts('【背景】ん合併例のアレーションと神経節叢アディション、アプローチと薬物療法、植物胃石。'),
+    '【背景】がん合併例のアブレーションと神経節叢アブレーション、カテーテルアブレーションと薬物療法、植物性胃石。'
+  );
+  assert.equal(isSummaryComplete('【背景】ん合併心房細動患者を対象とした。\n【方法】比較した。\n【結果】216例を認めた。\n【結論】有効であった。'), false);
+  assert.equal(isSummaryComplete('【背景】アレーション後の経過を検討した。\n【方法】比較した。\n【結果】差を認めた。\n【結論】有効であった。'), false);
+  assert.equal(isSummaryComplete('【背景】神経節叢アディションを検討した。\n【方法】比較した。\n【結果】差を認めた。\n【結論】有効であった。'), false);
+  assert.equal(isSummaryComplete('【背景】肥満例を検討した。\n【方法】アプローチと薬物療法の効果を比較した。\n【結果】差を認めた。\n【結論】有効であった。'), false);
+
+  // 2. Real papers cleaned & dataset-wide 0 remaining
+  assert.ok((getPaperOrFail('41211931').summaryJa || '').includes('アブレーション後1年以上'));
+  assert.ok((getPaperOrFail('42954928').summaryJa || '').includes('カテーテルアブレーションと薬物療法'));
+  assert.ok((getPaperOrFail('42758310').summaryJa || '').includes('がん既往例は216例'));
+  assert.ok((getPaperOrFail('42836743').summaryJa || '').includes('神経節叢アブレーション'));
+  assert.ok((getPaperOrFail('42967029').abstractJa || '').includes('植物性胃石形成'));
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(
+      /アレーション|アディション|アプローチと薬物療法|植物胃石|【[^】]+】[んっゃゅょァィゥェォッャュョー]/.test(all),
+      false,
+      `Phase 27 defect remains in PMID ${p.pmid}`
+    );
+  }
+
+  // 3. buildSummarizationBatchQueue places fallback-upgrade (max 6) right after isNew, BEFORE older pending backlog
+  const pendingMock = [
+    { pmid: 'new1', isNew: true, pubDate: '2026-Dec-15', designRank: 2 },
+    { pmid: 'new2', isNew: true, pubDate: '2026-Dec-15', designRank: 1 },
+    ...Array.from({ length: 30 }, (_, i) => ({
+      pmid: `old${i}`, isNew: false, pubDate: `2026-Oct-${String(30 - i).padStart(2, '0')}`, designRank: i < 5 ? 1 : 2
+    }))
+  ];
+  const fallbackMock = Array.from({ length: 10 }, (_, i) => ({
+    pmid: `fb${i}`, isNew: false, pubDate: `2026-Dec-${String(14 - i).padStart(2, '0')}`, designRank: 2
+  }));
+  const { batchQueue, tierOf } = buildSummarizationBatchQueue(pendingMock, fallbackMock, 20);
+  assert.equal(batchQueue.length, 20);
+  // First 2 are isNew, next 6 (indices 2..7) are fallback-upgrade (within daily primary 20-req window!)
+  assert.deepEqual(batchQueue.slice(0, 2).map(p => p.pmid), ['new2', 'new1']);
+  assert.equal(batchQueue.slice(2, 8).every(p => tierOf.get(p.pmid) === 'fallback-upgrade'), true);
+  assert.equal(batchQueue.filter(p => tierOf.get(p.pmid) === 'fallback-upgrade').length, 6);
 });
