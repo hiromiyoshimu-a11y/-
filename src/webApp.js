@@ -7,7 +7,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
-import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge } from './paperDisplayUtils.js';
+import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract } from './paperDisplayUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -15,6 +15,7 @@ let readPapers = JSON.parse(localStorage.getItem('ep_paper_read') || '[]');
 let currentFilterTab = 'all';
 let currentDomainFilter = localStorage.getItem('ep_paper_domain_filter') || 'all';
 let clinicalOnlyFilter = localStorage.getItem('ep_paper_clinical_only') === 'true';
+let hideCrossrefNoAbstract = localStorage.getItem('ep_paper_hide_crossref_no_abs') === 'true';
 let selectedJournals = null; // Set of selected journal keys. null = initial state (all selected)
 let currentDetailPaper = null;
 
@@ -620,7 +621,11 @@ function classifyPaperDomain(paper) {
 function updateDomainChipCounts() {
   const bar = document.getElementById('domainFilterBar');
   if (!bar) return;
-  const base = clinicalOnlyFilter ? allPapers.filter(p => !p.isBasicStudy) : allPapers;
+  const base = allPapers.filter(p => {
+    if (clinicalOnlyFilter && p.isBasicStudy) return false;
+    if (hideCrossrefNoAbstract && isCrossrefNoAbstract(p)) return false;
+    return true;
+  });
   const counts = {
     all: base.length,
     ep: base.filter(p => p._domain === 'ep').length,
@@ -1332,6 +1337,22 @@ function setupEventListeners() {
         clinicalOnlyFilter = !clinicalOnlyFilter;
         try { localStorage.setItem('ep_paper_clinical_only', clinicalOnlyFilter ? 'true' : 'false'); } catch (_) {}
         syncClinicalBtn();
+        updateDomainChipCounts();
+        renderPapers();
+      });
+    }
+
+    const crossrefBtn = document.getElementById('hideCrossrefNoAbsToggleBtn');
+    if (crossrefBtn) {
+      const syncCrossrefBtn = () => {
+        crossrefBtn.classList.toggle('active', hideCrossrefNoAbstract);
+        crossrefBtn.setAttribute('aria-pressed', hideCrossrefNoAbstract ? 'true' : 'false');
+      };
+      syncCrossrefBtn();
+      crossrefBtn.addEventListener('click', () => {
+        hideCrossrefNoAbstract = !hideCrossrefNoAbstract;
+        try { localStorage.setItem('ep_paper_hide_crossref_no_abs', hideCrossrefNoAbstract ? 'true' : 'false'); } catch (_) {}
+        syncCrossrefBtn();
         updateDomainChipCounts();
         renderPapers();
       });
@@ -2280,6 +2301,9 @@ function renderActiveFilterBar(searchText, periodVal, filteredCount, groupCount)
   if (clinicalOnlyFilter) {
     chips.push({ key: 'clinical', label: '🏥 臨床研究のみ' });
   }
+  if (hideCrossrefNoAbstract) {
+    chips.push({ key: 'crossref', label: '📄 先行公開(抄録待ち)非表示' });
+  }
 
   if (chips.length === 0) {
     bar.style.display = 'none';
@@ -2322,12 +2346,18 @@ window.clearSingleFilter = function(key) {
     const cb = document.getElementById('clinicalOnlyToggleBtn');
     if (cb) { cb.classList.remove('active'); cb.setAttribute('aria-pressed', 'false'); }
     updateDomainChipCounts();
+  } else if (key === 'crossref') {
+    hideCrossrefNoAbstract = false;
+    try { localStorage.setItem('ep_paper_hide_crossref_no_abs', 'false'); } catch (_) {}
+    const xb = document.getElementById('hideCrossrefNoAbsToggleBtn');
+    if (xb) { xb.classList.remove('active'); xb.setAttribute('aria-pressed', 'false'); }
+    updateDomainChipCounts();
   }
   renderPapers();
 };
 
 window.clearAllFilters = function() {
-  ['search', 'tab', 'period', 'journals', 'domain', 'clinical'].forEach(k => window.clearSingleFilter(k));
+  ['search', 'tab', 'period', 'journals', 'domain', 'clinical', 'crossref'].forEach(k => window.clearSingleFilter(k));
 };
 
 function renderPapers() {
@@ -2411,6 +2441,7 @@ function renderPapers() {
 
     // 分野・領域フィルター（EP/アブレーション 上室性・心室性 / デバイス / 基礎・その他）
     if (clinicalOnlyFilter && paper.isBasicStudy) return false;
+    if (hideCrossrefNoAbstract && isCrossrefNoAbstract(paper)) return false;
 
     if (currentDomainFilter && currentDomainFilter !== 'all') {
       if (currentDomainFilter === 'device' && paper._domain !== 'device') return false;

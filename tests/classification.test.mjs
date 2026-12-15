@@ -5,7 +5,7 @@ import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevanc
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge } from '../src/paperDisplayUtils.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract } from '../src/paperDisplayUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -1150,5 +1150,49 @@ test('Phase 30: UI search wired to matchesPaperSearch (伝導解剖 7 hits), LOO
     assert.equal(/\d[ \u3000]+(?:人|例|名|件)/.test(all), false, `Digit+space+counter remains in PMID ${p.pmid}`);
     assert.equal(/心臓失神/.test(all), false, `心臓失神 remains in PMID ${p.pmid}`);
     assert.equal(/心膜液貯留/.test(all), false, `心膜液貯留 remains in PMID ${p.pmid}`);
+  }
+});
+
+test('Phase 31: Crossref no-abstract toggle (doi_10.1111_jce.70589), 心臓性失神=0, extended digit-space & comma cleanup, 43186714 N=385, subgroup search', () => {
+  // 1. Crossref no-abstract helper & UI wiring
+  const crossrefPaper = getPaperOrFail('doi_10.1111_jce.70589');
+  assert.equal(isCrossrefNoAbstract(crossrefPaper), true);
+  // Once abstract arrives, automatically returns to normal display
+  assert.equal(
+    isCrossrefNoAbstract({ ...crossrefPaper, abstract: 'BACKGROUND: In this prospective study of 120 patients undergoing ablation, arrhythmia recurrence was assessed at 12 months.' }),
+    false
+  );
+  // PubMed no-abstract paper (non-Crossref) is NOT hidden by Crossref toggle
+  const pubmedNoAbs = getPaperOrFail('42615914');
+  assert.equal(isCrossrefNoAbstract(pubmedNoAbs), false);
+
+  const htmlSrc = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.ok(htmlSrc.includes('id="hideCrossrefNoAbsToggleBtn"'));
+  assert.ok(webAppSrc.includes('ep_paper_hide_crossref_no_abs'));
+  assert.ok(webAppSrc.includes('hideCrossrefNoAbstract && isCrossrefNoAbstract(paper)'));
+
+  // 2. 心臓性失神=0, extended digit-space=0, missing-comma=0
+  assert.equal(
+    cleanSummaryArtifacts('心臓性失神の第 1 度ブロックで研究の 1 年間・スペインの 8 施設にて1410名と41713件を解析した。'),
+    '心原性失神の第1度ブロックで研究の1年間・スペインの8施設にて1,410名と41,713件を解析した。'
+  );
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/心臓(?:性)?失神/.test(all), false, `心臓(性)失神 remains in PMID ${p.pmid}`);
+    assert.equal(/\d[ \u3000]+(?:人|例|名|件|年間?|度|施設|か月|ヶ月|カ月|週間?|日|時間|回|群|症例|頭|検体|センター)/.test(all), false, `Digit+space remains in PMID ${p.pmid}`);
+    assert.equal(/(?<![0-9.,A-Za-z-])\d{4,7}(?=(?:人|例|名|件|手技|施設|症例|頭|検体))/.test(all), false, `Missing comma remains in PMID ${p.pmid}`);
+  }
+
+  // 3. 43186714 includes 連続385例を対象とし & guard rejects missing-N 連続例を対象とし
+  const p4318 = getPaperOrFail('43186714');
+  assert.ok((p4318.summaryJa || '').includes('連続385例を対象とし'));
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】連続例を対象とし、評価した。\n【結果】有意差を認めた（P=0.039）。\n【結論】関連する。'), false);
+
+  // 4. Subgroup badge papers (19) are searchable via "部分集団"
+  const subgroupPapers = (papersData.papers || []).filter(p => isSubgroupSampleBadge(p));
+  assert.ok(subgroupPapers.length >= 19);
+  for (const sp of subgroupPapers) {
+    assert.equal(matchesPaperSearch(sp, '部分集団'), true, `Subgroup paper ${sp.pmid} should match 部分集団 search`);
   }
 });

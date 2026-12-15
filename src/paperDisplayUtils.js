@@ -44,7 +44,8 @@ export function matchesPaperSearch(paper, query) {
     paper.summaryJa,
     paper.abstractJa,
     paper.abstract,
-    paper.authors
+    paper.authors,
+    isSubgroupSampleBadge(paper) ? '部分集団' : ''
   ].map(v => String(v || '').normalize('NFKC').toLowerCase());
 
   const matchesToken = (tok) => {
@@ -80,6 +81,16 @@ export function isSubgroupSampleBadge(paper) {
   return [...String(paper.abstract).matchAll(/\b(\d{1,3}(?:,\d{3})+|\d{3,})\s+(?:consecutive\s+)?(?:patients|participants|subjects|individuals)\b/gi)]
     .map(m => parseInt(m[1].replace(/,/g, ''), 10))
     .some(n => n > paper.sampleSize * 1.5);
+}
+
+/**
+ * Crossref先行公開で抄録がまだ取得できていない論文かどうかを判定する
+ * 既存の hasPaperAbstract と Crossref先行公開マーカー（doi_ プレフィックスまたは抄録文言）に統一
+ */
+export function isCrossrefNoAbstract(paper) {
+  if (!paper) return false;
+  if (hasPaperAbstract(paper)) return false;
+  return String(paper.pmid || '').startsWith('doi_') || /Crossref先行公開/.test(String(paper.abstract || ''));
 }
 
 /**
