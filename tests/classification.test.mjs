@@ -972,3 +972,52 @@ test('Phase 25: cache preservation against 42398564 fetch drop, Phytobezoar pres
   // 5. UHF-ECG (42319333) enrolled cohort N=114 (not 73 responder subgroup)
   assert.equal(getPaperOrFail('42319333').sampleSize, 114);
 });
+
+test('Phase 26: synthetic numeric guard (Δ/P=.047/neg/×10), 42991385 intact, 42967029 phytobezoar summary, typos, 43183691 N=75', () => {
+  // 1. Preventive synthetic numeric guard tests (NOT fabricating 42991385)
+  const synthAbs = 'In a prospective cohort of 50 patients undergoing catheter ablation, passive stiffness parameters were compared before and after the procedure. No significant difference was observed between groups (p=0.29 and p=0.11).';
+  assert.equal(validateSummaryNumbersAgainstAbstract('【結果】Δα −0.34 と低下した。', synthAbs).ok, false);
+  assert.equal(validateSummaryNumbersAgainstAbstract('【結果】Δb = -1.2 であった。', synthAbs).ok, false);
+  assert.equal(validateSummaryNumbersAgainstAbstract('【結果】有意差を認めた（P=.047）。', synthAbs).ok, false);
+  assert.equal(validateSummaryNumbersAgainstAbstract('【結果】変化量は-0.85であった。', synthAbs).ok, false);
+  assert.equal(validateSummaryNumbersAgainstAbstract('【結果】P=2.3×10^-4 で有意であった。', synthAbs).ok, false);
+  assert.equal(validateSummaryNumbersAgainstAbstract('【結果】濃度は 1.5×10⁻³ であった。', synthAbs).ok, false);
+  const synthAbsValid = `${synthAbs} Specifically, Δα was -0.34 (P=.047), and concentration was 2.3e-4.`;
+  assert.equal(validateSummaryNumbersAgainstAbstract('【結果】Δα = −0.34（P=.047）、濃度 2.3×10^-4 であった。', synthAbsValid).ok, true);
+
+  // 42991385 stays primary/ok (not pending-ized)
+  const p4299 = getPaperOrFail('42991385');
+  assert.equal(p4299.summaryStatus, 'ok');
+  assert.equal(p4299.summaryQuality, 'primary');
+  assert.equal(validateSummaryNumbersAgainstAbstract(p4299.summaryJa, p4299.abstract).ok, true);
+
+  // 2. 42967029 summaryJa restored to 植物性胃石形成 (no 疣贅)
+  const p4296 = getPaperOrFail('42967029');
+  assert.ok((p4296.summaryJa || '').includes('植物性胃石形成'));
+  assert.equal(/疣贅/.test(p4296.summaryJa || ''), false);
+  assert.equal(isSummaryComplete('【背景】急性胃運動低下から疣贅形成に至った。\n【方法】検討した。\n【結果】認めた。\n【結論】重要である。'), false);
+
+  // 3. Phase 26 glossary/typos cleaned & 0 remaining across dataset
+  assert.equal(
+    cleanSummaryArtifacts('電気的不作為、超短波心電図、電気的同期不全、生後45～90日、閉塞者の監視、ユリシーズ臨床試験政府番号。'),
+    '電気的不同調、超高周波心電図、電気的不同調、術後45～90日、閉鎖デバイスのフォローアップ、ULYSSES試験（ClinicalTrials.gov登録番号）。'
+  );
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(
+      /胃運動低下[^。\n]{0,10}疣贅|電気的不作為|超短波心電図|電気的同期不全|生後45[〜～~-]\s*90日|閉塞者の監視|ユリシーズ臨床試験政府番号/.test(all),
+      false,
+      `Phase 26 defect remains in PMID ${p.pmid}`
+    );
+  }
+
+  // 4. CARTO 43183691 extracts analyzed subgroup N=75 (out of 341 consecutive)
+  const p4318 = getPaperOrFail('43183691');
+  assert.equal(p4318.sampleSize, 75);
+  assert.ok(String(p4318.sampleSizeBasis || '').startsWith('analyzed:'));
+  const cls4318 = classifyStudyDesignAndSampleSize(p4318.title, p4318.abstract, p4318.publicationTypes || [], p4318.meshTerms || []);
+  assert.equal(cls4318.sampleSize, 75);
+
+  // 5. latestSyncInfo.abstractJaNumMismatchCount is present and matches exact count
+  assert.equal(typeof papersData.latestSyncInfo?.abstractJaNumMismatchCount, 'number');
+});

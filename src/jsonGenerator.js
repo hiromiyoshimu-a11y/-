@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { hasPaperAbstract } from './nonArticleFilter.js';
+import { validateTranslationNumbers } from './summarizer.js';
 import path from 'path';
 
 /**
@@ -68,6 +69,7 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json') {
   const pendingWithAbstractCount = processedPapers.filter(p => hasPaperAbstract(p) && !(p.summaryJa || '').trim()).length;
   const pendingNoAbstractCount = processedPapers.filter(p => !hasPaperAbstract(p) && !(p.summaryJa || '').trim()).length;
   const fallbackQualityCount = processedPapers.filter(p => p.summaryStatus === 'ok' && p.summaryQuality === 'fallback').length;
+  const abstractJaNumMismatchCount = processedPapers.filter(p => hasPaperAbstract(p) && !validateTranslationNumbers(p.abstract, p.abstractJa).ok).length;
 
   let syncSummaryMessage = '';
   if (newCount > 0 && sortedNewJournals.length > 0) {
@@ -88,6 +90,7 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json') {
       pendingWithAbstractCount,
       pendingNoAbstractCount,
       fallbackQualityCount,
+      abstractJaNumMismatchCount,
       journalCounts: journalNewCounts,
       message: syncSummaryMessage
     },

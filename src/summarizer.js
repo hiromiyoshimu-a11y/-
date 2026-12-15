@@ -349,7 +349,7 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 - 各項目（【背景】【方法】【結果】【結論】※抄録がBackground and aimsで統合されている場合のみ【背景と目的】可）はそれぞれ【1〜2文（各60〜90文字以内）】の短文ポイントでまとめること。【結果】セクションは絶対に省略せず、【方法と結論】のような統合見出しも使わないこと。
 - 「〜です」「〜ます」「〜でした」「〜されます」などの丁寧語表現は1文字も絶対に使用禁止！また、体言止め（名詞・サ変名詞終わり：「〜を実施」「〜の解析」「〜の解明」「〜シリーズ」「〜に登録」等）も禁止し、すべての文を必ず常体の述語（〜である。/〜であった。/〜した。/〜を示した。/〜を認めた。）で完結させること。
 - 「および関連性：」「臨床試験登録：」などの見出し断片や、「にに割り付けた」などの助詞重複、空の「」や【】を絶対に出力しないこと。
-- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション（決して「アプレーション」「アプリテーション」にしない）、balloon catheter＝バルーンカテーテル（決して「バルコンカテーテル」にしない）、transmural＝貫壁性（決して「壁外側」にしない）、non-coronary cusp＝無冠尖（決して「非冠状動脈確」にしない）、first-time ablation＝初回アブレーション（決して「初発例」にしない）、cardiac syncope＝心原性失神（決して「心因性失神」にしない）、cardiogenetic＝心臓遺伝学的（決して「心因性」「心臓発生」にしない）、cryptogenic stroke＝潜因性脳卒中（決して「原因性脳卒中」にしない）、positional chest pain＝体位性胸痛（決して「胸部位置痛」にしない）、post-procedural chest pain＝手技後の胸痛（決して「後の胸痛」にしない）、serial cardiac magnetic resonance / serial CMR＝経時的心臓MRI／経時的CMR（決して「連続心臓磁気共鳴」にしない）、direct oral anticoagulant (DOAC)＝直接経口抗凝固薬（決して「直接口内抗凝固薬」にしない）、dual antiplatelet therapy＝2剤併用抗血小板療法（決して「二元抗血小板療法」にしない）、primary AF（vs stressor-associated AF / AF-mediated cardiomyopathy）＝一次性心房細動（決して「原発性心房細動」「原発性」にしない）、femoral approach/group＝大腿静脈アプローチ／大腿静脈群（決して「大腿骨アプローチ／大腿骨群」にしない）、left bundle branch＝左脚（決して「左束」にしない）、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない。※phytobezoarは植物性胃石のまま維持すること）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号およびcm³等の単位は原文どおり保持すること。
+- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション（決して「アプレーション」「アプリテーション」にしない）、balloon catheter＝バルーンカテーテル（決して「バルコンカテーテル」にしない）、transmural＝貫壁性（決して「壁外側」にしない）、non-coronary cusp＝無冠尖（決して「非冠状動脈確」にしない）、electrical dyssynchrony (e-DYS)＝電気的不同調（決して「電気的不作為」「電気的同期不全」にしない）、ultra-high-frequency ECG (UHF-ECG)＝超高周波心電図（決して「超短波心電図」にしない）、occluder surveillance＝閉鎖デバイスのフォローアップ（決して「閉塞者の監視」にしない）、at 45-90 days after LAAC＝術後45〜90日（決して「生後45〜90日」にしない）、first-time ablation＝初回アブレーション（決して「初発例」にしない）、cardiac syncope＝心原性失神（決して「心因性失神」にしない）、cardiogenetic＝心臓遺伝学的（決して「心因性」「心臓発生」にしない）、cryptogenic stroke＝潜因性脳卒中（決して「原因性脳卒中」にしない）、positional chest pain＝体位性胸痛（決して「胸部位置痛」にしない）、post-procedural chest pain＝手技後の胸痛（決して「後の胸痛」にしない）、serial cardiac magnetic resonance / serial CMR＝経時的心臓MRI／経時的CMR（決して「連続心臓磁気共鳴」にしない）、direct oral anticoagulant (DOAC)＝直接経口抗凝固薬（決して「直接口内抗凝固薬」にしない）、dual antiplatelet therapy＝2剤併用抗血小板療法（決して「二元抗血小板療法」にしない）、primary AF（vs stressor-associated AF / AF-mediated cardiomyopathy）＝一次性心房細動（決して「原発性心房細動」「原発性」にしない）、femoral approach/group＝大腿静脈アプローチ／大腿静脈群（決して「大腿骨アプローチ／大腿骨群」にしない）、left bundle branch＝左脚（決して「左束」にしない）、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない。※phytobezoarは植物性胃石のまま維持すること）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号およびcm³等の単位は原文どおり保持すること。
 - 【数値厳守】【結果】には必ず英語抄録に記載された実際の転帰数値（%、P値、HR/OR、症例数など）を含めること。英語抄録に存在しない数値（特にP値や%）を推測・捏造して記載することは絶対禁止！${retryHint}
 - 【結論】は最も主要な臨床成果・統計的結論を1文でズバリ提示すること。資金提供情報や治験番号、研究の限界は除外。
 
@@ -702,6 +702,14 @@ export function cleanSummaryArtifacts(text) {
        .replace(/出願番号の効果/g, '通電回数の効果')
        .replace(/リーダレスペースメーカ/g, 'リードレスペースメーカ')
        .replace(/\bavir\s+VR\b/g, 'Aveir VR')
+       .replace(/急性胃運動低下から疣贅形成/g, '急性胃運動低下から植物性胃石形成')
+       .replace(/電気的不作為/g, '電気的不同調')
+       .replace(/超短波心電図検査/g, '超高周波心電図検査')
+       .replace(/超短波心電図/g, '超高周波心電図')
+       .replace(/電気的同期不全/g, '電気的不同調')
+       .replace(/生後45([〜～~-]\s*90日)/g, '術後45$1')
+       .replace(/閉塞者の監視/g, '閉鎖デバイスのフォローアップ')
+       .replace(/ユリシーズ臨床試験政府番号/g, 'ULYSSES試験（ClinicalTrials.gov登録番号）')
        .replace(/心房祖動/g, '心房粗動')
        .replace(/低左心駆出率/g, '左室駆出率低下')
        .replace(/無不整脈生存率/g, '不整脈非再発率')
@@ -779,13 +787,33 @@ export function isTitleComplete(titleJa) {
 }
 
 /**
- * 英語抄録の数値集合を抽出する（カンマ除去・先頭ドット正規化）
+ * 上付き数字（⁻⁰¹²³⁴⁵⁶⁷⁸⁹）を通常の ASCII 数字・マイナスへ変換する
+ */
+function parseSuperscriptInt(str) {
+  const map = { '⁻': '-', '−': '-', '–': '-', '—': '-', '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
+  const ascii = String(str || '').replace(/[⁻−–—⁰¹²³⁴⁵⁶⁷⁸⁹]/g, ch => map[ch] ?? ch);
+  const v = parseInt(ascii, 10);
+  return isNaN(v) ? null : v;
+}
+
+/**
+ * 英語抄録の数値集合を抽出する（カンマ除去・先頭ドット正規化・×10科学表記対応）
  */
 function extractNumbersFromAbstract(abstract) {
   const nums = [];
   const str = String(abstract || '')
     .replace(/(\d),(\d{3})/g, '$1$2')
     .replace(/([A-Za-z])\.(\d)/g, '$1. $2');
+  // 科学表記（例: 2.3×10^-4, 1.5 x 10⁻³, 2.3e-4）の実数値を追加
+  for (const m of str.matchAll(/(\d+(?:\.\d+)?)\s*(?:[×xX]\s*10(?:\s*\^?\s*([−–—-]?\d+)|([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))|[eE]([−–—+-]?\d+))/g)) {
+    const mantissa = parseFloat(m[1]);
+    const exp = m[2] !== undefined ? parseInt(m[2].replace(/[−–—]/g, '-'), 10)
+      : m[3] !== undefined ? parseSuperscriptInt(m[3])
+      : m[4] !== undefined ? parseInt(m[4].replace(/[−–—]/g, '-'), 10) : null;
+    if (!isNaN(mantissa) && exp !== null && exp >= -20 && exp <= 20) {
+      nums.push(mantissa * Math.pow(10, exp));
+    }
+  }
   for (const m of str.matchAll(/(?<!\d)(\d+(?:\.\d+)?|\.\d+)(?!\d)/g)) {
     const v = parseFloat(m[1]);
     if (!isNaN(v)) nums.push(v);
@@ -794,11 +822,13 @@ function extractNumbersFromAbstract(abstract) {
 }
 
 /**
- * 要約中の主要数値（P値・HR/OR/RR・%）が英語抄録に存在するかを照合する
+ * 要約中の主要数値（P値・HR/OR/RR・%・Δ/ギリシャ文字付き数値・負の小数・×10科学表記）が英語抄録に存在するかを照合する
  * 許容誤差:
- * - P値: ±0.0051（小数第3位の四捨五入・不等号丸めを許容）
+ * - P値: ±0.0051（小数第3位の四捨五入・不等号丸めを許容、P=.047 等の先行ゼロなしにも対応）
  * - HR/OR/RR: ±0.011（小数第2位の四捨五入を許容）
  * - %: 整数表記は ±0.55、小数表記は ±0.11（および比率 0.xx → xx% 換算を許容）
+ * - Δ/ギリシャ文字付き数値・負の小数: 絶対値で ±0.011（整数は ±0.55）
+ * - ×10 科学表記: 相対誤差 ±5% または仮数部一致かつ指数部一致
  */
 export function validateSummaryNumbersAgainstAbstract(summaryJa, abstract) {
   const s = String(summaryJa || '');
@@ -808,18 +838,21 @@ export function validateSummaryNumbersAgainstAbstract(summaryJa, abstract) {
   if (absNums.length === 0) return { ok: true, mismatches: [] };
 
   const mismatches = [];
-  for (const m of s.matchAll(/[Pp]\s*[=<>≤≥]\s*(0?\.\d+)/g)) {
+  // 1. P値（P=0.047, P=.047, P＜0.001 等）
+  for (const m of s.matchAll(/[Pp]\s*[=<>≤≥＝＜＞]\s*(0?\.\d+)/g)) {
     const v = parseFloat(m[1]);
     if (isNaN(v)) continue;
     const found = absNums.some(n => Math.abs(n - v) <= 0.0051);
     if (!found) mismatches.push(`P=${m[1]}`);
   }
-  for (const m of s.matchAll(/(?:HR|OR|RR|aHR|aOR)\s*[:：=]?\s*(\d+\.\d+)/g)) {
+  // 2. HR/OR/RR
+  for (const m of s.matchAll(/(?:HR|OR|RR|aHR|aOR)\s*[:：=＝]?\s*(\d+\.\d+)/g)) {
     const v = parseFloat(m[1]);
     if (isNaN(v)) continue;
     const found = absNums.some(n => Math.abs(n - v) <= 0.011);
     if (!found) mismatches.push(m[0]);
   }
+  // 3. パーセント
   for (const m of s.matchAll(/(\d+(?:\.\d+)?)\s*[%％]/g)) {
     const v = parseFloat(m[1]);
     if (isNaN(v)) continue;
@@ -828,7 +861,36 @@ export function validateSummaryNumbersAgainstAbstract(summaryJa, abstract) {
     const found = absNums.some(n => Math.abs(n - v) <= tol || Math.abs(n * 100 - v) <= tol);
     if (!found) mismatches.push(`${m[1]}%`);
   }
-  return { ok: mismatches.length === 0, mismatches };
+  // 4. ×10 科学表記（例: 2.3×10^-4, 1.5×10⁻³, 3.2×10^3）
+  for (const m of s.matchAll(/(\d+(?:\.\d+)?)\s*[×xX]\s*10(?:\s*\^?\s*([−–—-]?\d+)|([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))/g)) {
+    const mantissa = parseFloat(m[1]);
+    const exp = m[2] !== undefined ? parseInt(m[2].replace(/[−–—]/g, '-'), 10)
+      : m[3] !== undefined ? parseSuperscriptInt(m[3]) : null;
+    if (isNaN(mantissa) || exp === null) continue;
+    const val = mantissa * Math.pow(10, exp);
+    const tol = Math.max(Math.abs(val) * 0.05, 1e-12);
+    const found = absNums.some(n => Math.abs(n - val) <= tol)
+      || (absNums.some(n => Math.abs(n - mantissa) <= 0.05) && absNums.some(n => Math.abs(n - Math.abs(exp)) <= 0.01));
+    if (!found) mismatches.push(m[0]);
+  }
+  // 5. Δ・ギリシャ文字付き数値（例: Δα = −0.34, Δb -1.2, β = 0.45）
+  for (const m of s.matchAll(/(?:Δ[A-Za-zα-ωΑ-Ω]{0,6}|[αβγλμσ])\s*(?:[:：=＝はが]\s*|\s+)([−–—-]?\s*(?:\d+\.\d+|\.\d+|\d+))/g)) {
+    const rawNum = m[1].replace(/\s+/g, '').replace(/[−–—]/g, '-');
+    const v = Math.abs(parseFloat(rawNum));
+    if (isNaN(v)) continue;
+    const isInt = !rawNum.includes('.');
+    const tol = isInt ? 0.55 : 0.011;
+    const found = absNums.some(n => Math.abs(n - v) <= tol);
+    if (!found) mismatches.push(m[0].trim());
+  }
+  // 6. 負の小数（例: −0.34, -1.25 ※ハイフン範囲 0.5-1.5 や -mm 等の複合語は除外）
+  for (const m of s.matchAll(/(?<![0-9A-Za-z.])([−-])(\d+\.\d+|\.\d+)(?!\s*(?:mm|cm|ms|mV|V|Hz|Fr|day|year|month|week))/g)) {
+    const v = parseFloat(m[2]);
+    if (isNaN(v)) continue;
+    const found = absNums.some(n => Math.abs(n - v) <= 0.011);
+    if (!found) mismatches.push(`${m[1]}${m[2]}`);
+  }
+  return { ok: mismatches.length === 0, mismatches: Array.from(new Set(mismatches)) };
 }
 
 /**
@@ -875,7 +937,7 @@ export function isAbstractJaValid(abstractJa, originalAbstract = '') {
   if (!s || s.includes('抄録なし') || s.includes('Abstract not available')) return false;
   if (P_DROP_RE.test(s)) return false;
   if (/[（(]\s*[）)]/.test(s)) return false;
-  if (/方法と結論|直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|アプレーション|心房祖動|低左心駆出率|無不整脈生存率/.test(s)) return false;
+  if (/方法と結論|直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|アプレーション|心房祖動|低左心駆出率|無不整脈生存率|電気的不作為|超短波心電図|電気的同期不全|生後45[〜～~-]\s*90日|閉塞者の監視|ユリシーズ臨床試験政府番号/.test(s)) return false;
   if (/(?:を使用してを|を対象にを|におけるをの|を評価するを|に割り付けを|\b[A-Z]\s+[A-Z]{2,}-[A-Z0-9]+\b)/.test(s)) return false;
   if (/(?:pmc-status|orcid\.org|AcademicSubjects|Published by Oxford University Press|All rights reserved\. For commercial re-use|Electronic address:|Correspondence:|Author contributions:)/i.test(s)) return false;
   if (/[\u3040-\u9faf]/.test(s) && /[A-Za-z]{4,}(?:\s+[A-Za-z]{2,}){6,}/.test(s)) return false;
@@ -972,7 +1034,7 @@ export function isSummaryComplete(text, abstract = '') {
   // (b) 語尾誤り・助詞重複・見出し断片・同一語連続重複・誤訳パターン
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
   if (/(?:をの|にに|はは|がが|でで)|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]|設計、設定、および参加者\s*[:：]/.test(s)) return false;
-  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|(?<![手技術術])後の胸痛|アプレーション|アプリテーション|バルコンカテーテル|壁外側|非冠状動脈確|少く|心房祖動|低左心駆出率|無不整脈生存率|容積脈波調律監視|出願番号の効果|リーダレスペースメーカ|\bavir\s+VR\b|連続心臓磁気共鳴|直接口内抗凝固薬|二元抗血小板療法|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
+  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|(?<![手技術術])後の胸痛|アプレーション|アプリテーション|バルコンカテーテル|壁外側|非冠状動脈確|少く|心房祖動|低左心駆出率|無不整脈生存率|容積脈波調律監視|出願番号の効果|リーダレスペースメーカ|\bavir\s+VR\b|胃運動低下[^。\n]{0,10}疣贅|電気的不作為|超短波心電図|電気的同期不全|生後45[〜～~-]\s*90日|閉塞者の監視|ユリシーズ臨床試験政府番号|連続心臓磁気共鳴|直接口内抗凝固薬|二元抗血小板療法|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
   // (c) 英語断片混入・英字途中切断（例: "ブランキングpe", "OBJECTI"）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
   if (/[ぁ-んァ-ヶ一-龥][a-z]{1,4}(?=[のはをがにでと、。\s]|$)/m.test(s)) return false;
@@ -1186,26 +1248,31 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
   };
   pendingCandidates.sort((a, b) => {
     if (Boolean(a.isNew) !== Boolean(b.isNew)) return a.isNew ? -1 : 1;
+    const aRct = a.designRank === 1 ? 1 : 0;
+    const bRct = b.designRank === 1 ? 1 : 0;
+    if (aRct !== bRct) return bRct - aRct;
     const diff = parseDateMs(b.pubDate) - parseDateMs(a.pubDate);
     if (diff !== 0) return diff;
     return String(b.pmid || '').localeCompare(String(a.pmid || ''));
   });
+  fallbackUpgradeCandidates.sort((a, b) => parseDateMs(b.pubDate) - parseDateMs(a.pubDate));
 
-  // 新着・直近35% ＋ 中間層45% ＋ 最古層20% の3層ローテーションキュー（中間層は60%付近から優先掃引し 42322512 等への到達を加速）
-  const newestQuota = Math.ceil(MAX_REGEN_PER_RUN * 0.35);
+  // fallback品質のアップグレード枠を最大15%確保し、残りを3層（newest 35% / middle 45% / oldest 20%）へ配分
+  const fallbackUpgradeQuota = Math.min(fallbackUpgradeCandidates.length, Math.floor(MAX_REGEN_PER_RUN * 0.15));
+  const pendingBudget = Math.max(0, MAX_REGEN_PER_RUN - fallbackUpgradeQuota);
+  const newestQuota = Math.ceil(pendingBudget * 0.35);
   const newestSlice = pendingCandidates.slice(0, newestQuota);
   const remainder = pendingCandidates.slice(newestQuota);
-  const oldestQuota = Math.floor(MAX_REGEN_PER_RUN * 0.2);
+  const oldestQuota = Math.floor(pendingBudget * 0.2);
   const oldestSlice = remainder.slice(-oldestQuota).reverse();
   const midPool = remainder.slice(0, Math.max(0, remainder.length - oldestSlice.length));
-  const middleQuota = Math.max(0, MAX_REGEN_PER_RUN - newestSlice.length - oldestSlice.length);
+  const middleQuota = Math.max(0, pendingBudget - newestSlice.length - oldestSlice.length);
   const midStart = Math.max(0, Math.min(midPool.length - middleQuota, Math.floor(midPool.length * 0.6) - Math.floor(middleQuota / 2)));
   const middleSlice = midPool.slice(midStart, midStart + middleQuota);
   const tierOf = new Map();
   newestSlice.forEach(p => tierOf.set(String(p.pmid), 'newest'));
   middleSlice.forEach(p => tierOf.set(String(p.pmid), 'middle'));
   oldestSlice.forEach(p => tierOf.set(String(p.pmid), 'oldest'));
-  const fallbackUpgradeQuota = Math.min(fallbackUpgradeCandidates.length, Math.max(0, MAX_REGEN_PER_RUN - newestSlice.length - middleSlice.length - oldestSlice.length));
   const fallbackUpgradeSlice = fallbackUpgradeCandidates.slice(0, fallbackUpgradeQuota);
   fallbackUpgradeSlice.forEach(p => tierOf.set(String(p.pmid), 'fallback-upgrade'));
   const batchQueue = [...newestSlice, ...middleSlice, ...oldestSlice, ...fallbackUpgradeSlice];
@@ -1225,17 +1292,25 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
 
     processedCount++;
     const tier = tierOf.get(String(paper.pmid)) || 'newest';
+    const isFallbackUpgrade = tier === 'fallback-upgrade';
+    const prevFallbackSummary = isFallbackUpgrade ? paper.summaryJa : '';
     tierStats[tier] = (tierStats[tier] || 0) + 1;
-    console.log(`[Summarizer] (${processedCount}/${Math.min(pendingCandidates.length, MAX_REGEN_PER_RUN)}) [${tier}] 🤖 要約生成: PMID ${paper.pmid} (${paper.pubDate}) - ${paper.title.slice(0, 40)}...`);
+    console.log(`[Summarizer] (${processedCount}/${batchQueue.length}) [${tier}] 🤖 要約生成: PMID ${paper.pmid} (${paper.pubDate}) - ${paper.title.slice(0, 40)}...`);
 
     const rawSummary = await summarizeAbstract(paper.title, paper.abstract, paper.studyTypeLabel, paper.sampleSize, paper.summaryFailReason || '');
     const isFallbackTruncated = !rawSummary || /(?:…|\.\.\.)(?:\s|$)/m.test(rawSummary) || /対象集団および治療介入プロトコル/.test(rawSummary);
     if (!rawSummary || isFallbackTruncated) {
       apiErrorCount++;
       consecutiveApiErrors++;
-      paper.summaryJa = '';
-      paper.summaryStatus = 'pending';
-      paper.summaryFailReason = 'api-error-or-fallback';
+      if (isFallbackUpgrade && prevFallbackSummary) {
+        paper.summaryJa = prevFallbackSummary;
+        paper.summaryStatus = 'ok';
+        paper.summaryQuality = 'fallback';
+      } else {
+        paper.summaryJa = '';
+        paper.summaryStatus = 'pending';
+        paper.summaryFailReason = 'api-error-or-fallback';
+      }
       console.warn(`[Summarizer] ❌ API失敗/フォールバック (次回再試行): PMID ${paper.pmid}`);
       await new Promise(r => setTimeout(r, 300));
       continue;
@@ -1245,18 +1320,38 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     const cleanedSummary = cleanSummaryArtifacts(rawSummary);
     const guardFailReason = getSummaryGuardFailureReason(cleanedSummary, paper.abstract);
     if (!guardFailReason) {
-      paper.summaryJa = cleanedSummary;
-      paper.summaryStatus = 'ok';
-      paper.summaryQuality = lastSummarizeHadApiError ? 'fallback' : 'primary';
-      paper.summaryFailReason = '';
-      successCount++;
+      if (isFallbackUpgrade && lastSummarizeHadApiError) {
+        // 429フォールバック時は既存のfallback要約を維持し、primary成功時のみ昇格する
+        paper.summaryJa = prevFallbackSummary || cleanedSummary;
+        paper.summaryStatus = 'ok';
+        paper.summaryQuality = 'fallback';
+      } else {
+        paper.summaryJa = cleanedSummary;
+        paper.summaryStatus = 'ok';
+        paper.summaryQuality = lastSummarizeHadApiError ? 'fallback' : 'primary';
+        paper.summaryFailReason = '';
+        successCount++;
+      }
     } else if (lastSummarizeHadApiError) {
       // Gemini 429/503発生後の劣化フォールバックでガード不合格になった場合は retry 予算を消費しない
       apiErrorCount++;
-      paper.summaryJa = '';
-      paper.summaryStatus = 'pending';
-      paper.summaryFailReason = `api-degraded-guard-failed:${guardFailReason}`;
+      if (isFallbackUpgrade && prevFallbackSummary) {
+        paper.summaryJa = prevFallbackSummary;
+        paper.summaryStatus = 'ok';
+        paper.summaryQuality = 'fallback';
+      } else {
+        paper.summaryJa = '';
+        paper.summaryStatus = 'pending';
+        paper.summaryFailReason = `api-degraded-guard-failed:${guardFailReason}`;
+      }
       console.warn(`[Summarizer] ⚠️ 429/503劣化フォールバックにより保留（retry未消費・次回再試行）: PMID ${paper.pmid} (${guardFailReason})`);
+    } else if (isFallbackUpgrade && prevFallbackSummary) {
+      // アップグレード試行でガード不合格でも既存fallback要約は維持
+      guardFailCount++;
+      paper.summaryJa = prevFallbackSummary;
+      paper.summaryStatus = 'ok';
+      paper.summaryQuality = 'fallback';
+      console.warn(`[Summarizer] ⚠️ fallbackアップグレード不合格（既存fallback維持）: PMID ${paper.pmid} (${guardFailReason})`);
     } else {
       guardFailCount++;
       paper.summaryRetryCount = (paper.summaryRetryCount || 0) + 1;

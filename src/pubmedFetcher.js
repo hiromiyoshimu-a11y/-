@@ -243,7 +243,8 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\ball\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s+(?:implanted|undergoing|enrolled|included|treated|followed)\\b`, 'gi'),
     new RegExp(`\\bin\\s+a\\s+cohort\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,5}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\ba\\s+subset\\s+of\\s+${SUBJECT_NOUN}\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)`, 'gi'),
-    new RegExp(`\\bfrom\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}[^.;]{0,60},\\s*(${NUM_TOKEN})\\s*(?:\\([^)]*\\)\\s*){0,2}were\\s+(?:included|analyzed|analysed|enrolled)\\b`, 'gi')
+    new RegExp(`\\bfrom\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}[^.;]{0,60},\\s*(${NUM_TOKEN})\\s*(?:\\([^)]*\\)\\s*){0,2}were\\s+(?:included|analyzed|analysed|enrolled)\\b`, 'gi'),
+    new RegExp(`\\bof\\s+(?:the\\s+)?${NUM_TOKEN}\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}[^.;]{0,120},\\s*(${NUM_TOKEN})(?:\\s+${SUBJECT_NOUN})?[^.;]{0,160}\\bwere\\s+(?:retrospectively\\s+|prospectively\\s+)?(?:included|analyzed|analysed)\\b`, 'gi')
   ];
   for (const re of explicitAnalyzedRegexes) {
     const m = re.exec(cleanCombined);

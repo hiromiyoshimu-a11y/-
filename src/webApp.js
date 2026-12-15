@@ -2774,7 +2774,7 @@ window.openDetail = function(pmid, options = {}) {
         if (b.startsWith('analyzed:')) {
           const isSubgroup = /subset/i.test(b) || (() => {
             if (!paper.sampleSize || !paper.abstract) return false;
-            const larger = [...String(paper.abstract).matchAll(/\b(\d{1,3}(?:,\d{3})+|\d{3,})\s+(?:patients|participants|subjects|individuals)\b/gi)]
+            const larger = [...String(paper.abstract).matchAll(/\b(\d{1,3}(?:,\d{3})+|\d{3,})\s+(?:consecutive\s+)?(?:patients|participants|subjects|individuals)\b/gi)]
               .map(m => parseInt(m[1].replace(/,/g, ''), 10))
               .some(n => n > paper.sampleSize * 1.5);
             return larger;
@@ -2783,7 +2783,16 @@ window.openDetail = function(pmid, options = {}) {
             ? (isSubgroup ? '解析対象患者数（部分集団）' : '解析対象患者数')
             : (isSubgroup ? '解析対象数（部分集団）' : '解析対象数');
         }
-        else if (b.startsWith('cohort:')) label = '患者数・コホート表記';
+        else if (b.startsWith('cohort:')) {
+          const hasSmallerAnalyzed = (() => {
+            if (!paper.sampleSize || !paper.abstract) return false;
+            const m = String(paper.abstract).match(/\b(?:of|from)\s+(?:the\s+)?\d[\d,]*\s+(?:[a-z0-9-]+\s+){0,2}?(?:patients|participants|subjects|individuals)[^.;]{0,120},\s*(\d[\d,]*)[^.;]{0,160}\bwere\s+(?:retrospectively\s+|prospectively\s+)?(?:included|analyzed|analysed)\b/i);
+            if (!m) return false;
+            const sub = parseInt(m[1].replace(/,/g, ''), 10);
+            return sub > 0 && sub < paper.sampleSize * 0.75;
+          })();
+          label = hasSmallerAnalyzed ? '患者数・コホート表記（解析対象は部分集団）' : '患者数・コホート表記';
+        }
         else if (b.startsWith('general:')) label = '患者数表記';
         else if (b.startsWith('n-eq-sum:') || b.startsWith('general+arms:')) label = '群別合計';
         else if (b.startsWith('n-eq-')) label = '群記載より推定';
