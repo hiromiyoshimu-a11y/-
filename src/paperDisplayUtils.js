@@ -29,21 +29,45 @@ export function findPaperByUrlParam(papers = [], param = '') {
 
 /**
  * サイト内検索のヒット判定（タイトル・要約・抄録・著者に加え PMID・DOI を対象に含める）
+ * - 全角/半角正規化（NFKC）と空白区切り AND 検索に対応
+ * - 「伝導解剖」のような4〜8字の漢字複合語は2字単位の近接一致（例: 「伝導系の解剖」）にも対応
  */
 export function matchesPaperSearch(paper, query) {
-  const q = String(query || '').toLowerCase().trim();
+  const q = String(query || '').normalize('NFKC').toLowerCase().trim();
   if (!q) return true;
   if (!paper) return false;
-  return (
-    String(paper.pmid || '').toLowerCase().includes(q) ||
-    String(paper.doi || '').toLowerCase().includes(q) ||
-    String(paper.titleJa || '').toLowerCase().includes(q) ||
-    String(paper.title || '').toLowerCase().includes(q) ||
-    String(paper.summaryJa || '').toLowerCase().includes(q) ||
-    String(paper.abstractJa || '').toLowerCase().includes(q) ||
-    String(paper.abstract || '').toLowerCase().includes(q) ||
-    String(paper.authors || '').toLowerCase().includes(q)
-  );
+  const fields = [
+    paper.pmid,
+    paper.doi,
+    paper.titleJa,
+    paper.title,
+    paper.summaryJa,
+    paper.abstractJa,
+    paper.abstract,
+    paper.authors
+  ].map(v => String(v || '').normalize('NFKC').toLowerCase());
+
+  const matchesToken = (tok) => {
+    if (!tok) return true;
+    if (fields.some(f => f.includes(tok))) return true;
+    // 4〜8文字の純漢字クエリ（例: 「伝導解剖」）は2文字ペアの近接一致（間12文字以内）を許容
+    if (/^[\u4e00-\u9faf]{4,8}$/.test(tok)) {
+      const chunks = [];
+      for (let i = 0; i < tok.length; i += 2) {
+        const part = tok.slice(i, i + 2);
+        if (part.length === 2) chunks.push(part);
+        else if (chunks.length > 0) chunks[chunks.length - 1] += part;
+      }
+      if (chunks.length >= 2) {
+        const proxRe = new RegExp(chunks.join('.{0,12}'));
+        if (fields.some(f => proxRe.test(f))) return true;
+      }
+    }
+    return false;
+  };
+
+  const tokens = q.split(/\s+/).filter(Boolean);
+  return tokens.every(matchesToken);
 }
 
 /**

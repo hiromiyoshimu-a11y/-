@@ -50,7 +50,7 @@ function parseWordNumber(str) {
   }
   return 0;
 }
-const WORD_NUM_PATTERN = '(?:one|two|three|four|five|six|seven|eight|nine)\\s+hundred(?:\\s+and\\s+|\\s+)?(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine|ten)?|fifty-free|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine|ten';
+const WORD_NUM_PATTERN = '(?:one|two|three|four|five|six|seven|eight|nine)\\s+hundred(?:(?:\\s+and\\s+|\\s+)(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine|ten))?|fifty-free|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine|ten';
 
 const DOMAIN_DEVICE_RE = /(ペースメーカ|ペースメーカー|\bICD\b|\bS-ICD\b|\bEV-ICD\b|\bCRT-D\b|\bCRT-P\b|左脚領域ペーシング|左脚ペーシング|ヒス束ペーシング|刺激伝導系ペーシング|\bLBBAP\b|\bLBBP\b|\bHBP\b|\bCSP\b|心臓再同期療法|両心室ペーシング|リードレス|Micra|Aveir|房室ブロック|洞不全症候群|徐脈|植込み型除細動器|植込み型心臓モニタ|\bICM\b|\bILR\b|ループレコーダ|リード抜去|デバイス感染|pacemaker|pacing|leadless|cardiac resynchronization|conduction system pacing|left bundle branch|his bundle|defibrillator|bradycardia|atrioventricular block|sick sinus|lead extraction|loop recorder)/gi;
 const DOMAIN_EP_RE = /(アブレーション|パルスフィールド|\bPFA\b|高周波|クライオ|冷凍凝固|電気生理学的検査|電気生理|\bEPS\b|マッピング|頻脈|頻拍|肺静脈隔離|\bPVI\b|心房細動|心房粗動|心房頻拍|上室|PSVT|AVNRT|AVRT|WPW|心室頻拍|心室細動|心室性期外収縮|心室期外収縮|左心耳|\bLAAO\b|\bLAAC\b|\bPVC\b|\bVT\b|\bVF\b|\bAF\b|\bAFL\b|ablation|pulsed[- ]field|electrophysiolog|mapping|pulmonary vein|tachycardia|fibrillation|flutter|arrhythmia|supraventricular|premature ventricular)/gi;
@@ -298,7 +298,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+were\\s+(?:randomi[sz]ed|randomly\\s+(?:assigned|allocated))(?!\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
     new RegExp(`\\b(?:patients|participants|subjects|individuals)\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)(?:\\s+were\\s+randomi[sz]ed)?`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}(?:\\s+(?:[^.;]|\\d\\.\\d){1,160})?\\s+(?:were\\s+(?:randomized|randomised|assigned|randomly\\s+assigned|randomly\\s+allocated|enrolled)(?!\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)|underwent)\\b`, 'gi'),
-    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+consecutive\\s+(?:[a-z-]+\\s+){0,2}?(?:${SUBJECT_NOUN}|young\\s+adults)\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+consecutive(?:ly)?\\s+(?:[a-z-]+\\s+){0,2}?(?:${SUBJECT_NOUN}|young\\s+adults)\\b`, 'gi'),
     new RegExp(`\\b(?:total\\s+of|including|involving|comprising|enrolled|randomized|randomised|included)\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s*\\)`, 'gi')
   ];

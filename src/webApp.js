@@ -2782,6 +2782,15 @@ window.openDetail = function(pmid, options = {}) {
           label = /patients?|participants?|subjects?/i.test(b)
             ? (isSubgroup ? '解析対象患者数（部分集団）' : '解析対象患者数')
             : (isSubgroup ? '解析対象数（部分集団）' : '解析対象数');
+          if (/patients?|participants?|subjects?/i.test(b) && paper.sampleSize > 0) {
+            const procM = `${paper.summaryJa || ''} ${paper.abstract || ''}`.match(/(\d{1,3}(?:,\d{3})+|\d{2,})\s*(?:手技|procedures?)/i);
+            if (procM) {
+              const procN = parseInt(procM[1].replace(/,/g, ''), 10);
+              if (procN > 0 && procN !== paper.sampleSize) {
+                label += `・全${procN.toLocaleString()}手技`;
+              }
+            }
+          }
         }
         else if (b.startsWith('cohort:')) {
           const hasSmallerAnalyzed = (() => {

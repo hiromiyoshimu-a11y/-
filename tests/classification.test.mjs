@@ -1106,3 +1106,21 @@ test('Phase 28: scheduled-run 42646743 graduation resilience, 42758310 N=2779, 4
   const p4276 = getPaperOrFail('42769785');
   assert.equal(/評価しました/.test(p4276.summaryJa || ''), false);
 });
+
+test('Phase 29: STAY-AWAY (42467309) One hundred -> N=100, 43158659 patient/procedure denominator, 伝導解剖 proximity search', () => {
+  // 1. STAY-AWAY (42467309) extracts N=100 from "One hundred consecutively referred patients"
+  const p4246 = getPaperOrFail('42467309');
+  assert.equal(p4246.sampleSize, 100);
+  const cls4246 = classifyStudyDesignAndSampleSize(p4246.title, p4246.abstract, p4246.publicationTypes || [], p4246.meshTerms || []);
+  assert.equal(cls4246.sampleSize, 100);
+
+  // 2. Pericardial effusion (43158659) explicitly states both 10,033 patients and 13,220 procedures
+  const p4315 = getPaperOrFail('43158659');
+  assert.equal(p4315.sampleSize, 10033);
+  assert.ok((p4315.summaryJa || '').includes('10,033例（13,220手技）'));
+
+  // 3. Japanese compound proximity search: "伝導解剖" matches 43132203 ("伝導系の解剖")
+  const p4313 = getPaperOrFail('43132203');
+  assert.equal(matchesPaperSearch(p4313, '伝導解剖'), true);
+  assert.equal(matchesPaperSearch(p4313, '伝導 解剖'), true);
+});
