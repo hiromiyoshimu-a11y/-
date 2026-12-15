@@ -685,18 +685,24 @@ function applyPaperData(data, skipPopup = false) {
       updatedBadgeEl.textContent = `📅 最終更新: ${updatedRaw}`;
     }
   }
-  const groupedAllCount = groupPapersByTopic(allPapers).length;
+  const visibleBase = allPapers.filter(p => {
+    if (clinicalOnlyFilter && p.isBasicStudy) return false;
+    if (hideCrossrefNoAbstract && isCrossrefNoAbstract(p)) return false;
+    return true;
+  });
+  const unreadVisibleCount = visibleBase.filter(p => !readPapers.includes(String(p.pmid))).length;
+  const groupedAllCount = groupPapersByTopic(visibleBase).length;
   const countBadgeEl = document.getElementById('paperCountBadge');
   if (countBadgeEl) {
-    countBadgeEl.textContent = allPapers.length > groupedAllCount
-      ? `📄 全${allPapers.length.toLocaleString()}件（集約後 ${groupedAllCount.toLocaleString()}件表示・未読 ${unreadCount.toLocaleString()}件）`
-      : `📄 未読 ${unreadCount.toLocaleString()}件 (既読 ${readCount.toLocaleString()}件)`;
+    countBadgeEl.textContent = visibleBase.length > groupedAllCount
+      ? `📄 全${visibleBase.length.toLocaleString()}件（集約後 ${groupedAllCount.toLocaleString()}件表示・未読 ${unreadVisibleCount.toLocaleString()}件）`
+      : `📄 未読 ${unreadVisibleCount.toLocaleString()}件 (既読 ${readCount.toLocaleString()}件)`;
   }
 
   const readTabBtn = document.getElementById('readTabBtn');
   if (readTabBtn) readTabBtn.textContent = `☑ 既読のみ (${readCount})`;
   const showAllTabBtn = document.getElementById('showAllTabBtn');
-  if (showAllTabBtn) showAllTabBtn.textContent = `📋 全件表示 (${allPapers.length})`;
+  if (showAllTabBtn) showAllTabBtn.textContent = `📋 全件表示 (${visibleBase.length})`;
 
   const newBadgeEl = document.getElementById('newCountBadge');
   if (newCount > 0) {
@@ -2376,20 +2382,25 @@ function renderPapers() {
   const sortVal = document.getElementById('sortSelect')?.value || localStorage.getItem('ep_paper_sort_order') || 'date_desc';
   const periodVal = document.getElementById('periodSelect')?.value || '1y';
 
-  const unreadCount = allPapers.filter(p => !readPapers.includes(String(p.pmid))).length;
+  const visibleBase = allPapers.filter(p => {
+    if (clinicalOnlyFilter && p.isBasicStudy) return false;
+    if (hideCrossrefNoAbstract && isCrossrefNoAbstract(p)) return false;
+    return true;
+  });
+  const unreadCount = visibleBase.filter(p => !readPapers.includes(String(p.pmid))).length;
   const readCount = readPapers.length;
 
-  const groupedAllCount = groupPapersByTopic(allPapers).length;
+  const groupedAllCount = groupPapersByTopic(visibleBase).length;
   const countBadgeEl = document.getElementById('paperCountBadge');
   if (countBadgeEl) {
-    countBadgeEl.textContent = allPapers.length > groupedAllCount
-      ? `📄 全${allPapers.length.toLocaleString()}件（集約後 ${groupedAllCount.toLocaleString()}件表示・未読 ${unreadCount.toLocaleString()}件）`
+    countBadgeEl.textContent = visibleBase.length > groupedAllCount
+      ? `📄 全${visibleBase.length.toLocaleString()}件（集約後 ${groupedAllCount.toLocaleString()}件表示・未読 ${unreadCount.toLocaleString()}件）`
       : `📄 未読 ${unreadCount.toLocaleString()}件 (既読 ${readCount.toLocaleString()}件)`;
   }
   const readTabBtn = document.getElementById('readTabBtn');
   if (readTabBtn) readTabBtn.textContent = `☑ 既読のみ (${readCount})`;
   const showAllTabBtn = document.getElementById('showAllTabBtn');
-  if (showAllTabBtn) showAllTabBtn.textContent = `📋 全件表示 (${allPapers.length})`;
+  if (showAllTabBtn) showAllTabBtn.textContent = `📋 全件表示 (${visibleBase.length})`;
 
   let filtered = allPapers.filter(paper => {
     const pmidStr = String(paper.pmid);

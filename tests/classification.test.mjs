@@ -1196,3 +1196,31 @@ test('Phase 31: Crossref no-abstract toggle (doi_10.1111_jce.70589), 心臓性�
     assert.equal(matchesPaperSearch(sp, '部分集団'), true, `Subgroup paper ${sp.pmid} should match 部分集団 search`);
   }
 });
+
+test('Phase 32: abstractJa digit-space=0, IQR 第1四分位 (40444814), 42758310 交互作用P, header count toggle sync', () => {
+  // 1. Cleanup rules for IQR, Pinteraction, and Japanese-digit spaces (preserving ±, %, decimals)
+  assert.equal(
+    cleanSummaryArtifacts('第 1 四半期～第 3 四半期、第 10 版、患者 154人、2026年 7 月 31日、6 つのセンター、45 ～ 90日、(66 ± 12 歳)、Pinteraction=0.23。'),
+    '第1四分位～第3四分位、第10版、患者154人、2026年7月31日、6つのセンター、45～90日、(66 ± 12歳)、交互作用P=0.23。'
+  );
+
+  // 2. 40444814 IQR & dataset-wide zero 第N四半期 and zero Japanese-digit spaces
+  const p4044 = getPaperOrFail('40444814');
+  assert.ok((p4044.abstractJa || '').includes('第1四分位'));
+  assert.equal(/第[ \u3000]*[1-4][ \u3000]*四半期/.test(p4044.abstractJa || ''), false);
+
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/第[ \u3000]*[1-4][ \u3000]*四半期/.test(all), false, `IQR 四半期 mistranslation remains in PMID ${p.pmid}`);
+    assert.equal(/([ぁ-んァ-ヶ一-龥])[ \u3000]+(\d)|(\d)[ \u3000]+([ぁ-んァ-ヶ一-龥])/.test(p.abstractJa || ''), false, `Digit-space remains in abstractJa of PMID ${p.pmid}`);
+  }
+
+  // 3. 42758310 Pinteraction -> 交互作用P
+  const p4275 = getPaperOrFail('42758310');
+  assert.ok((p4275.summaryJa || '').includes('交互作用P=0.23'));
+  assert.equal(/Pinteraction/.test(p4275.summaryJa || ''), false);
+
+  // 4. Header count uses visibleBase synced with hideCrossrefNoAbstract & clinicalOnlyFilter
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.ok(webAppSrc.includes('const groupedAllCount = groupPapersByTopic(visibleBase).length;'));
+});
