@@ -71,6 +71,18 @@ export function matchesPaperSearch(paper, query) {
 }
 
 /**
+ * 症例数バッジが総コホートではなく解析対象の部分集団であるかを判定する（カード・モーダル共通）
+ */
+export function isSubgroupSampleBadge(paper) {
+  const b = String(paper?.sampleSizeBasis || '');
+  if (!b.startsWith('analyzed:') || !paper?.sampleSize || !paper?.abstract) return false;
+  if (/subset/i.test(b)) return true;
+  return [...String(paper.abstract).matchAll(/\b(\d{1,3}(?:,\d{3})+|\d{3,})\s+(?:consecutive\s+)?(?:patients|participants|subjects|individuals)\b/gi)]
+    .map(m => parseInt(m[1].replace(/,/g, ''), 10))
+    .some(n => n > paper.sampleSize * 1.5);
+}
+
+/**
  * 抄録表示ステータスラベルを返す（hasPaperAbstract 共有判定を使用）
  */
 export function getSummaryDisplayLabel(paper) {

@@ -5,7 +5,7 @@ import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevanc
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary } from '../src/paperDisplayUtils.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge } from '../src/paperDisplayUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -1123,4 +1123,32 @@ test('Phase 29: STAY-AWAY (42467309) One hundred -> N=100, 43158659 patient/proc
   const p4313 = getPaperOrFail('43132203');
   assert.equal(matchesPaperSearch(p4313, '伝導解剖'), true);
   assert.equal(matchesPaperSearch(p4313, '伝導 解剖'), true);
+});
+
+test('Phase 30: UI search wired to matchesPaperSearch (伝導解剖 7 hits), LOOP 40521807 card subgroup, 43145978 心原性失神/陽性尤度比, 4 style cleanups', () => {
+  // 1. webApp.js imports & calls matchesPaperSearch, and "伝導解剖" hits exact 7 papers
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.ok(webAppSrc.includes('matchesPaperSearch'), 'webApp.js must import and use matchesPaperSearch');
+  assert.ok(webAppSrc.includes('!matchesPaperSearch(paper, searchText)'), 'webApp.js UI filter must call matchesPaperSearch');
+  const expected7 = ['42945477', '42409231', '43132203', '43055716', '43044945', '42468793', '42250896'].sort();
+  const actual7 = (papersData.papers || []).filter(p => matchesPaperSearch(p, '伝導解剖')).map(p => String(p.pmid)).sort();
+  assert.deepEqual(actual7, expected7);
+
+  // 2. LOOP 40521807 card subgroup badge flag (N=430 unchanged)
+  const loop = getPaperOrFail('40521807');
+  assert.equal(loop.sampleSize, 430);
+  assert.equal(isSubgroupSampleBadge(loop), true);
+  assert.ok(webAppSrc.includes('isSubgroupSampleBadge(paper)'), 'webApp.js card badge must use isSubgroupSampleBadge');
+
+  // 3. 43145978 (心原性失神, 陽性尤度比（pLR）) & dataset-wide 0 remaining for 3 global patterns
+  const p4314 = getPaperOrFail('43145978');
+  assert.ok((p4314.titleJa || '').includes('心原性失神'));
+  assert.ok((p4314.abstractJa || '').includes('陽性尤度比（pLR）'));
+  assert.equal(/\bPLR\b/.test(p4314.abstractJa || ''), false);
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/\d[ \u3000]+(?:人|例|名|件)/.test(all), false, `Digit+space+counter remains in PMID ${p.pmid}`);
+    assert.equal(/心臓失神/.test(all), false, `心臓失神 remains in PMID ${p.pmid}`);
+    assert.equal(/心膜液貯留/.test(all), false, `心膜液貯留 remains in PMID ${p.pmid}`);
+  }
 });

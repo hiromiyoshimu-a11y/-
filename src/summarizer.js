@@ -720,6 +720,9 @@ export function cleanSummaryArtifacts(text) {
        .replace(/国際非盲検ランダム化盲検転帰評価試験/g, '国際非盲検・評価者盲検ランダム化比較試験')
        .replace(/を実施した。危険因子[）)][。.]/g, 'を実施した。')
        .replace(/95％[）)]\s*CI[、,]/g, '95％CI、')
+       .replace(/心臓失神/g, '心原性失神')
+       .replace(/心膜液貯留/g, '心嚢液貯留')
+       .replace(/(\d)[ \u3000]+(人|例|名|件)/g, '$1$2')
        .replace(/心房祖動/g, '心房粗動')
        .replace(/低左心駆出率/g, '左室駆出率低下')
        .replace(/無不整脈生存率/g, '不整脈非再発率')
@@ -947,7 +950,7 @@ export function isAbstractJaValid(abstractJa, originalAbstract = '') {
   if (!s || s.includes('抄録なし') || s.includes('Abstract not available')) return false;
   if (P_DROP_RE.test(s)) return false;
   if (/[（(]\s*[）)]/.test(s)) return false;
-  if (/方法と結論|直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|アプレーション|アレーション|アディション|植物胃石|国際非盲検ランダム化盲検転帰評価試験|を実施した。危険因子[）)]|心房祖動|低左心駆出率|無不整脈生存率|電気的不作為|超短波心電図|電気的同期不全|生後45[〜～~-]\s*90日|閉塞者の監視|ユリシーズ臨床試験政府番号/.test(s)) return false;
+  if (/方法と結論|直接口内抗凝固薬|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|アプレーション|アレーション|アディション|植物胃石|国際非盲検ランダム化盲検転帰評価試験|を実施した。危険因子[）)]|心臓失神|心膜液貯留|心房祖動|低左心駆出率|無不整脈生存率|電気的不作為|超短波心電図|電気的同期不全|生後45[〜～~-]\s*90日|閉塞者の監視|ユリシーズ臨床試験政府番号/.test(s)) return false;
   if (/(?:を使用してを|を対象にを|におけるをの|を評価するを|に割り付けを|\b[A-Z]\s+[A-Z]{2,}-[A-Z0-9]+\b)/.test(s)) return false;
   if (/(?:pmc-status|orcid\.org|AcademicSubjects|Published by Oxford University Press|All rights reserved\. For commercial re-use|Electronic address:|Correspondence:|Author contributions:)/i.test(s)) return false;
   if (/[\u3040-\u9faf]/.test(s) && /[A-Za-z]{4,}(?:\s+[A-Za-z]{2,}){6,}/.test(s)) return false;

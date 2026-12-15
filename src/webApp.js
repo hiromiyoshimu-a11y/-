@@ -7,7 +7,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
-import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary } from './paperDisplayUtils.js';
+import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge } from './paperDisplayUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -2233,9 +2233,23 @@ function formatPaperPointsHtml(summaryText, includeHeader = true) {
 
 function highlightEscapedHtml(escapedStr, query) {
   if (!query || !escapedStr) return escapedStr;
-  const escapedQ = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const qNorm = String(query).normalize('NFKC').trim();
+  if (!qNorm) return escapedStr;
+  const tokens = qNorm.split(/\s+/).filter(Boolean);
+  const terms = [];
+  for (const tok of tokens) {
+    terms.push(tok);
+    if (/^[\u4e00-\u9faf]{4,8}$/.test(tok) && !escapedStr.toLowerCase().includes(tok.toLowerCase())) {
+      for (let i = 0; i < tok.length; i += 2) {
+        const part = tok.slice(i, i + 2);
+        if (part.length === 2) terms.push(part);
+      }
+    }
+  }
+  const uniq = [...new Set(terms)].sort((a, b) => b.length - a.length);
+  const escapedPattern = uniq.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   try {
-    return escapedStr.replace(new RegExp(`(${escapedQ})`, 'gi'), '<mark class="search-highlight">$1</mark>');
+    return escapedStr.replace(new RegExp(`(${escapedPattern})`, 'gi'), '<mark class="search-highlight">$1</mark>');
   } catch {
     return escapedStr;
   }
@@ -2385,17 +2399,8 @@ function renderPapers() {
       if (isRead) return false;
     }
 
-    if (searchText) {
-      const doiStr = (paper.doi || '').toLowerCase();
-      const titleJa = (paper.titleJa || '').toLowerCase();
-      const titleEn = (paper.title || '').toLowerCase();
-      const summaryJa = (paper.summaryJa || '').toLowerCase();
-      const absJa = (paper.abstractJa || '').toLowerCase();
-      const abs = (paper.abstract || '').toLowerCase();
-      const author = (paper.authors || '').toLowerCase();
-      if (!pmidStr.toLowerCase().includes(searchText) && !doiStr.includes(searchText) && !titleJa.includes(searchText) && !titleEn.includes(searchText) && !summaryJa.includes(searchText) && !absJa.includes(searchText) && !abs.includes(searchText) && !author.includes(searchText)) {
-        return false;
-      }
+    if (searchText && !matchesPaperSearch(paper, searchText)) {
+      return false;
     }
 
     if (currentFilterTab === 'new' && !paper.isNew) return false;
@@ -2514,8 +2519,10 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
 
     const sampleUnit = paper.sampleUnit || '例';
     const isPatientVsProc = /patients?/i.test(String(paper.sampleSizeBasis || '')) && /手技|procedures?/i.test(`${paper.summaryJa || ''} ${paper.abstract || ''}`);
+    const isSubgroupBadge = isSubgroupSampleBadge(paper);
+    const badgeSuffix = isPatientVsProc ? '（患者数）' : (isSubgroupBadge ? '（部分集団）' : '');
     const sampleStr = paper.sampleSize > 0
-      ? `N=${paper.sampleSize.toLocaleString()}${sampleUnit}${isPatientVsProc ? '（患者数）' : ''}`
+      ? `N=${paper.sampleSize.toLocaleString()}${sampleUnit}${badgeSuffix}`
       : 'N不明';
     const isNoAbstract = !hasPaperAbstract(paper);
     let domainBadgeHtml = '';
