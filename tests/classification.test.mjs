@@ -883,9 +883,13 @@ test('Phase 23: 43183229 voltage threshold non-false-positive & P auto-restore, 
   const p4264 = getPaperOrFail('42646743');
   const flatSiblings = allGroupsMap.get('42646743') || [];
   const flatEff = getEffectiveSummary(p4264, flatSiblings);
-  assert.equal(flatEff.status, 'group-fallback');
-  assert.equal(flatEff.sourcePaper?.pmid, '42860016');
+  assert.ok(['ok', 'group-fallback'].includes(flatEff.status), `Expected ok or group-fallback, got ${flatEff.status}`);
   assert.ok(flatEff.text.length > 0);
+  // Pending状態の代表コピーで group-fallback 機構自体も厳密検証する
+  const pendingCopyEff = getEffectiveSummary({ ...p4264, summaryJa: '', summaryStatus: 'pending' }, flatSiblings);
+  assert.equal(pendingCopyEff.status, 'group-fallback');
+  assert.equal(pendingCopyEff.sourcePaper?.pmid, '42860016');
+  assert.ok(pendingCopyEff.text.length > 0);
 
   // 4. Language defect cleanup & dataset-wide 0 remaining
   assert.equal(
