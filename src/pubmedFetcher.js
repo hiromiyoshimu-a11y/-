@@ -2,7 +2,7 @@ import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { fetchCrossrefPreprints } from './crossrefFetcher.js';
 import { normalizeDoi, buildVancouverCitation, extractTrialAndGroupMetadata } from './doiUtils.js';
-import { EXCLUDED_PUBMED_PUBTYPES, NON_ARTICLE_TITLE_PATTERNS, getNonArticleReason } from './nonArticleFilter.js';
+import { EXCLUDED_PUBMED_PUBTYPES, NON_ARTICLE_TITLE_PATTERNS, getNonArticleReason, isNonArticleRecord } from './nonArticleFilter.js';
 
 /**
  * カンマ・スペース区切りを含む数値文字列を整数へ変換 (例: "250 605" -> 250605, "7,004" -> 7004)
@@ -261,7 +261,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\b(?:we\\s+analyzed|we\\s+analysed|analyzed|analysed)\\s+(?:all\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bamong\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,4}?(?:physicians|respondents|clinicians|electrophysiologists)[^.;]{0,40}\\bresponded\\b`, 'gi'),
-    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}(?!\\s+were\\s+(?:assigned|allocated|randomi[sz]ed)\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
+    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}(?!\\s+(?:\\([^)]*\\)\\s*)?(?:responded|were\\s+responders)\\b|\\s+were\\s+(?:assigned|allocated|randomi[sz]ed)\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
     new RegExp(`\\bcohort\\s+study\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bmeta-analysis\\s+of\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b`, 'gi')
   ];
@@ -1093,6 +1093,33 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
  * 直近90日分の取得済みPMIDについて、PubMed上の最新 PublicationTypeList と CommentsCorrectionsList を再確認し、
  * 後から社説・訂正・CommentIn(抄録なし)等に確定したものを除外する。
  */
+/**
+ * PubMed/Crossref取得時に一時的なesearch脱落や365日窓スライドで欠落した既存の有効論文を
+ * キャッシュから保持・補完する（非論文フィルタに該当するものは除外）
+ */
+export function mergePreservedCachedPapers(fetchedPapers = [], cachedPapers = []) {
+  const fetchedPmids = new Set(fetchedPapers.map(p => String(p?.pmid || '')));
+  const fetchedDois = new Set(
+    fetchedPapers
+      .map(p => normalizeDoi(p?.doi).toLowerCase())
+      .filter(Boolean)
+  );
+  const preserved = [];
+  for (const cached of cachedPapers || []) {
+    if (!cached || !cached.pmid) continue;
+    const pmidStr = String(cached.pmid);
+    const normDoi = normalizeDoi(cached.doi).toLowerCase();
+    if (fetchedPmids.has(pmidStr) || (normDoi && fetchedDois.has(normDoi))) continue;
+    if (isNonArticleRecord(cached)) continue;
+    preserved.push({ ...cached, isNew: false });
+  }
+  return {
+    merged: [...fetchedPapers, ...preserved],
+    preservedCount: preserved.length,
+    preservedPmids: preserved.map(p => String(p.pmid))
+  };
+}
+
 export async function recheckRecentPapersMetadata(papers = [], daysWindow = 90) {
   const cutoffMs = Date.now() - daysWindow * 86400 * 1000;
   const recentPmids = [];

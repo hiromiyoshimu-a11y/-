@@ -67,6 +67,7 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json') {
   const summarizedCount = processedPapers.filter(p => (p.summaryJa || '').trim().length > 0).length;
   const pendingWithAbstractCount = processedPapers.filter(p => hasPaperAbstract(p) && !(p.summaryJa || '').trim()).length;
   const pendingNoAbstractCount = processedPapers.filter(p => !hasPaperAbstract(p) && !(p.summaryJa || '').trim()).length;
+  const fallbackQualityCount = processedPapers.filter(p => p.summaryStatus === 'ok' && p.summaryQuality === 'fallback').length;
 
   let syncSummaryMessage = '';
   if (newCount > 0 && sortedNewJournals.length > 0) {
@@ -86,6 +87,7 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json') {
       summarizedCount,
       pendingWithAbstractCount,
       pendingNoAbstractCount,
+      fallbackQualityCount,
       journalCounts: journalNewCounts,
       message: syncSummaryMessage
     },

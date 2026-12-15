@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml } from '../src/pubmedFetcher.js';
+import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml, mergePreservedCachedPapers } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
@@ -923,12 +923,52 @@ test('Phase 24: 43183229 Transmural, 42991385 N=38, title memo leak guard, backu
 
   // 5. Phase 24 typo cleanup & dataset-wide 0 remaining
   assert.equal(
-    cleanSummaryArtifacts('植物性胃石とアプリテーション、バルコンカテーテル、非冠状動脈確、少く、壁外側。'),
-    '疣贅とアブレーション、バルーンカテーテル、無冠尖、少なく、貫壁性。'
+    cleanSummaryArtifacts('アプリテーション、バルコンカテーテル、非冠状動脈確、少く、壁外側。'),
+    'アブレーション、バルーンカテーテル、無冠尖、少なく、貫壁性。'
   );
   for (const p of papersData.papers || []) {
     assert.equal(/[※]|厳密には|指定用語|\n/.test(p.titleJa || ''), false, `Title memo remains in PMID ${p.pmid}`);
     const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
-    assert.equal(/壁外側|非冠状動脈確|少く|植物性胃石|アプリテーション|バルコンカテーテル|高齢者における心耳の閉鎖/.test(all), false, `Phase 24 defect remains in PMID ${p.pmid}`);
+    assert.equal(/壁外側|非冠状動脈確|少く|アプリテーション|バルコンカテーテル|高齢者における心耳の閉鎖/.test(all), false, `Phase 24 defect remains in PMID ${p.pmid}`);
   }
+});
+
+test('Phase 25: cache preservation against 42398564 fetch drop, Phytobezoar preserved, 42991385 Δα/Δb, typos, UHF-ECG 114', () => {
+  // 1. mergePreservedCachedPapers preserves 42398564 when dropped from fetchedPapers, while excluding non-articles
+  const p4239 = getPaperOrFail('42398564');
+  const { merged, preservedCount, preservedPmids } = mergePreservedCachedPapers(
+    [{ pmid: '100001', doi: '10.1000/a', title: 'New paper' }],
+    [
+      p4239,
+      { pmid: '999999', title: 'Front Cover Image, Volume 37, Issue 12', authors: '', abstract: '抄録準備中' }
+    ]
+  );
+  assert.equal(preservedCount, 1);
+  assert.deepEqual(preservedPmids, ['42398564']);
+  assert.ok(merged.some(p => String(p.pmid) === '42398564'));
+  assert.equal(merged.some(p => String(p.pmid) === '999999'), false);
+
+  // 2. Phytobezoar (42967029) keeps 植物性胃石 (NOT mis-replaced with 疣贅)
+  assert.equal(cleanSummaryArtifacts('植物性胃石の症例報告。'), '植物性胃石の症例報告。');
+  const phyto = getPaperOrFail('42967029');
+  assert.ok((phyto.titleJa || '').includes('植物性胃石'));
+  assert.equal(/疣贅/.test(phyto.titleJa || ''), false);
+
+  // 3. 42991385 abstractJa preserves Δα and Δb
+  const p4299 = getPaperOrFail('42991385');
+  assert.ok((p4299.abstractJa || '').includes('Δα'));
+  assert.ok((p4299.abstractJa || '').includes('Δb'));
+
+  // 4. Phase 25 language/typo fixes & dataset-wide 0 remaining
+  assert.equal(
+    cleanSummaryArtifacts('容積脈波調律監視と出願番号の効果、リーダレスペースメーカ、avir VR。'),
+    '光電脈波（PPG）調律監視と通電回数の効果、リードレスペースメーカ、Aveir VR。'
+  );
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/容積脈波調律監視|出願番号の効果|リーダレスペースメーカ|\bavir\s+VR\b/.test(all), false, `Phase 25 typo remains in PMID ${p.pmid}`);
+  }
+
+  // 5. UHF-ECG (42319333) enrolled cohort N=114 (not 73 responder subgroup)
+  assert.equal(getPaperOrFail('42319333').sampleSize, 114);
 });

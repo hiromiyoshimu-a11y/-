@@ -1,7 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
-import { fetchCatheterAblationPapers, recheckRecentPapersMetadata } from './pubmedFetcher.js';
+import { fetchCatheterAblationPapers, recheckRecentPapersMetadata, mergePreservedCachedPapers } from './pubmedFetcher.js';
 import { summarizePapers } from './summarizer.js';
 import { generateExcelReport } from './excelGenerator.js';
 import { generateJsonReport } from './jsonGenerator.js';
@@ -20,10 +20,27 @@ async function main() {
 
   try {
     // 1. PubMedより論文データ取得
-    const rawPapers = await fetchCatheterAblationPapers(daysPast, maxResults);
+    const fetchedPapers = await fetchCatheterAblationPapers(daysPast, maxResults);
     
-    if (rawPapers.length < 300) {
-      throw new Error(`取得論文数が異常に少ないため中断します (${rawPapers.length}件)。既存データの消失を防止しました。`);
+    if (fetchedPapers.length < 300) {
+      throw new Error(`取得論文数が異常に少ないため中断します (${fetchedPapers.length}件)。既存データの消失を防止しました。`);
+    }
+
+    // 1.5 既存キャッシュから一時的な取得脱落・期間窓スライド分を保持して消失を防止
+    let rawPapers = fetchedPapers;
+    if (fs.existsSync('public/papers.json')) {
+      try {
+        const prevData = JSON.parse(fs.readFileSync('public/papers.json', 'utf-8'));
+        if (prevData && Array.isArray(prevData.papers)) {
+          const { merged, preservedCount, preservedPmids } = mergePreservedCachedPapers(fetchedPapers, prevData.papers);
+          rawPapers = merged;
+          if (preservedCount > 0) {
+            console.log(`[Main] 既存キャッシュから取得脱落分 ${preservedCount}件を保持しました: ${preservedPmids.slice(0, 10).join(', ')}`);
+          }
+        }
+      } catch (e) {
+        console.warn('[Main] キャッシュ保持チェックをスキップ:', e.message);
+      }
     }
 
     // 2. 抄録の日本語要約処理

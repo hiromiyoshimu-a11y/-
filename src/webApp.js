@@ -2771,7 +2771,18 @@ window.openDetail = function(pmid, options = {}) {
       <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value">${paper.studyTypeLabel} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'}${(() => {
         const b = String(paper.sampleSizeBasis || '');
         let label = '';
-        if (b.startsWith('analyzed:')) label = /patients?|participants?|subjects?/i.test(b) ? '解析対象患者数' : '解析対象数';
+        if (b.startsWith('analyzed:')) {
+          const isSubgroup = /subset/i.test(b) || (() => {
+            if (!paper.sampleSize || !paper.abstract) return false;
+            const larger = [...String(paper.abstract).matchAll(/\b(\d{1,3}(?:,\d{3})+|\d{3,})\s+(?:patients|participants|subjects|individuals)\b/gi)]
+              .map(m => parseInt(m[1].replace(/,/g, ''), 10))
+              .some(n => n > paper.sampleSize * 1.5);
+            return larger;
+          })();
+          label = /patients?|participants?|subjects?/i.test(b)
+            ? (isSubgroup ? '解析対象患者数（部分集団）' : '解析対象患者数')
+            : (isSubgroup ? '解析対象数（部分集団）' : '解析対象数');
+        }
         else if (b.startsWith('cohort:')) label = '患者数・コホート表記';
         else if (b.startsWith('general:')) label = '患者数表記';
         else if (b.startsWith('n-eq-sum:') || b.startsWith('general+arms:')) label = '群別合計';

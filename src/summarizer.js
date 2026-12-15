@@ -349,7 +349,7 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 - 各項目（【背景】【方法】【結果】【結論】※抄録がBackground and aimsで統合されている場合のみ【背景と目的】可）はそれぞれ【1〜2文（各60〜90文字以内）】の短文ポイントでまとめること。【結果】セクションは絶対に省略せず、【方法と結論】のような統合見出しも使わないこと。
 - 「〜です」「〜ます」「〜でした」「〜されます」などの丁寧語表現は1文字も絶対に使用禁止！また、体言止め（名詞・サ変名詞終わり：「〜を実施」「〜の解析」「〜の解明」「〜シリーズ」「〜に登録」等）も禁止し、すべての文を必ず常体の述語（〜である。/〜であった。/〜した。/〜を示した。/〜を認めた。）で完結させること。
 - 「および関連性：」「臨床試験登録：」などの見出し断片や、「にに割り付けた」などの助詞重複、空の「」や【】を絶対に出力しないこと。
-- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション（決して「アプレーション」「アプリテーション」にしない）、balloon catheter＝バルーンカテーテル（決して「バルコンカテーテル」にしない）、transmural＝貫壁性（決して「壁外側」にしない）、non-coronary cusp＝無冠尖（決して「非冠状動脈確」にしない）、first-time ablation＝初回アブレーション（決して「初発例」にしない）、cardiac syncope＝心原性失神（決して「心因性失神」にしない）、cardiogenetic＝心臓遺伝学的（決して「心因性」「心臓発生」にしない）、cryptogenic stroke＝潜因性脳卒中（決して「原因性脳卒中」にしない）、positional chest pain＝体位性胸痛（決して「胸部位置痛」にしない）、post-procedural chest pain＝手技後の胸痛（決して「後の胸痛」にしない）、serial cardiac magnetic resonance / serial CMR＝経時的心臓MRI／経時的CMR（決して「連続心臓磁気共鳴」にしない）、direct oral anticoagulant (DOAC)＝直接経口抗凝固薬（決して「直接口内抗凝固薬」にしない）、dual antiplatelet therapy＝2剤併用抗血小板療法（決して「二元抗血小板療法」にしない）、primary AF（vs stressor-associated AF / AF-mediated cardiomyopathy）＝一次性心房細動（決して「原発性心房細動」「原発性」にしない）、femoral approach/group＝大腿静脈アプローチ／大腿静脈群（決して「大腿骨アプローチ／大腿骨群」にしない）、left bundle branch＝左脚（決して「左束」にしない）、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」「植物性胃石」にしない）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号およびcm³等の単位は原文どおり保持すること。
+- 【必須訳語】isolation＝隔離（SVC isolation＝SVC隔離、決して「摘出」「絶縁」にしない）、ablation＝アブレーション（決して「アプレーション」「アプリテーション」にしない）、balloon catheter＝バルーンカテーテル（決して「バルコンカテーテル」にしない）、transmural＝貫壁性（決して「壁外側」にしない）、non-coronary cusp＝無冠尖（決して「非冠状動脈確」にしない）、first-time ablation＝初回アブレーション（決して「初発例」にしない）、cardiac syncope＝心原性失神（決して「心因性失神」にしない）、cardiogenetic＝心臓遺伝学的（決して「心因性」「心臓発生」にしない）、cryptogenic stroke＝潜因性脳卒中（決して「原因性脳卒中」にしない）、positional chest pain＝体位性胸痛（決して「胸部位置痛」にしない）、post-procedural chest pain＝手技後の胸痛（決して「後の胸痛」にしない）、serial cardiac magnetic resonance / serial CMR＝経時的心臓MRI／経時的CMR（決して「連続心臓磁気共鳴」にしない）、direct oral anticoagulant (DOAC)＝直接経口抗凝固薬（決して「直接口内抗凝固薬」にしない）、dual antiplatelet therapy＝2剤併用抗血小板療法（決して「二元抗血小板療法」にしない）、primary AF（vs stressor-associated AF / AF-mediated cardiomyopathy）＝一次性心房細動（決して「原発性心房細動」「原発性」にしない）、femoral approach/group＝大腿静脈アプローチ／大腿静脈群（決して「大腿骨アプローチ／大腿骨群」にしない）、left bundle branch＝左脚（決して「左束」にしない）、extraction（リード）＝抜去（決して「抜歯」にしない）、cardioversion＝カルディオバージョン（電気的除細動）、direct current cardioversion＝直流除細動、recurrence＝再発（決して「再帰」にしない）、redo procedure＝再手技（決して「再手込み」にしない）、stunning＝スタニング、sinus cycle length＝洞周期、vegetation＝疣贅（決して「植生」にしない。※phytobezoarは植物性胃石のまま維持すること）、lead＝リード、aspiration（疣贅）＝吸引、aspiration-related＝吸引関連（決して「誤嚥関連」にしない）。P<0.05等の不等号・記号およびcm³等の単位は原文どおり保持すること。
 - 【数値厳守】【結果】には必ず英語抄録に記載された実際の転帰数値（%、P値、HR/OR、症例数など）を含めること。英語抄録に存在しない数値（特にP値や%）を推測・捏造して記載することは絶対禁止！${retryHint}
 - 【結論】は最も主要な臨床成果・統計的結論を1文でズバリ提示すること。資金提供情報や治験番号、研究の限界は除外。
 
@@ -693,12 +693,15 @@ export function cleanSummaryArtifacts(text) {
        .replace(/アプレーション/g, 'アブレーション')
        .replace(/アプリテーション/g, 'アブレーション')
        .replace(/バルコンカテーテル/g, 'バルーンカテーテル')
-       .replace(/植物性胃石/g, '疣贅')
        .replace(/壁外側/g, '貫壁性')
        .replace(/非冠状動脈確/g, '無冠尖')
        .replace(/少く/g, '少なく')
        .replace(/侵襲的に導出された/g, '侵襲的計測から導出された')
        .replace(/高齢者における心耳の閉鎖/g, '高齢者における左心耳閉鎖')
+       .replace(/容積脈波調律監視/g, '光電脈波（PPG）調律監視')
+       .replace(/出願番号の効果/g, '通電回数の効果')
+       .replace(/リーダレスペースメーカ/g, 'リードレスペースメーカ')
+       .replace(/\bavir\s+VR\b/g, 'Aveir VR')
        .replace(/心房祖動/g, '心房粗動')
        .replace(/低左心駆出率/g, '左室駆出率低下')
        .replace(/無不整脈生存率/g, '不整脈非再発率')
@@ -769,7 +772,7 @@ export function isTitleComplete(titleJa) {
   if (/\n|[※]|厳密には|指定用語/.test(s)) return false;
   if (/(?:…|\.\.\.)$/.test(s)) return false;
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
-  if (/原発性心房細動|直接口内抗凝固薬|二元抗血小板療法|大腿骨アプローチ|大腿骨群|左束|連続心臓磁気共鳴|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|壁外側|非冠状動脈確|植物性胃石|アプリテーション|アプレーション|バルコンカテーテル|高齢者における心耳の閉鎖|実例[。.]\s*TM/.test(s)) return false;
+  if (/原発性心房細動|直接口内抗凝固薬|二元抗血小板療法|大腿骨アプローチ|大腿骨群|左束|連続心臓磁気共鳴|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|壁外側|非冠状動脈確|アプリテーション|アプレーション|バルコンカテーテル|リーダレスペースメーカ|\bavir\s+VR\b|高齢者における心耳の閉鎖|実例[。.]\s*TM/.test(s)) return false;
   // 4語以上の小文字英単語連続（英語断片混入）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
   return true;
@@ -969,7 +972,7 @@ export function isSummaryComplete(text, abstract = '') {
   // (b) 語尾誤り・助詞重複・見出し断片・同一語連続重複・誤訳パターン
   if (/(?:しる|りる|ありる|なりる)(?=[。、.,\s\n]|$)/.test(s)) return false;
   if (/(?:をの|にに|はは|がが|でで)|(?:および|と)関連性[:：]|臨床試験登録\s*[:：]|設計、設定、および参加者\s*[:：]/.test(s)) return false;
-  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|植物性胃石|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|(?<![手技術術])後の胸痛|アプレーション|アプリテーション|バルコンカテーテル|壁外側|非冠状動脈確|少く|心房祖動|低左心駆出率|無不整脈生存率|連続心臓磁気共鳴|直接口内抗凝固薬|二元抗血小板療法|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
+  if (/電気的電気的|るる蔓延|るる|再帰は|再手込み|植生|誤嚥に関連|電気的絶縁|SVC\s*絶縁|重複被害後|MAUDEにお問い合わせ|抗血分戦略|安全性適正|初発例\s*\d+\s*例|PV\s*偵察|当社は|死亡事故が確認した|心因性失神|心因性評価|心臓発生インフラ|原因性脳卒中|胸部位置痛|(?<![手技術術])後の胸痛|アプレーション|アプリテーション|バルコンカテーテル|壁外側|非冠状動脈確|少く|心房祖動|低左心駆出率|無不整脈生存率|容積脈波調律監視|出願番号の効果|リーダレスペースメーカ|\bavir\s+VR\b|連続心臓磁気共鳴|直接口内抗凝固薬|二元抗血小板療法|原発性心房細動|大腿骨アプローチ|大腿骨群|左束|次のような[^。\n]{0,20}(?:提供する|示す|含む)|(?:のは|と|は)[（(]\d+(?:\.\d+)?[%％][）)]|\(P\s*\d+(?:\.\d+)?\s*(?:mm|cm|ms)\)|およそ\s*50\s*cm(?!³|3)/.test(s)) return false;
   // (c) 英語断片混入・英字途中切断（例: "ブランキングpe", "OBJECTI"）
   if (/\b[a-z]{2,}(?:\s+[a-z]{2,}){3,}\b/.test(s)) return false;
   if (/[ぁ-んァ-ヶ一-龥][a-z]{1,4}(?=[のはをがにでと、。\s]|$)/m.test(s)) return false;
@@ -1286,7 +1289,8 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     : 'none';
   const successRatePct = processedCount > 0 ? ((successCount / processedCount) * 100).toFixed(1) : '0.0';
 
-  console.log(`[Summarizer] 要約サマリー: 処理=${processedCount}件 (層別: newest=${tierStats.newest}, middle=${tierStats.middle}, oldest=${tierStats.oldest}), 成功=${successCount}件 (${successRatePct}%), APIエラー=${apiErrorCount}件, ガード不合格=${guardFailCount}件, abstractJa再翻訳=${retranslatedAbstractCount}件, abstractJa数値欠落残=${abstractJaNumMismatchCount}件, 抄録あり再生成待ち残=${remainingPendingWithAbs}件 (最古未処理日=${oldestRemainingDate})`);
+  const fallbackQualityCount = papers.filter((p) => p.summaryStatus === 'ok' && p.summaryQuality === 'fallback').length;
+  console.log(`[Summarizer] 要約サマリー: 処理=${processedCount}件 (層別: newest=${tierStats.newest}, middle=${tierStats.middle}, oldest=${tierStats.oldest}, fallback-upgrade=${tierStats['fallback-upgrade'] || 0}), 成功=${successCount}件 (${successRatePct}%), APIエラー=${apiErrorCount}件, ガード不合格=${guardFailCount}件, fallback品質=${fallbackQualityCount}件, abstractJa再翻訳=${retranslatedAbstractCount}件, abstractJa数値欠落残=${abstractJaNumMismatchCount}件, 抄録あり再生成待ち残=${remainingPendingWithAbs}件 (最古未処理日=${oldestRemainingDate})`);
 
   return papers;
 }
