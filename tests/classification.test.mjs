@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary } from '../src/paperDisplayUtils.js';
 
@@ -895,5 +895,40 @@ test('Phase 23: 43183229 voltage threshold non-false-positive & P auto-restore, 
   for (const p of papersData.papers || []) {
     const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
     assert.equal(/アプレーション|心房祖動|低左心駆出率|無不整脈生存率/.test(all), false, `Phase 23 typo remains in PMID ${p.pmid}`);
+  }
+});
+
+test('Phase 24: 43183229 Transmural, 42991385 N=38, title memo leak guard, backup cron, Phase 24 typos', () => {
+  // 1. 43183229 Transmural -> 貫壁性 (no 壁外側)
+  const p4318 = getPaperOrFail('43183229');
+  assert.equal(/壁外側/.test(p4318.titleJa || ''), false);
+  assert.ok((p4318.titleJa || '').includes('貫壁性'));
+
+  // 2. 42991385 N=38 (in a cohort of 38 first-time atrial fibrillation ablation patients)
+  const p4299 = getPaperOrFail('42991385');
+  assert.equal(p4299.sampleSize, 38);
+  assert.equal(/侵襲的に導出された/.test(p4299.titleJa || ''), false);
+
+  // 3. Title memo leak detection & sanitization (doi_10.1111_jce.70589)
+  const leakyTitle = 'グローバル電気生理学：上室性頻拍（※Focal Atrial Tachycardiaは厳密には「局所性上室性頻拍」ですが、指定用語に準拠）\n\nグローバル電気生理学：焦点性心房頻拍';
+  assert.equal(isTitleComplete(leakyTitle), false);
+  assert.equal(sanitizeTranslatedTitle(leakyTitle), 'グローバル電気生理学：焦点性心房頻拍');
+  const focal = getPaperOrFail('doi_10.1111_jce.70589');
+  assert.equal(/[※]|厳密には|\n/.test(focal.titleJa || ''), false);
+  assert.equal(focal.titleJa, 'グローバル電気生理学：焦点性心房頻拍');
+
+  // 4. Backup cron slot configured
+  const yml = fs.readFileSync(new URL('../.github/workflows/weekly_pubmed.yml', import.meta.url), 'utf8');
+  assert.match(yml, /cron:\s*'23 3 \* \* 1,2,4,5'/);
+
+  // 5. Phase 24 typo cleanup & dataset-wide 0 remaining
+  assert.equal(
+    cleanSummaryArtifacts('植物性胃石とアプリテーション、バルコンカテーテル、非冠状動脈確、少く、壁外側。'),
+    '疣贅とアブレーション、バルーンカテーテル、無冠尖、少なく、貫壁性。'
+  );
+  for (const p of papersData.papers || []) {
+    assert.equal(/[※]|厳密には|指定用語|\n/.test(p.titleJa || ''), false, `Title memo remains in PMID ${p.pmid}`);
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/壁外側|非冠状動脈確|少く|植物性胃石|アプリテーション|バルコンカテーテル|高齢者における心耳の閉鎖/.test(all), false, `Phase 24 defect remains in PMID ${p.pmid}`);
   }
 });

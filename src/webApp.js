@@ -741,6 +741,12 @@ function restorePaperFromUrl() {
     if (!param) return;
     const match = findPaperByUrlParam(allPapers, param);
     if (!match) return;
+    // 保存済み月フィルタ等で対象外であってもディープリンク時はフィルタを解除して確実にモーダルを開く
+    const periodEl = document.getElementById('periodSelect');
+    if (periodEl && periodEl.value !== '1y') {
+      periodEl.value = '1y';
+      renderPapers();
+    }
     const modal = document.getElementById('detailModal');
     if (modal && modal.style.display === 'flex' && currentDetailPaper && String(currentDetailPaper.pmid) === String(match.pmid)) {
       return;
@@ -2528,7 +2534,7 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
     const cardSiblings = related.length > 0 ? related : (currentAllGroupsMap.get(pmidStr) || []);
     const effSum = getEffectiveSummary(paper, cardSiblings);
     const fallbackNoteHtml = effSum.status === 'group-fallback' && effSum.sourcePaper
-      ? `<div style="font-size:11.5px; color: var(--text-muted); margin-bottom:4px;">※同一グループの要約済み論文（PMID ${escapeHtml(String(effSum.sourcePaper.pmid))}${effSum.sourcePaper.sampleSize > 0 ? `・N=${effSum.sourcePaper.sampleSize.toLocaleString()}${effSum.sourcePaper.sampleUnit || '例'}` : ''}）の要点を参照表示</div>`
+      ? `<div style="font-size:11.5px; color: var(--text-muted); margin-bottom:4px;">※同一グループの要約済み論文（PMID ${escapeHtml(String(effSum.sourcePaper.pmid))}${effSum.sourcePaper.sampleSize > 0 ? `・N=${effSum.sourcePaper.sampleSize.toLocaleString()}${effSum.sourcePaper.sampleUnit || '例'}` : ''}）の要点を参照表示（本論文と症例数が異なる場合があります）</div>`
       : '';
     const summaryRawHtml = effSum.status === 'no-abstract'
       ? ''
