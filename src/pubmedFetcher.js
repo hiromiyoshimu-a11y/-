@@ -208,6 +208,15 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     return { sampleSize: 0, sampleUnit: '例', sampleSizeConfidence: '不明', sampleSizeBasis: 'report-only:no-patient-count' };
   }
 
+  // 「was/were available in N of M patients」（例: EAST-AFNET 4 がんサブ解析: Cancer history was available in 2779 of 2789 patients）
+  const availableInOfMatch = lowerCombined.match(new RegExp(`\\b(?:was|were)\\s+available\\s+(?:in|for)\\s+(${NUM_TOKEN})\\s+(?:of\\s+${NUM_TOKEN}\\s+)?${SUBJECT_NOUN}\\b`, 'i'));
+  if (availableInOfMatch) {
+    const val = parseFlexibleInt(availableInOfMatch[1]);
+    if (val > 0) {
+      return { sampleSize: val, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `analyzed:${availableInOfMatch[0].slice(0, 60)}` };
+    }
+  }
+
   // スクリーニング数・目標症例数・細胞用量（× 10）・群内分母・測定/手技/研究件数を除外したテキスト
   const cleanCombined = lowerCombined
     .replace(/[^.;]*\b(?:assessed for eligibility|invited to participate|target sample|planned sample|screened for eligibility)\b[^.;]*[.;]?/gi, ' ')

@@ -1070,3 +1070,39 @@ test('Phase 27: fallback language guards, 41211931/42954928/42758310/42836743/42
   assert.equal(batchQueue.slice(2, 8).every(p => tierOf.get(p.pmid) === 'fallback-upgrade'), true);
   assert.equal(batchQueue.filter(p => tierOf.get(p.pmid) === 'fallback-upgrade').length, 6);
 });
+
+test('Phase 28: scheduled-run 42646743 graduation resilience, 42758310 N=2779, 41211931 abstractJa cleanup, 42769785 regen queue', () => {
+  // 1. Scheduled Run 49576566005 regression prevention: 42646743 passes both when summarized ('ok') and when pending ('group-fallback')
+  const p4264 = getPaperOrFail('42646743');
+  const p4286 = getPaperOrFail('42860016');
+  const graduatedEff = getEffectiveSummary(
+    { ...p4264, summaryStatus: 'ok', summaryJa: '【背景】検討した。\n【方法】解析した。\n【結果】有意差を認めた（P=0.01）。\n【結論】有効であった。' },
+    [p4286]
+  );
+  assert.equal(graduatedEff.status, 'ok');
+  const pendingEff = getEffectiveSummary({ ...p4264, summaryStatus: 'pending', summaryJa: '' }, [p4286]);
+  assert.equal(pendingEff.status, 'group-fallback');
+  assert.equal(pendingEff.sourcePaper?.pmid, '42860016');
+
+  // 2. EAST-AFNET 4 cancer subanalysis (42758310) extracts N=2779
+  const p4275 = getPaperOrFail('42758310');
+  assert.equal(p4275.sampleSize, 2779);
+  assert.ok(String(p4275.sampleSizeBasis || '').startsWith('analyzed:'));
+  const cls4275 = classifyStudyDesignAndSampleSize(p4275.title, p4275.abstract, p4275.publicationTypes || [], p4275.meshTerms || []);
+  assert.equal(cls4275.sampleSize, 2779);
+
+  // 3. 41211931 abstractJa cleaned & dataset-wide 0 remaining
+  assert.equal(
+    cleanSummaryArtifacts('国際非盲検ランダム化盲検転帰評価試験を実施した。危険因子）。95％） CI、'),
+    '国際非盲検・評価者盲検ランダム化比較試験を実施した。95％CI、'
+  );
+  const p4121 = getPaperOrFail('41211931');
+  assert.equal(/国際非盲検ランダム化盲検転帰評価試験|を実施した。危険因子[）)]/.test(p4121.abstractJa || ''), false);
+  for (const p of papersData.papers || []) {
+    assert.equal(/国際非盲検ランダム化盲検転帰評価試験|を実施した。危険因子[）)]/.test(p.abstractJa || ''), false, `Phase 28 abstractJa defect remains in PMID ${p.pmid}`);
+  }
+
+  // 4. CARTO FINDER (42769785) no longer serves legacy polite-form/no-outcome summary
+  const p4276 = getPaperOrFail('42769785');
+  assert.equal(/評価しました/.test(p4276.summaryJa || ''), false);
+});
