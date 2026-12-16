@@ -1320,8 +1320,40 @@ test('Phase 35: 42158977 bicaval/matched/leadless, 全死因死=0, 42518023 p=0.
 
   // 5. Area cm² restored in 41269505, 42418752, 43114926 (IDEAL-AF 42669133 & 41872572 untouched)
   assert.ok((getPaperOrFail('41269505').abstractJa || '').includes('14.3±3.1cm²'));
-  assert.ok((getPaperOrFail('41269505').abstractJa || '').includes('14.5 ± 2.8 cm²'));
+  assert.match(getPaperOrFail('41269505').abstractJa || '', /14\.5\s*±\s*2\.8\s*cm²/);
   assert.ok((getPaperOrFail('42418752').abstractJa || '').includes('26.3 ± 4.5 cm²'));
   assert.ok((getPaperOrFail('43114926').abstractJa || '').includes('40.25～82.25 cm²'));
   assert.ok((getPaperOrFail('43114926').abstractJa || '').includes('9〜36 cm²'));
+});
+
+test('Phase 36: 41269505 LAPW area/direction, 42418752 freedom-from-arrhythmia & mL/m², 42644716 screen fail, 42518023 punctuation, zero invisible chars', () => {
+  // 1. 41269505 LAPW area & direction
+  const p4126 = getPaperOrFail('41269505');
+  assert.ok((p4126.abstractJa || '').includes('14.5±2.8cm²）が小さく'));
+  assert.equal(/そうでないものよりも大きかった/.test(p4126.abstractJa || ''), false);
+  assert.equal(isAbstractJaValid(p4126.abstractJa, p4126.abstract), true);
+
+  // 2. 42418752 freedom from arrhythmia & mL/m²
+  const p4241 = getPaperOrFail('42418752');
+  assert.ok((p4241.abstractJa || '').includes('心房性不整脈自由率は80.7%'));
+  assert.ok((p4241.abstractJa || '').includes('51 ± 23 mL/m²'));
+  assert.equal(/心房性不整脈の発生率は80\.7%/.test(p4241.abstractJa || ''), false);
+
+  // 3. 42644716 スクリーン不合格 & half-width %
+  const p4264 = getPaperOrFail('42644716');
+  assert.ok((p4264.abstractJa || '').includes('スクリーン不合格'));
+  assert.equal(/画面失敗|退院以内|％/.test(p4264.abstractJa || ''), false);
+
+  // 4. 42518023 punctuation
+  const p4251 = getPaperOrFail('42518023');
+  assert.ok((p4251.abstractJa || '').includes('入院率（HR 0.47、95%CI:0.37-0.60、p < 0.001）の低下と関連していた。'));
+
+  // 5. Dataset-wide zero invisible chars (including IDEAL-AF 42669133) & zero mL/m without ²
+  const invisRe = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00AD\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(invisRe.test(all), false, `Invisible char remains in PMID ${p.pmid}`);
+    assert.equal(/画面失敗/.test(all), false, `画面失敗 remains in PMID ${p.pmid}`);
+    assert.equal(/mL\/m(?![²2\w])/.test(all), false, `mL/m without ² remains in PMID ${p.pmid}`);
+  }
 });
