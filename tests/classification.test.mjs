@@ -1357,3 +1357,36 @@ test('Phase 36: 41269505 LAPW area/direction, 42418752 freedom-from-arrhythmia &
     assert.equal(/mL\/m(?![²2\w])/.test(all), false, `mL/m without ² remains in PMID ${p.pmid}`);
   }
 });
+
+test('Phase 37: 42418752 MI->僧帽弁峡部, IDEAL-AF cm²/結論/%, 42518023 前興奮, 41269505 ROC曲線, ABLATION/AV-CESAR/42991385', () => {
+  // 1. 42418752 mitral isthmus reconnection (not myocardial infarction)
+  const p4241 = getPaperOrFail('42418752');
+  assert.ok((p4241.abstractJa || '').includes('急性僧帽弁峡部（MI）再伝導'));
+  assert.equal(/急性心筋梗塞の再(?:接続|伝導)/.test(p4241.abstractJa || ''), false);
+
+  // 2. IDEAL-AF (42669133) cm², 結論 heading delimiter, half-width %
+  const ideal = getPaperOrFail('42669133');
+  assert.ok((ideal.abstractJa || '').includes('3.0 cm²'));
+  assert.ok((ideal.abstractJa || '').includes('結論: 肺静脈隔離に'));
+  assert.equal(/％/.test(ideal.abstractJa || ''), false);
+
+  // 3. 42518023 前興奮 & 12〜50歳の患者
+  const p4251 = getPaperOrFail('42518023');
+  assert.ok((p4251.abstractJa || '').includes('12〜50歳の患者'));
+  assert.equal(/事前興奮|12～50歳以上/.test(p4251.abstractJa || ''), false);
+
+  // 4. 41269505 ROC曲線, ABLATION 43038430 両心房メイズ手術, AV-CESAR 42159009 Micra AV, 42991385 intact
+  assert.ok((getPaperOrFail('41269505').abstractJa || '').includes('受信者動作特性曲線（ROC曲線）'));
+  assert.ok((getPaperOrFail('43038430').summaryJa || '').includes('両心房メイズ手術'));
+  assert.ok((getPaperOrFail('42159009').summaryJa || '').includes('Micra AVを植込まれた'));
+  const p4299 = getPaperOrFail('42991385');
+  assert.equal(p4299.summaryStatus, 'ok');
+  assert.equal(p4299.summaryQuality, 'primary');
+  assert.ok((p4299.summaryJa || '').includes('左房受動剛性定数'));
+
+  // 5. Dataset-wide 0 remaining for Phase 37 mistranslations
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/急性心筋梗塞の再(?:接続|伝導)|事前興奮|受信機動作特性曲線|二房性迷路手術|M型インプラント|受動的弾性チャンバーの?剛性定数/.test(all), false, `Phase 37 defect remains in PMID ${p.pmid}`);
+  }
+});
