@@ -1376,7 +1376,7 @@ test('Phase 37: 42418752 MI->僧帽弁峡部, IDEAL-AF cm²/結論/%, 42518023 �
   assert.equal(/事前興奮|12～50歳以上/.test(p4251.abstractJa || ''), false);
 
   // 4. 41269505 ROC曲線, ABLATION 43038430 両心房メイズ手術, AV-CESAR 42159009 Micra AV, 42991385 intact
-  assert.ok((getPaperOrFail('41269505').abstractJa || '').includes('受信者動作特性曲線（ROC曲線）'));
+  assert.ok((getPaperOrFail('41269505').abstractJa || '').includes('ROC曲線'));
   assert.ok((getPaperOrFail('43038430').summaryJa || '').includes('両心房メイズ手術'));
   assert.ok((getPaperOrFail('42159009').summaryJa || '').includes('Micra AVを植込まれた'));
   const p4299 = getPaperOrFail('42991385');
@@ -1388,5 +1388,39 @@ test('Phase 37: 42418752 MI->僧帽弁峡部, IDEAL-AF cm²/結論/%, 42518023 �
   for (const p of papersData.papers || []) {
     const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
     assert.equal(/急性心筋梗塞の再(?:接続|伝導)|事前興奮|受信機動作特性曲線|二房性迷路手術|M型インプラント|受動的弾性チャンバーの?剛性定数/.test(all), false, `Phase 37 defect remains in PMID ${p.pmid}`);
+  }
+});
+
+test('Phase 38: 42488150/41824248 MI->僧帽弁峡部, 42705569 受信者動作特性, 42159009 Micra AV, 41738108 前興奮, 42991385 natural phrasing', () => {
+  // 1. 42488150 & 41824248 mitral isthmus line/block
+  const p4248 = getPaperOrFail('42488150');
+  assert.ok((p4248.abstractJa || '').includes('僧帽弁峡部（MI）ライン'));
+  assert.ok((p4248.abstractJa || '').includes('僧帽弁峡部（MI）双方向ブロック'));
+  const p4182 = getPaperOrFail('41824248');
+  assert.ok((p4182.summaryJa || '').includes('僧帽弁峡部（MI）ブロック'));
+  assert.ok((p4182.abstractJa || '').includes('僧帽弁峡部（MI）ブロック'));
+
+  // 2. 42705569 & 41269505 ROC phrasing (no 受信機動作, no ROC曲線（ROC曲線）)
+  const p4270 = getPaperOrFail('42705569');
+  assert.equal(/受信機動作/.test(p4270.abstractJa || ''), false);
+  assert.ok((getPaperOrFail('41269505').abstractJa || '').includes('ROC曲線の下の面積（AUC）'));
+
+  // 3. 42159009 Micra AV unification & 41738108 前興奮を伴う心房細動
+  const p4215 = getPaperOrFail('42159009');
+  assert.ok((p4215.abstractJa || '').includes('Medtronic Micra AV'));
+  assert.equal(/\bmicRa\s+AV\b/.test(p4215.summaryJa || ''), false);
+  assert.ok((getPaperOrFail('41738108').abstractJa || '').includes('前興奮を伴う心房細動'));
+
+  // 4. 42991385 naturalized & primary/ok intact
+  const p4299 = getPaperOrFail('42991385');
+  assert.equal(p4299.summaryStatus, 'ok');
+  assert.equal(p4299.summaryQuality, 'primary');
+  assert.ok((p4299.titleJa || '').includes('侵襲的に計測した圧-容積関係'));
+  assert.ok((p4299.abstractJa || '').includes('左房受動的剛性定数'));
+
+  // 5. Dataset-wide 0 remaining
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/(?:急性)?心筋梗塞(?:ライン|双方向ブロック|ブロック)|受信機動作|ROC曲線[（(]ROC曲線[）)]|予興奮|\bmicRa\s+AV\b|メドトロニック[ \u3000]*マイクロ[ \u3000]*AV/.test(all), false, `Phase 38 defect remains in PMID ${p.pmid}`);
   }
 });

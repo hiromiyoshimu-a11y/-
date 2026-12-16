@@ -2145,7 +2145,7 @@ const MEDICAL_TERM_FIXES = [
   [/manual compression|手動圧迫|手圧迫/gi, '用手圧迫'],
   [/\breconnection\b|再接続/gi, '再伝導'],
   [/re-?isolat(?:e|ion)|再分離/gi, '再隔離'],
-  [/Receiver operator curve|Receiver operating characteristic(?:\s+curve)?|受信者動作特性曲線/gi, 'ROC曲線'],
+  [/Receiver operator curve|Receiver operating characteristic(?:\s+curve)?|受信者動作特性曲線(?:[（(]ROC曲線[）)])?/gi, 'ROC曲線'],
   [/\bentrainment\b|エントレインメント（乗っ取り）/gi, 'エントレインメント'],
   [/surgical window|外科的窓|外科窓|手術窓/gi, '外科的開窓'],
 ];
