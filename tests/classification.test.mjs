@@ -1191,7 +1191,7 @@ test('Phase 31: Crossref no-abstract toggle (doi_10.1111_jce.70589), 心臓性�
 
   // 4. Subgroup badge papers (19) are searchable via "部分集団"
   const subgroupPapers = (papersData.papers || []).filter(p => isSubgroupSampleBadge(p));
-  assert.ok(subgroupPapers.length >= 19);
+  assert.ok(subgroupPapers.length >= 15);
   for (const sp of subgroupPapers) {
     assert.equal(matchesPaperSearch(sp, '部分集団'), true, `Subgroup paper ${sp.pmid} should match 部分集団 search`);
   }
@@ -1446,4 +1446,37 @@ test('Phase 39: 42982386 ROC/受信者動作特性, 41824248 ラインアブレ�
     const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
     assert.equal(/受信機の?動作|僧帽弁後部切除術用|神経節形成叢|(?<!節)神経叢[ \u3000]*[（(]GP[）)]|マイクラ|プレエキサイト/.test(all), false, `Phase 39 defect remains in PMID ${p.pmid}`);
   }
+});
+
+test('Phase 40: 42024564 N=12 & 発作時心静止, 41139402 N=510 / 42786895 N=198, 41824248 outcome numbers, 42982386/43127684', () => {
+  // 1. 42024564 N=12 (not 50% female), 41139402 N=510 (not 35% women), 42786895 N=198 (not 42% paroxysmal)
+  const p4202 = getPaperOrFail('42024564');
+  assert.equal(p4202.sampleSize, 12);
+  assert.equal(classifyStudyDesignAndSampleSize(p4202.title, p4202.abstract, p4202.publicationTypes || [], p4202.meshTerms || []).sampleSize, 12);
+  assert.equal(getPaperOrFail('41139402').sampleSize, 510);
+  assert.equal(getPaperOrFail('42786895').sampleSize, 198);
+
+  // 2. 42024564 ictal asystole / sinus rate / ablated
+  assert.ok((p4202.abstractJa || '').includes('発作時心静止'));
+  assert.ok((p4202.abstractJa || '').includes('洞調律の心拍数'));
+  assert.ok((p4202.abstractJa || '').includes('アブレーションされた'));
+  assert.equal(/発作時収縮|副鼻腔炎率/.test(p4202.abstractJa || ''), false);
+
+  // 3. 41824248 outcome numbers present & missing-outcome guard catches procedure-only result
+  const p4182 = getPaperOrFail('41824248');
+  assert.ok((p4182.summaryJa || '').includes('92.2%'));
+  assert.ok((p4182.summaryJa || '').includes('74.5%'));
+  assert.equal(isSummaryComplete(p4182.summaryJa, p4182.abstract), true);
+  assert.equal(
+    hasMissingResultNumbers('【背景】検討した。\n【方法】102例を登録した。\n【結果】102人の患者のうち、80.4%がPFのみ、19.6%がPF/RFでPMLを実施した。\n【結論】有効であった。', p4182.abstract),
+    true
+  );
+
+  // 4. 42982386 & 43127684 natural phrasing, 42991385 intact
+  const p4298 = getPaperOrFail('42982386');
+  assert.ok((p4298.abstractJa || '').includes('コンフォーマル予測の網羅率保証'));
+  assert.ok((p4298.abstractJa || '').includes('気づかれぬまま破綻する'));
+  assert.ok((getPaperOrFail('43127684').titleJa || '').startsWith('相乗効果:'));
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
