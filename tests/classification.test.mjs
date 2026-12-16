@@ -1285,3 +1285,43 @@ test('Phase 34: device 移植->植込み unification (preserving organ transplan
   assert.ok(resolved, '?paper=42696969 must resolve to ULYSSES paper');
   assert.equal(String(resolved.pmid), '41979041');
 });
+
+test('Phase 35: 42158977 bicaval/matched/leadless, 全死因死=0, 42518023 p=0.224 & CI guard, 42644716 9.6% vs 6.2%, cm² restored', () => {
+  // 1. 42158977 & 42666879 bicaval, matched, leadless
+  const p4215 = getPaperOrFail('42158977');
+  assert.ok((p4215.titleJa || '').includes('二大静脈法による心臓移植'));
+  assert.ok((p4215.abstractJa || '').includes('二大静脈法HT'));
+  assert.ok((p4215.abstractJa || '').includes('性別・年齢・移植年でマッチした'));
+  assert.equal(/二大動脈心臓移植|二頭筋[ \u3000]*HT|鉛レス|一致しないPPMを持たない/.test(`${p4215.titleJa}\n${p4215.abstractJa}`), false);
+  const p4266 = getPaperOrFail('42666879');
+  assert.ok((p4266.abstractJa || '').includes('二大静脈法HT'));
+
+  // 2. Dataset-wide 0 remaining for bicaval mistranslations, 鉛レス, and 全死因死(?!亡)
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/二大動脈心臓移植|二頭筋[ \u3000]*HT|鉛レス|全死因死(?!亡)/.test(all), false, `Phase 35 defect remains in PMID ${p.pmid}`);
+  }
+
+  // 3. 42518023 syncope p=0.224, summary methods/results, and 95%CI truncation guard
+  const p4251 = getPaperOrFail('42518023');
+  assert.ok((p4251.abstractJa || '').includes('p = 0.224'));
+  assert.equal(/0\.224）。$/.test((p4251.abstractJa || '').trim()), false);
+  assert.ok((p4251.summaryJa || '').includes('5,852例'));
+  assert.ok((p4251.summaryJa || '').includes('TriNetX'));
+  assert.ok((p4251.summaryJa || '').includes('0.26-0.85'));
+  assert.ok((p4251.summaryJa || '').includes('HR 0.47'));
+  assert.equal(validateSummaryNumbersAgainstAbstract('【結果】心不全発症（HR0.48、95%CI:0.26-0.8）', p4251.abstract).ok, false);
+  assert.equal(validateSummaryNumbersAgainstAbstract(p4251.summaryJa, p4251.abstract).ok, true);
+
+  // 4. 42644716 major bleeding 9.6% vs 6.2% & Watchman screening duplication fixed
+  const p4264 = getPaperOrFail('42644716');
+  assert.ok((p4264.abstractJa || '').includes('大出血（9.6%対6.2%）'));
+  assert.equal(/不合格の患者でも不合格の患者でも/.test(p4264.abstractJa || ''), false);
+
+  // 5. Area cm² restored in 41269505, 42418752, 43114926 (IDEAL-AF 42669133 & 41872572 untouched)
+  assert.ok((getPaperOrFail('41269505').abstractJa || '').includes('14.3±3.1cm²'));
+  assert.ok((getPaperOrFail('41269505').abstractJa || '').includes('14.5 ± 2.8 cm²'));
+  assert.ok((getPaperOrFail('42418752').abstractJa || '').includes('26.3 ± 4.5 cm²'));
+  assert.ok((getPaperOrFail('43114926').abstractJa || '').includes('40.25～82.25 cm²'));
+  assert.ok((getPaperOrFail('43114926').abstractJa || '').includes('9〜36 cm²'));
+});
