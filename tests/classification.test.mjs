@@ -1424,3 +1424,26 @@ test('Phase 38: 42488150/41824248 MI->僧帽弁峡部, 42705569 受信者動作�
     assert.equal(/(?:急性)?心筋梗塞(?:ライン|双方向ブロック|ブロック)|受信機動作|ROC曲線[（(]ROC曲線[）)]|予興奮|\bmicRa\s+AV\b|メドトロニック[ \u3000]*マイクロ[ \u3000]*AV/.test(all), false, `Phase 38 defect remains in PMID ${p.pmid}`);
   }
 });
+
+test('Phase 39: 42982386 ROC/受信者動作特性, 41824248 ラインアブレーション, 42666853 神経節叢, 43002613 Micra, 41738108 前興奮', () => {
+  // 1. 42982386 & 42704576/42774392/42666853 ROC variant fixed
+  assert.ok((getPaperOrFail('42982386').abstractJa || '').includes('ROC曲線の下の面積'));
+  assert.ok((getPaperOrFail('42704576').abstractJa || '').includes('受信者動作特性分析'));
+
+  // 2. 41824248 titleJa posterior mitral line ablation
+  assert.ok((getPaperOrFail('41824248').titleJa || '').includes('僧帽弁後部ラインアブレーション用'));
+
+  // 3. 42666853 / 42024564 / 43096687 ganglionated plexi -> 神経節叢
+  assert.ok((getPaperOrFail('42666853').titleJa || '').includes('神経節叢'));
+  assert.ok((getPaperOrFail('42024564').abstractJa || '').includes('神経節叢'));
+
+  // 4. 43002613 Micra & 41738108 前興奮を伴う心房細動
+  assert.ok((getPaperOrFail('43002613').abstractJa || '').includes('Micraの報告のうち'));
+  assert.ok((getPaperOrFail('41738108').summaryJa || '').includes('前興奮を伴う心房細動'));
+
+  // 5. Dataset-wide 0 remaining
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/受信機の?動作|僧帽弁後部切除術用|神経節形成叢|(?<!節)神経叢[ \u3000]*[（(]GP[）)]|マイクラ|プレエキサイト/.test(all), false, `Phase 39 defect remains in PMID ${p.pmid}`);
+  }
+});
