@@ -1224,3 +1224,37 @@ test('Phase 32: abstractJa digit-space=0, IQR 第1四分位 (40444814), 42758310
   const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
   assert.ok(webAppSrc.includes('const groupedAllCount = groupPapersByTopic(visibleBase).length;'));
 });
+
+test('Phase 33: 42758310 abstractJa Pinteraction & safety direction, 42769785/43172606/41979041/42726055 abstractJa quality', () => {
+  // 1. 42758310 abstractJa: Pinteraction & safety event increase direction (no reversal, no ピンタリング)
+  const p4275 = getPaperOrFail('42758310');
+  assert.ok((p4275.abstractJa || '').includes('交互作用P=0.23'));
+  assert.ok((p4275.abstractJa || '').includes('交互作用P=0.055'));
+  assert.ok((p4275.abstractJa || '').includes('安全性イベントが増加する傾向'));
+  assert.equal(/ピンタリング|より安全な結果が得られるというシグナル/.test(p4275.abstractJa || ''), false);
+  assert.equal(isAbstractJaValid(p4275.abstractJa, p4275.abstract), true);
+
+  // 2. 42769785, 43172606, 41979041, 42726055 abstractJa defects resolved & numeric consistency preserved
+  const p4276 = getPaperOrFail('42769785');
+  assert.equal(/繰り返しの少ない\s*RoA\s*サイト。/.test(p4276.abstractJa || ''), false);
+  assert.equal(isAbstractJaValid(p4276.abstractJa, p4276.abstract), true);
+
+  const p4317 = getPaperOrFail('43172606');
+  assert.ok((p4317.abstractJa || '').includes('PPM植込み'));
+  assert.equal(isAbstractJaValid(p4317.abstractJa, p4317.abstract), true);
+
+  const p4197 = getPaperOrFail('41979041');
+  assert.ok((p4197.abstractJa || '').includes('【方法】'));
+  assert.equal(/超音波ガイド下下腿静脈穿刺/.test(p4197.abstractJa || ''), false);
+  assert.equal(isAbstractJaValid(p4197.abstractJa, p4197.abstract), true);
+
+  const p4272 = getPaperOrFail('42726055');
+  assert.equal(/対象とした。含まれています。|運動が集中する/.test(p4272.abstractJa || ''), false);
+  assert.equal(isAbstractJaValid(p4272.abstractJa, p4272.abstract), true);
+
+  // 3. Dataset-wide 0 remaining for ピンタリング & PPM/ペースメーカ移植
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/ピンタリング|(?:PPM|ペースメーカ[ー]?)[ \u3000]*移植|超音波ガイド下下腿静脈穿刺/.test(all), false, `Phase 33 defect remains in PMID ${p.pmid}`);
+  }
+});
