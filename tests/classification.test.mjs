@@ -1258,3 +1258,30 @@ test('Phase 33: 42758310 abstractJa Pinteraction & safety direction, 42769785/43
     assert.equal(/ピンタリング|(?:PPM|ペースメーカ[ー]?)[ \u3000]*移植|超音波ガイド下下腿静脈穿刺/.test(all), false, `Phase 33 defect remains in PMID ${p.pmid}`);
   }
 });
+
+test('Phase 34: device 移植->植込み unification (preserving organ transplant), 43055716 生じ得る, ?paper=42696969 deep link', () => {
+  // 1. Device implantation terms converted while preserving 心臓移植
+  assert.equal(
+    cleanSummaryArtifacts('心臓移植後に永久ペースメーカ(PPM)移植、ICD移植、CRT-D移植後、Micra移植、ILRを移植され、安定した移植率を示した。'),
+    '心臓移植後に永久ペースメーカ(PPM)植込み、ICD植込み、CRT-D植込み後、Micra植込み、ILRを植込まれ、安定した植込み率を示した。'
+  );
+  const p4215 = getPaperOrFail('42158977');
+  assert.ok((p4215.abstractJa || '').includes('心臓移植'));
+  assert.ok((p4215.abstractJa || '').includes('安定した植込み率'));
+  assert.equal(/安定した移植率|1か月以内に移植されました/.test(p4215.abstractJa || ''), false);
+
+  // 2. 43055716 生じ得る & dataset-wide 0 remaining for 得り and explicit device 移植
+  const p4305 = getPaperOrFail('43055716');
+  assert.ok((p4305.summaryJa || '').includes('伝導が生じ得る'));
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】解析した。\n【結果】伝導が生じ得り、差を認めた（P=0.01）。\n【結論】重要である。'), false);
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/得り(?=[。、.,\s\n]|$)/.test(all), false, `得り typo remains in PMID ${p.pmid}`);
+    assert.equal(/(?:ICD|S-ICD|EV-ICD|CRT-D|CRT-P|CIED|ILR|ICM|LAAO|LAAC|Micra|Aveir|ペースメーカ[ー]?[（(]PPM[）)]|左心室補助装置の)[ \u3000]*移植/.test(all), false, `Device 移植 remains in PMID ${p.pmid}`);
+  }
+
+  // 3. ULYSSES duplicate PMID ?paper=42696969 resolves to 41979041
+  const resolved = findPaperByUrlParam(papersData.papers, '42696969');
+  assert.ok(resolved, '?paper=42696969 must resolve to ULYSSES paper');
+  assert.equal(String(resolved.pmid), '41979041');
+});

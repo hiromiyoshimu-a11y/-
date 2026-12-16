@@ -1,19 +1,26 @@
 import { normalizeDoi } from './doiUtils.js';
 import { hasPaperAbstract } from './nonArticleFilter.js';
 
+// 重複統合された旧PMIDから現行代表PMIDへのエイリアス対応表
+const DUPLICATE_PMID_ALIASES = {
+  '42696969': '41979041' // ULYSSES trial duplicate PMID
+};
+
 /**
  * URLパラメータ (?paper=PMID または ?paper=doi_...) から該当論文を検索する
- * Crossref先行公開時に付与された旧 doi_... リンクでも、後からPMIDが付与された論文をDOI照合で復元する。
+ * Crossref先行公開時に付与された旧 doi_... リンクや重複統合された旧PMIDでも復元する。
  */
 export function findPaperByUrlParam(papers = [], param = '') {
   const raw = String(param || '').trim();
   if (!raw || !Array.isArray(papers)) return null;
+  const resolvedRaw = DUPLICATE_PMID_ALIASES[raw] || raw;
 
-  const cleanParamDoi = normalizeDoi(raw).toLowerCase();
-  const doiSuffix = raw.toLowerCase().startsWith('doi_') ? raw.slice(4).toLowerCase() : '';
+  const cleanParamDoi = normalizeDoi(resolvedRaw).toLowerCase();
+  const doiSuffix = resolvedRaw.toLowerCase().startsWith('doi_') ? resolvedRaw.slice(4).toLowerCase() : '';
 
   return papers.find((p) => {
-    if (String(p?.pmid || '') === raw) return true;
+    if (String(p?.pmid || '') === raw || String(p?.pmid || '') === resolvedRaw) return true;
+    if (Array.isArray(p?.aliasPmids) && p.aliasPmids.map(String).includes(raw)) return true;
     const pDoi = normalizeDoi(p?.doi).toLowerCase();
     if (!pDoi) return false;
     if (cleanParamDoi && pDoi === cleanParamDoi) return true;
