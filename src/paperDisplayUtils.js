@@ -240,6 +240,18 @@ export function getGroupNewStatus(repPaper, relatedPapers = [], referenceNowMs =
 }
 
 /**
+ * 新着フィルタのグループ対応判定：
+ * 自身の掲載日が直近 days 日以内、または同一グループの関連論文に新着がある場合に true を返す
+ */
+export function matchesNewFilterForPaper(paper, groupSiblings = [], referenceNowMs = Date.now(), days = 7) {
+  if (isNewPaperWithinDays(paper, referenceNowMs, days)) return true;
+  if (Array.isArray(groupSiblings) && groupSiblings.some(s => isNewPaperWithinDays(s, referenceNowMs, days))) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * 研究デザイン（エビデンスレベル）のカード・モーダル・フィルタ統一メタ情報を返す
  * 分類が不明な論文は推測せず「分類不明」を返す。
  */

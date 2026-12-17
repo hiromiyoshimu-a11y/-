@@ -5,8 +5,8 @@ import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevanc
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, getEvidenceLevelMeta, matchesDesignFilter } from '../src/paperDisplayUtils.js';
-import { ENCRYPTED_PREFIX, encryptSyncPayload, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones } from '../src/syncCryptoUtils.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter } from '../src/paperDisplayUtils.js';
+import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, deriveSyncChannelId, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -1768,6 +1768,67 @@ test('Phase 44: AES-GCM sync crypto round-trip & legacy migration, CRDT tombston
   assert.ok(htmlSrc.includes('id="new7dToggleBtn"'));
   assert.ok(htmlSrc.includes('id="syncErrorBanner"'));
   assert.ok(htmlSrc.includes('value="meta"'));
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 45: sync channel-ID separation, enc_v2 random salt & v1/plain migration, group-aware new filter, modal design non-duplication', async () => {
+  const code = 'EP7K4M9X2R';
+
+  // 1. Channel-ID separation: derived hash does NOT contain syncCode and is deterministic
+  const ch1 = await deriveSyncChannelId(code);
+  const ch2 = await deriveSyncChannelId(code.toLowerCase());
+  const chOther = await deriveSyncChannelId('EP99999999');
+  assert.equal(ch1, ch2);
+  assert.notEqual(ch1, chOther);
+  assert.match(ch1, /^[0-9a-f]{24}$/);
+  assert.equal(ch1.toUpperCase().includes('EP7K4M9X2R'), false);
+
+  // 2. enc_v2 random salt: two encryptions of identical payload differ, both decrypt, wrong key fails
+  const payload = { v: 2, r: ['42041224'], b: ['42669133'], ts: 2000 };
+  const encA = await encryptSyncPayload(payload, code);
+  const encB = await encryptSyncPayload(payload, code);
+  assert.ok(encA.startsWith(ENCRYPTED_PREFIX_V2));
+  assert.ok(encB.startsWith(ENCRYPTED_PREFIX_V2));
+  assert.notEqual(encA, encB, 'Random salt + IV must produce distinct ciphertexts');
+  assert.deepEqual(await decryptSyncPayload(encA, code), payload);
+  assert.deepEqual(await decryptSyncPayload(encB, code), payload);
+  const decV2 = await decodeSyncPayload(encA, code);
+  assert.equal(decV2.wasLegacy, false);
+  assert.equal(decV2.format, 'enc_v2');
+  await assert.rejects(() => decryptSyncPayload(encA, 'EPWRONG999'));
+
+  // 3. Backward compatibility: enc_v1 & legacy plaintext decode with wasLegacy=true
+  const encV1 = await encryptSyncPayloadV1(payload, code);
+  assert.ok(encV1.startsWith(ENCRYPTED_PREFIX_V1));
+  const decV1 = await decodeSyncPayload(encV1, code);
+  assert.equal(decV1.wasLegacy, true);
+  assert.equal(decV1.format, 'enc_v1');
+  assert.deepEqual(decV1.data, payload);
+
+  // 4. Push sends ONLY to hashed v2 endpoints (never legacy ep_${code})
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  const pushFn = webAppSrc.slice(webAppSrc.indexOf('async function pushUserStateToCloud'), webAppSrc.indexOf('async function fetchFromChannelEndpoints'));
+  assert.ok(pushFn.includes('ep2_${channelId}'));
+  assert.ok(pushFn.includes('ep_pfa_s2_${channelId}'));
+  assert.equal(pushFn.includes('ep_${code}'), false, 'pushUserStateToCloud must never write to legacy ep_${code}');
+  assert.equal(pushFn.includes('ep_pfa_sync_${code}'), false, 'pushUserStateToCloud must never write to legacy ntfy topic');
+  assert.ok(webAppSrc.includes('ep_sync_migrated_v2_${code}'));
+
+  // 5. Group-aware new filter boundary
+  const refMs = Date.UTC(2026, 11, 17, 12, 0, 0);
+  const oldRep = { pmid: '100', pubDate: '2026-Nov-01' };
+  const newRel = { pmid: '101', pubDate: '2026-Dec-10' }; // exact 7-day boundary
+  const oldRel = { pmid: '102', pubDate: '2026-Dec-09' }; // 8 days -> not new
+  assert.equal(matchesNewFilterForPaper(oldRep, [newRel], refMs, 7), true);
+  assert.equal(matchesNewFilterForPaper(oldRep, [oldRel], refMs, 7), false);
+  assert.equal(matchesNewFilterForPaper(newRel, [], refMs, 7), true);
+  assert.ok(webAppSrc.includes('matchesNewFilterForPaper(paper, allGroupsMap.get(pmidStr) || [], nowMs, 7)'));
+
+  // 6. Detail modal design display has NO duplicate label + detailLabel
+  assert.equal(webAppSrc.includes('getEvidenceLevelMeta(paper).label)}</span>${escapeHtml(getEvidenceLevelMeta(paper).detailLabel)'), false);
+  assert.ok(webAppSrc.includes('<span class="design-badge ${getEvidenceLevelMeta(paper).badgeClass}">${escapeHtml(getEvidenceLevelMeta(paper).detailLabel)}</span>'));
+
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

@@ -1,13 +1,18 @@
 // ====================================================
-// 🔐 端末同期の暗号化（PBKDF2 + AES-GCM）および
-//    項目単位マージ（LWW-Element-Set + Tombstone）ユーティリティ
+// 🔐 端末同期の暗号化（PBKDF2 ランダムsalt + AES-GCM / enc_v2）
+//    識別子と鍵材料の分離（SHA-256 チャネルID導出）
+//    および項目単位マージ（LWW-Element-Set + Tombstone）ユーティリティ
 // ====================================================
 
-export const ENCRYPTED_PREFIX = 'enc_v1:';
+export const ENCRYPTED_PREFIX_V1 = 'enc_v1:';
+export const ENCRYPTED_PREFIX_V2 = 'enc_v2:';
+export const ENCRYPTED_PREFIX = ENCRYPTED_PREFIX_V2;
 export const DEFAULT_TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90日
 export const DEFAULT_MAX_TOMBSTONES = 500;
 const PBKDF2_ITERATIONS = 100000;
-const SALT_DOMAIN = 'ep-pfa-papers-sync-v1:';
+const SALT_DOMAIN_V1 = 'ep-pfa-papers-sync-v1:';
+const KEY_DOMAIN_V2 = 'ep-pfa-papers-enc-v2:';
+const CHANNEL_DOMAIN_V2 = 'ep-pfa-papers-channel-v2:';
 
 function getCryptoSubtle() {
   const c = globalThis.crypto;
@@ -36,6 +41,14 @@ function base64UrlToBytes(b64u) {
   return out;
 }
 
+function bytesToHex(bytes) {
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
 export function utf8ToBase64Url(str) {
   const bytes = new TextEncoder().encode(String(str || ''));
   return bytesToBase64Url(bytes);
@@ -47,7 +60,58 @@ export function base64UrlToUtf8(b64u) {
 }
 
 /**
- * 同期コード（EP＋8文字）から PBKDF2-SHA256 により AES-GCM 256bit 鍵を導出する
+ * 同期コード（EP＋8文字）から URL・トピック用のハッシュ識別子（24文字 hex）を導出する
+ * 中継サーバ（keyvalue / ntfy.sh）に同期コード自体を渡さず、鍵導出材料と識別子を分離する。
+ */
+export async function deriveSyncChannelId(syncCode) {
+  const normalized = String(syncCode || '').trim().toUpperCase();
+  if (!normalized || normalized.length < 6) {
+    throw new Error('無効な同期コードです');
+  }
+  const c = getCryptoSubtle();
+  const digest = await c.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`${CHANNEL_DOMAIN_V2}${normalized}`)
+  );
+  return bytesToHex(new Uint8Array(digest)).slice(0, 24);
+}
+
+/**
+ * v2 鍵導出：ドメイン分離された鍵材料 + 16バイトランダムsalt から PBKDF2-SHA256 で AES-GCM 256bit 鍵を導出
+ */
+export async function deriveSyncKeyV2(syncCode, saltBytes) {
+  const normalized = String(syncCode || '').trim().toUpperCase();
+  if (!normalized || normalized.length < 6) {
+    throw new Error('無効な同期コードです');
+  }
+  if (!(saltBytes instanceof Uint8Array) || saltBytes.length < 16) {
+    throw new Error('無効なsaltです');
+  }
+  const c = getCryptoSubtle();
+  const enc = new TextEncoder();
+  const keyMaterial = await c.subtle.importKey(
+    'raw',
+    enc.encode(`${KEY_DOMAIN_V2}${normalized}`),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveKey']
+  );
+  return c.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: saltBytes,
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+/**
+ * v1 鍵導出（旧 enc_v1 復号互換用）：決定的salt による PBKDF2-SHA256
  */
 export async function deriveSyncKey(syncCode) {
   const normalized = String(syncCode || '').trim().toUpperCase();
@@ -63,7 +127,7 @@ export async function deriveSyncKey(syncCode) {
     false,
     ['deriveKey']
   );
-  const salt = enc.encode(`${SALT_DOMAIN}${normalized}`);
+  const salt = enc.encode(`${SALT_DOMAIN_V1}${normalized}`);
   return c.subtle.deriveKey(
     {
       name: 'PBKDF2',
@@ -79,9 +143,28 @@ export async function deriveSyncKey(syncCode) {
 }
 
 /**
- * ペイロードオブジェクトを AES-GCM で暗号化し `enc_v1:<base64url>` 文字列を返す
+ * ペイロードオブジェクトをランダム16バイトsalt + ランダム12バイトIVの AES-GCM で暗号化し
+ * `enc_v2:<base64url(salt16 || iv12 || ciphertext)>` を返す
  */
 export async function encryptSyncPayload(payloadObj, syncCode) {
+  const c = getCryptoSubtle();
+  const salt = c.getRandomValues(new Uint8Array(16));
+  const iv = c.getRandomValues(new Uint8Array(12));
+  const key = await deriveSyncKeyV2(syncCode, salt);
+  const plaintext = new TextEncoder().encode(JSON.stringify(payloadObj));
+  const cipherBuf = await c.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+  const cipherBytes = new Uint8Array(cipherBuf);
+  const combined = new Uint8Array(salt.length + iv.length + cipherBytes.length);
+  combined.set(salt, 0);
+  combined.set(iv, salt.length);
+  combined.set(cipherBytes, salt.length + iv.length);
+  return `${ENCRYPTED_PREFIX_V2}${bytesToBase64Url(combined)}`;
+}
+
+/**
+ * 旧 enc_v1 形式暗号化（後方互換テスト用）
+ */
+export async function encryptSyncPayloadV1(payloadObj, syncCode) {
   const c = getCryptoSubtle();
   const key = await deriveSyncKey(syncCode);
   const iv = c.getRandomValues(new Uint8Array(12));
@@ -91,34 +174,49 @@ export async function encryptSyncPayload(payloadObj, syncCode) {
   const combined = new Uint8Array(iv.length + cipherBytes.length);
   combined.set(iv, 0);
   combined.set(cipherBytes, iv.length);
-  return `${ENCRYPTED_PREFIX}${bytesToBase64Url(combined)}`;
+  return `${ENCRYPTED_PREFIX_V1}${bytesToBase64Url(combined)}`;
 }
 
 /**
- * `enc_v1:` 形式の暗号文を復号してオブジェクトを返す（改ざん・鍵不一致時は例外送出）
+ * `enc_v2:` または `enc_v1:` 形式の暗号文を復号してオブジェクトを返す（改ざん・鍵不一致時は例外送出）
  */
 export async function decryptSyncPayload(rawStr, syncCode) {
   const s = String(rawStr || '').replace(/^"+|"+$/g, '').trim();
-  if (!s.startsWith(ENCRYPTED_PREFIX)) {
-    throw new Error('暗号化ペイロード形式ではありません');
-  }
   const c = getCryptoSubtle();
-  const key = await deriveSyncKey(syncCode);
-  const combined = base64UrlToBytes(s.slice(ENCRYPTED_PREFIX.length));
-  if (combined.length < 13) {
-    throw new Error('暗号化ペイロードが破損しています');
+
+  if (s.startsWith(ENCRYPTED_PREFIX_V2)) {
+    const combined = base64UrlToBytes(s.slice(ENCRYPTED_PREFIX_V2.length));
+    if (combined.length < 29) {
+      throw new Error('暗号化ペイロード(v2)が破損しています');
+    }
+    const salt = combined.slice(0, 16);
+    const iv = combined.slice(16, 28);
+    const ciphertext = combined.slice(28);
+    const key = await deriveSyncKeyV2(syncCode, salt);
+    const plainBuf = await c.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+    return JSON.parse(new TextDecoder().decode(plainBuf));
   }
-  const iv = combined.slice(0, 12);
-  const ciphertext = combined.slice(12);
-  const plainBuf = await c.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
-  const jsonStr = new TextDecoder().decode(plainBuf);
-  return JSON.parse(jsonStr);
+
+  if (s.startsWith(ENCRYPTED_PREFIX_V1)) {
+    const combined = base64UrlToBytes(s.slice(ENCRYPTED_PREFIX_V1.length));
+    if (combined.length < 13) {
+      throw new Error('暗号化ペイロード(v1)が破損しています');
+    }
+    const iv = combined.slice(0, 12);
+    const ciphertext = combined.slice(12);
+    const key = await deriveSyncKey(syncCode);
+    const plainBuf = await c.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+    return JSON.parse(new TextDecoder().decode(plainBuf));
+  }
+
+  throw new Error('暗号化ペイロード形式ではありません');
 }
 
 /**
  * クラウドから取得した生文字列を復号・デコードする
- * - `enc_v1:` 形式 → AES-GCM 復号（失敗時は例外送出し、ローカル状態を保護）
- * - 旧平文形式（Base64Url または生JSON）→ 後方互換として読み取り、`wasLegacy: true` を返す
+ * - `enc_v2:` → ランダムsalt AES-GCM 復号（wasLegacy: false）
+ * - `enc_v1:` → 旧決定的salt AES-GCM 復号（wasLegacy: true、enc_v2 へ自動移行対象）
+ * - 旧平文形式（Base64Url または生JSON）→ 後方互換読み取り（wasLegacy: true）
  */
 export async function decodeSyncPayload(rawStr, syncCode) {
   const cleaned = String(rawStr || '').trim();
@@ -126,19 +224,22 @@ export async function decodeSyncPayload(rawStr, syncCode) {
     return null;
   }
   const unquoted = cleaned.replace(/^"+|"+$/g, '').trim();
-  if (unquoted.startsWith(ENCRYPTED_PREFIX)) {
+  if (unquoted.startsWith(ENCRYPTED_PREFIX_V2)) {
     const data = await decryptSyncPayload(unquoted, syncCode);
-    return { data, wasLegacy: false };
+    return { data, wasLegacy: false, format: 'enc_v2' };
   }
-  // 旧形式（ntfy.sh 生JSON または keyvalue Base64Url）
+  if (unquoted.startsWith(ENCRYPTED_PREFIX_V1)) {
+    const data = await decryptSyncPayload(unquoted, syncCode);
+    return { data, wasLegacy: true, format: 'enc_v1' };
+  }
   try {
     if (cleaned.startsWith('{')) {
       const data = JSON.parse(cleaned);
-      return { data, wasLegacy: true };
+      return { data, wasLegacy: true, format: 'legacy_plain' };
     }
     const jsonStr = base64UrlToUtf8(unquoted);
     const data = JSON.parse(jsonStr);
-    return { data, wasLegacy: true };
+    return { data, wasLegacy: true, format: 'legacy_plain' };
   } catch (err) {
     throw new Error(`同期データの復号・解析に失敗しました: ${err?.message || err}`);
   }
@@ -207,7 +308,6 @@ export function pruneTombstones(
     }
   }
 
-  // 上限超過時は新しい削除記録を優先保持
   delEntries.sort((a, b) => b[1].ts - a[1].ts);
   for (const [id, entry] of delEntries.slice(0, maxTombstones)) {
     kept[id] = entry;
@@ -237,7 +337,6 @@ export function mergeItemMaps(localMap, remoteMap, opts = {}) {
     } else if (r.ts > l.ts) {
       merged[key] = { ...r };
     } else {
-      // 同一タイムスタンプ時は add 優先（データ消失防止）
       merged[key] = { state: (l.state === 'add' || r.state === 'add') ? 'add' : 'del', ts: l.ts };
     }
   }
@@ -256,8 +355,6 @@ export function extractActiveIds(itemMap) {
 
 /**
  * ローカル状態とクラウドペイロードを統合する（通常同期・mergeMode 共通ロジック）
- * - 既読・ブックマーク: 項目単位 CRDT（追加和集合 + tombstone LWW）
- * - 設定・お気に入り誌: タイムスタンプ後勝ち
  */
 export function mergeSyncStates(localState, remotePayload, opts = {}) {
   const now = opts.now ?? Date.now();
@@ -283,7 +380,6 @@ export function mergeSyncStates(localState, remotePayload, opts = {}) {
   const read = extractActiveIds(readMap);
   const bookmarks = extractActiveIds(bookmarkMap);
 
-  // 設定・お気に入り誌はタイムスタンプ後勝ち
   const useRemotePrefs = remoteTs > localTs;
   const settings = useRemotePrefs && remotePayload?.settings
     ? { ...(localState?.settings || {}), ...remotePayload.settings }

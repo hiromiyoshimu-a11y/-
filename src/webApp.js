@@ -7,8 +7,8 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
-import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, getEvidenceLevelMeta, matchesDesignFilter } from './paperDisplayUtils.js';
-import { encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload } from './syncCryptoUtils.js';
+import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter } from './paperDisplayUtils.js';
+import { deriveSyncChannelId, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload } from './syncCryptoUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -360,7 +360,9 @@ async function pushUserStateToCloud(code = getSyncCode()) {
   });
 
   let encrypted;
+  let channelId;
   try {
+    channelId = await deriveSyncChannelId(code);
     encrypted = await encryptSyncPayload(payload, code);
   } catch (encErr) {
     console.error('[Device Sync] Encryption failed:', encErr);
@@ -372,17 +374,19 @@ async function pushUserStateToCloud(code = getSyncCode()) {
   updateSyncStatusUI('☁️ 暗号化してクラウドへ保存中...');
 
   try {
+    // 識別子分離：同期コード自体をURL・トピックに含めず、SHA-256導出チャネルIDのみを使用（旧識別子へは送信しない）
     await Promise.any([
-      fetch(`https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${KV_APP_KEY}/ep_${code}/${encrypted}`, {
+      fetch(`https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${KV_APP_KEY}/ep2_${channelId}/${encrypted}`, {
         method: 'POST'
       }),
-      fetch(`https://ntfy.sh/ep_pfa_sync_${code}`, {
+      fetch(`https://ntfy.sh/ep_pfa_s2_${channelId}`, {
         method: 'POST',
         body: encrypted
       })
     ]);
     localStorage.setItem('ep_last_sync_at', String(Date.now()));
-    updateSyncStatusUI('✅ クラウド同期完了（暗号化保存済み）');
+    try { localStorage.setItem(`ep_sync_migrated_v2_${code}`, '1'); } catch (_) {}
+    updateSyncStatusUI('✅ クラウド同期完了（暗号化・識別子分離済み）');
     return true;
   } catch (e) {
     console.warn('[Device Sync] Cloud push failed:', e);
@@ -392,20 +396,20 @@ async function pushUserStateToCloud(code = getSyncCode()) {
   }
 }
 
-async function fetchCloudPayloads(code) {
+async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChannel) {
   const results = [];
   let decryptError = null;
   let networkFailedCount = 0;
 
   const p1 = (async () => {
     try {
-      const res = await fetch(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${KV_APP_KEY}/ep_${code}?_=${Date.now()}`);
+      const res = await fetch(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${KV_APP_KEY}/${kvKey}?_=${Date.now()}`);
       if (res.ok) {
         const raw = (await res.text()).replace(/^"+|"+$/g, '').trim();
         if (raw && raw !== 'null') {
           const decoded = await decodeSyncPayload(raw, code);
           if (decoded?.data && (Array.isArray(decoded.data.b) || decoded.data.bm)) {
-            results.push(decoded);
+            results.push({ ...decoded, fromLegacyChannel });
           }
         }
       } else {
@@ -422,7 +426,7 @@ async function fetchCloudPayloads(code) {
 
   const p2 = (async () => {
     try {
-      const res = await fetch(`https://ntfy.sh/ep_pfa_sync_${code}/json?poll=1&since=24h&_=${Date.now()}`);
+      const res = await fetch(`https://ntfy.sh/${ntfyTopic}/json?poll=1&since=24h&_=${Date.now()}`);
       if (res.ok) {
         const lines = (await res.text()).trim().split('\n').filter(Boolean);
         for (let i = lines.length - 1; i >= 0; i--) {
@@ -431,7 +435,7 @@ async function fetchCloudPayloads(code) {
             if (evt && evt.message) {
               const decoded = await decodeSyncPayload(evt.message, code);
               if (decoded?.data && (Array.isArray(decoded.data.b) || decoded.data.bm)) {
-                results.push(decoded);
+                results.push({ ...decoded, fromLegacyChannel });
                 break;
               }
             }
@@ -450,6 +454,25 @@ async function fetchCloudPayloads(code) {
   })();
 
   await Promise.allSettled([p1, p2]);
+  return { results, decryptError, networkFailedCount };
+}
+
+async function fetchCloudPayloads(code) {
+  const channelId = await deriveSyncChannelId(code);
+  const v2 = await fetchFromChannelEndpoints(`ep2_${channelId}`, `ep_pfa_s2_${channelId}`, code, false);
+  let results = [...v2.results];
+  let decryptError = v2.decryptError;
+  let networkFailedCount = v2.networkFailedCount;
+
+  // 新識別子にデータがなく、まだ移行完了していない既存利用者のみ旧識別子から読み取って移行する
+  const alreadyMigrated = localStorage.getItem(`ep_sync_migrated_v2_${code}`) === '1';
+  if (results.length === 0 && !decryptError && !alreadyMigrated) {
+    const legacy = await fetchFromChannelEndpoints(`ep_${code}`, `ep_pfa_sync_${code}`, code, true);
+    results = [...legacy.results];
+    if (!decryptError && legacy.decryptError) decryptError = legacy.decryptError;
+    networkFailedCount = Math.min(networkFailedCount, legacy.networkFailedCount);
+  }
+
   if (results.length === 0) {
     if (decryptError) {
       throw new Error('同期データの復号に失敗しました（コード不一致またはデータ破損）');
@@ -494,7 +517,7 @@ async function pullUserStateFromCloud(code = getSyncCode(), mergeMode = false, s
     return;
   }
 
-  const { data: cloudData, wasLegacy } = fetched;
+  const { data: cloudData, wasLegacy, fromLegacyChannel } = fetched;
   const prefs = getLocalSyncPreferences();
   const prevReadKey = [...readPapers].sort().join(',');
   const prevBmKey = [...bookmarks].sort().join(',');
@@ -535,12 +558,13 @@ async function pullUserStateFromCloud(code = getSyncCode(), mergeMode = false, s
     renderPapers();
   }
 
-  // 旧平文形式からの自動暗号化移行・連携時・ローカル更新時は暗号化データを書き戻す
-  const needPush = mergeMode || wasLegacy || localTs > (cloudData.ts || 0) || stateChanged;
+  // 旧平文/v1形式・旧識別子からの自動移行・連携時・ローカル更新時は新識別子へenc_v2で書き戻す
+  const needPush = mergeMode || wasLegacy || fromLegacyChannel || localTs > (cloudData.ts || 0) || stateChanged;
   if (needPush) {
     await pushUserStateToCloud(code);
   } else {
     localStorage.setItem('ep_last_sync_at', String(Date.now()));
+    try { localStorage.setItem(`ep_sync_migrated_v2_${code}`, '1'); } catch (_) {}
     updateSyncStatusUI('✅ クラウドと最新状態で同期済み');
   }
 
@@ -2549,6 +2573,19 @@ function renderPapers() {
   const showAllTabBtn = document.getElementById('showAllTabBtn');
   if (showAllTabBtn) showAllTabBtn.textContent = `📋 全件表示 (${visibleBase.length})`;
 
+  // 全論文の集約グループから各PMIDの兄弟論文マップを先に構築（新着フィルタのグループ対応・要約フォールバック共通利用）
+  const allGroupsMap = new Map();
+  for (const g of groupPapersByTopic(allPapers)) {
+    const members = [g.rep, ...g.related];
+    if (members.length > 1) {
+      for (const m of members) {
+        allGroupsMap.set(String(m.pmid), members.filter(x => String(x.pmid) !== String(m.pmid)));
+      }
+    }
+  }
+  currentAllGroupsMap = allGroupsMap;
+
+  const nowMs = Date.now();
   let filtered = allPapers.filter(paper => {
     const pmidStr = String(paper.pmid);
     const isRead = readPapers.includes(pmidStr);
@@ -2591,9 +2628,8 @@ function renderPapers() {
       return false;
     }
 
-    const nowMs = Date.now();
-    const isNew7d = isNewPaperWithinDays(paper, nowMs, 7);
-    if ((currentFilterTab === 'new' || newOnlyFilter) && !isNew7d) return false;
+    const isNewGroup = matchesNewFilterForPaper(paper, allGroupsMap.get(pmidStr) || [], nowMs, 7);
+    if ((currentFilterTab === 'new' || newOnlyFilter) && !isNewGroup) return false;
     if (['rct', 'meta', 'prospective', 'case'].includes(currentFilterTab) && !matchesDesignFilter(paper, currentFilterTab)) return false;
     if (currentFilterTab === 'bookmarks' && !isBookmarked) return false;
 
@@ -2663,18 +2699,6 @@ function renderPapers() {
     `;
     return;
   }
-
-  // 全論文の集約グループから各PMIDの兄弟論文マップを構築（検索・RCT等のフラット表示でもグループ要約フォールバックを効かせる）
-  const allGroupsMap = new Map();
-  for (const g of groupPapersByTopic(allPapers)) {
-    const members = [g.rep, ...g.related];
-    if (members.length > 1) {
-      for (const m of members) {
-        allGroupsMap.set(String(m.pmid), members.filter(x => String(x.pmid) !== String(m.pmid)));
-      }
-    }
-  }
-  currentAllGroupsMap = allGroupsMap;
 
   // 検索語がある場合は集約内論文も直接ヒット・表示させる。通常一覧では同一試験・同一テーマを集約表示
   const groupedItems = searchText
@@ -2952,7 +2976,7 @@ window.openDetail = function(pmid, options = {}) {
     <div class="detail-meta-list">
       <div class="meta-item"><span class="meta-label">掲載日</span><span class="meta-value">${formatPubDateJa(paper.pubDate)}</span></div>
       <div class="meta-item"><span class="meta-label">雑誌名・巻号</span><span class="meta-value">${escapeHtml(getJournalDisplayName(paper))} ${escapeHtml(paper.volumeIssuePage || '')}</span></div>
-      <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value"><span class="design-badge ${getEvidenceLevelMeta(paper).badgeClass}" style="margin-right:6px;">${escapeHtml(getEvidenceLevelMeta(paper).label)}</span>${escapeHtml(getEvidenceLevelMeta(paper).detailLabel)} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'}${(() => {
+      <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value"><span class="design-badge ${getEvidenceLevelMeta(paper).badgeClass}">${escapeHtml(getEvidenceLevelMeta(paper).detailLabel)}</span> (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'}${(() => {
         const b = String(paper.sampleSizeBasis || '');
         let label = '';
         if (b.startsWith('analyzed:')) {
