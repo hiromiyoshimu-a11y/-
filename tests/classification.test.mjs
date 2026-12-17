@@ -5,7 +5,7 @@ import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevanc
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter } from '../src/paperDisplayUtils.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState } from '../src/paperDisplayUtils.js';
 import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, deriveSyncChannelId, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
@@ -1490,6 +1490,7 @@ test('Phase 40: 42024564 N=12 & 発作時心静止, 41139402 N=510 / 42786895 N=
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
 
+
 test('Phase 41: 42041224 N=310, 42535991 N=94, 43036901 洞調律, 42801690 アブレーション後, 切除 surgical preservation, 42495738/43127684/42982386/42024564/42369784', () => {
   // 1. Sample size fixes: 42041224 (N=310, not 20 adverse events), 42535991 (N=94, not 30 per-group), 42038685 (N=10)
   const p4204 = getPaperOrFail('42041224');
@@ -1614,6 +1615,7 @@ test('Phase 42: CATAPULT-TOF ファロー四徴症修復後, 43183243 短縮型,
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
 
+
 test('Phase 43: mid-sentence polite titleJa (42488160/42798728), full-width colon, 42501256, 42612891 Ca²⁺, 43072701, 42558049 峡部, 42789522 コホート', () => {
   // 1. Mid-sentence polite titleJa fixed & guard catches mid-sentence polite + half-width colon + detached superscript
   const p4248 = getPaperOrFail('42488160');
@@ -1662,6 +1664,7 @@ test('Phase 43: mid-sentence polite titleJa (42488160/42798728), full-width colo
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
+
 
 test('Phase 44: AES-GCM sync crypto round-trip & legacy migration, CRDT tombstone merge, 7-day new highlight, evidence level consistency', async () => {
   const code = 'EP7K4M9X2R';
@@ -1772,6 +1775,7 @@ test('Phase 44: AES-GCM sync crypto round-trip & legacy migration, CRDT tombston
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
 
+
 test('Phase 45: sync channel-ID separation, enc_v2 random salt & v1/plain migration, group-aware new filter, modal design non-duplication', async () => {
   const code = 'EP7K4M9X2R';
 
@@ -1829,6 +1833,53 @@ test('Phase 45: sync channel-ID separation, enc_v2 random salt & v1/plain migrat
   assert.equal(webAppSrc.includes('getEvidenceLevelMeta(paper).label)}</span>${escapeHtml(getEvidenceLevelMeta(paper).detailLabel)'), false);
   assert.ok(webAppSrc.includes('<span class="design-badge ${getEvidenceLevelMeta(paper).badgeClass}">${escapeHtml(getEvidenceLevelMeta(paper).detailLabel)}</span>'));
 
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 46: PC filter bar wrap (>=768px), mobile dynamic fade & scroll-end fade removal, focus scrollIntoView, toggle persistence', () => {
+  // 1. computeFilterBarScrollState across PC (1440/1280/1024/800) and mobile (390) widths
+  for (const vw of [1440, 1280, 1024, 800, 768]) {
+    const st = computeFilterBarScrollState({ scrollLeft: 0, clientWidth: Math.min(vw, 1016), scrollWidth: 1213, viewportWidth: vw });
+    assert.equal(st.isWrapped, true, `Width ${vw}px must wrap`);
+    assert.equal(st.hasScrollLeft, false);
+    assert.equal(st.hasScrollRight, false);
+  }
+
+  // Mobile 390px: start -> right fade ON; middle -> both ON; right end -> right fade OFF
+  const mobStart = computeFilterBarScrollState({ scrollLeft: 0, clientWidth: 358, scrollWidth: 1213, viewportWidth: 390 });
+  assert.equal(mobStart.isWrapped, false);
+  assert.equal(mobStart.hasScrollLeft, false);
+  assert.equal(mobStart.hasScrollRight, true);
+
+  const mobMid = computeFilterBarScrollState({ scrollLeft: 300, clientWidth: 358, scrollWidth: 1213, viewportWidth: 390 });
+  assert.equal(mobMid.hasScrollLeft, true);
+  assert.equal(mobMid.hasScrollRight, true);
+
+  const mobEnd = computeFilterBarScrollState({ scrollLeft: 855, clientWidth: 358, scrollWidth: 1213, viewportWidth: 390 });
+  assert.equal(mobEnd.hasScrollLeft, true);
+  assert.equal(mobEnd.hasScrollRight, false, 'Right fade must disappear when scrolled to end');
+
+  // 2. CSS rules: @media (min-width: 768px) wraps & disables mask-image; dynamic .has-scroll-right class used
+  const cssSrc = fs.readFileSync(new URL('../src/webApp.css', import.meta.url), 'utf8');
+  assert.ok(cssSrc.includes('@media (min-width: 768px)'));
+  assert.ok(cssSrc.includes('flex-wrap: wrap;'));
+  assert.ok(cssSrc.includes('mask-image: none !important;'));
+  assert.ok(cssSrc.includes('.domain-filter-bar.has-scroll-right'));
+  assert.ok(cssSrc.includes('.domain-pill-btn:focus-visible'));
+
+  // 3. JS wiring: dynamic scroll fade, focusin scrollIntoView, and toggle persistence unchanged
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.ok(webAppSrc.includes('computeFilterBarScrollState'));
+  assert.ok(webAppSrc.includes("domainFilterBar.addEventListener('focusin'"));
+  assert.ok(webAppSrc.includes('scrollIntoView'));
+  assert.ok(webAppSrc.includes('ep_paper_clinical_only'));
+  assert.ok(webAppSrc.includes('ep_paper_hide_crossref_no_abs'));
+
+  // 4. Filter counts unchanged & 42991385 intact
+  const htmlSrc = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(htmlSrc.includes('id="clinicalOnlyToggleBtn"'));
+  assert.ok(htmlSrc.includes('id="hideCrossrefNoAbsToggleBtn"'));
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

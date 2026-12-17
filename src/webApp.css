@@ -1942,10 +1942,24 @@ body.light-theme .ptr-indicator {
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  padding: 2px 24px 0 0;
+  padding: 2px 24px 2px 0;
   width: 100%;
-  -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+  scroll-behavior: smooth;
+}
+
+.domain-filter-bar.has-scroll-right {
+  -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+}
+
+.domain-filter-bar.has-scroll-left.has-scroll-right {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 6%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 6%, #000 88%, transparent 100%);
+}
+
+.domain-filter-bar.has-scroll-left:not(.has-scroll-right) {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 6%, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 6%, #000 100%);
 }
 
 .domain-filter-bar::-webkit-scrollbar {
@@ -1966,6 +1980,26 @@ body.light-theme .ptr-indicator {
   cursor: pointer;
   transition: all 0.15s ease;
   -webkit-tap-highlight-color: transparent;
+}
+
+.domain-pill-btn:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+/* PC・タブレット幅（768px以上）は折り返し表示で全チップを常時可視化 */
+@media (min-width: 768px) {
+  .domain-filter-bar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding: 2px 0 0 0;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+
+  .domain-pill-btn {
+    flex: 0 0 auto;
+  }
 }
 
 .domain-pill-btn.active {

@@ -303,3 +303,27 @@ export function matchesDesignFilter(paper, filterTab) {
   if (filterTab === 'case') return meta.filterKey === 'case';
   return true;
 }
+
+/**
+ * フィルタバー（#domainFilterBar）の折り返し状態と左右スクロールフェードの有無を算出する
+ * - 幅 768px 以上: 折り返し表示（フェードなし・全チップ可視）
+ * - 幅 767px 以下: 横スクロール維持、末尾到達で右端フェードを解除
+ */
+export function computeFilterBarScrollState({
+  scrollLeft = 0,
+  clientWidth = 0,
+  scrollWidth = 0,
+  viewportWidth = 1280,
+  wrapBreakpoint = 768
+} = {}) {
+  if (Number(viewportWidth) >= wrapBreakpoint) {
+    return { isWrapped: true, hasScrollLeft: false, hasScrollRight: false };
+  }
+  const maxScroll = Math.max(0, Number(scrollWidth) - Number(clientWidth));
+  const sl = Math.max(0, Number(scrollLeft));
+  return {
+    isWrapped: false,
+    hasScrollLeft: sl > 2,
+    hasScrollRight: maxScroll > 2 && sl < maxScroll - 2
+  };
+}

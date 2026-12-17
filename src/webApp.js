@@ -7,7 +7,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
-import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter } from './paperDisplayUtils.js';
+import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState } from './paperDisplayUtils.js';
 import { deriveSyncChannelId, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload } from './syncCryptoUtils.js';
 
 let allPapers = [];
@@ -791,6 +791,9 @@ function updateDomainChipCounts() {
       btn.textContent = `${labels[k]} (${counts[k] ?? 0})`;
     }
   });
+  if (typeof window._syncDomainBarScrollFade === 'function') {
+    window._syncDomainBarScrollFade();
+  }
 }
 
 /**
@@ -1526,6 +1529,29 @@ function setupEventListeners() {
         renderPapers();
       });
     }
+
+    // モバイル横スクロール時の動的フェード切替 & キーボードフォーカス時の自動スクロール
+    const syncDomainBarScrollFade = () => {
+      const st = computeFilterBarScrollState({
+        scrollLeft: domainFilterBar.scrollLeft,
+        clientWidth: domainFilterBar.clientWidth,
+        scrollWidth: domainFilterBar.scrollWidth,
+        viewportWidth: window.innerWidth
+      });
+      domainFilterBar.classList.toggle('has-scroll-left', st.hasScrollLeft);
+      domainFilterBar.classList.toggle('has-scroll-right', st.hasScrollRight);
+    };
+    window._syncDomainBarScrollFade = syncDomainBarScrollFade;
+    domainFilterBar.addEventListener('scroll', syncDomainBarScrollFade, { passive: true });
+    window.addEventListener('resize', syncDomainBarScrollFade, { passive: true });
+    domainFilterBar.addEventListener('focusin', (e) => {
+      const btn = e.target?.closest?.('.domain-pill-btn');
+      if (btn && typeof btn.scrollIntoView === 'function') {
+        btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      }
+      syncDomainBarScrollFade();
+    });
+    requestAnimationFrame(syncDomainBarScrollFade);
   }
 
   const newCountBadge = document.getElementById('newCountBadge');
