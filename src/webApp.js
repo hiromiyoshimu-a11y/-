@@ -8,7 +8,7 @@ import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
 import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState } from './paperDisplayUtils.js';
-import { deriveSyncChannelId, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload } from './syncCryptoUtils.js';
+import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState } from './syncCryptoUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -262,12 +262,7 @@ function initPullToRefresh() {
 const KV_APP_KEY = 'y3liigs4';
 
 function generateTenCharCode() {
-  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-  let result = 'EP';
-  for (let i = 0; i < 8; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
+  return generateSyncCode();
 }
 
 function getSyncCode() {
@@ -374,18 +369,18 @@ async function pushUserStateToCloud(code = getSyncCode()) {
   updateSyncStatusUI('☁️ 暗号化してクラウドへ保存中...');
 
   try {
-    // 識別子分離：同期コード自体をURL・トピックに含めず、SHA-256導出チャネルIDのみを使用（旧識別子へは送信しない）
+    // 識別子分離（v3 PBKDF2遅延導出）：同期コード自体をURL・トピックに含めず、旧識別子（ep_ / ep2_）へは送信しない
     await Promise.any([
-      fetch(`https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${KV_APP_KEY}/ep2_${channelId}/${encrypted}`, {
+      fetch(`https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${KV_APP_KEY}/ep3_${channelId}/${encrypted}`, {
         method: 'POST'
       }),
-      fetch(`https://ntfy.sh/ep_pfa_s2_${channelId}`, {
+      fetch(`https://ntfy.sh/ep_pfa_s3_${channelId}`, {
         method: 'POST',
         body: encrypted
       })
     ]);
     localStorage.setItem('ep_last_sync_at', String(Date.now()));
-    try { localStorage.setItem(`ep_sync_migrated_v2_${code}`, '1'); } catch (_) {}
+    try { localStorage.setItem(`ep_sync_migrated_v3_${code}`, '1'); } catch (_) {}
     updateSyncStatusUI('✅ クラウド同期完了（暗号化・識別子分離済み）');
     return true;
   } catch (e) {
@@ -458,19 +453,27 @@ async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChann
 }
 
 async function fetchCloudPayloads(code) {
-  const channelId = await deriveSyncChannelId(code);
-  const v2 = await fetchFromChannelEndpoints(`ep2_${channelId}`, `ep_pfa_s2_${channelId}`, code, false);
-  let results = [...v2.results];
-  let decryptError = v2.decryptError;
-  let networkFailedCount = v2.networkFailedCount;
+  const channelIdV3 = await deriveSyncChannelId(code);
+  const v3 = await fetchFromChannelEndpoints(`ep3_${channelIdV3}`, `ep_pfa_s3_${channelIdV3}`, code, false);
+  let results = [...v3.results];
+  let decryptError = v3.decryptError;
+  let networkFailedCount = v3.networkFailedCount;
 
-  // 新識別子にデータがなく、まだ移行完了していない既存利用者のみ旧識別子から読み取って移行する
-  const alreadyMigrated = localStorage.getItem(`ep_sync_migrated_v2_${code}`) === '1';
+  // 新識別子（v3）にデータがなく、まだ移行完了していない既存利用者のみ v2 → v1 の順で読み取って移行する
+  const alreadyMigrated = localStorage.getItem(`ep_sync_migrated_v3_${code}`) === '1';
   if (results.length === 0 && !decryptError && !alreadyMigrated) {
-    const legacy = await fetchFromChannelEndpoints(`ep_${code}`, `ep_pfa_sync_${code}`, code, true);
-    results = [...legacy.results];
-    if (!decryptError && legacy.decryptError) decryptError = legacy.decryptError;
-    networkFailedCount = Math.min(networkFailedCount, legacy.networkFailedCount);
+    const channelIdV2 = await deriveSyncChannelIdV2(code);
+    const v2 = await fetchFromChannelEndpoints(`ep2_${channelIdV2}`, `ep_pfa_s2_${channelIdV2}`, code, true);
+    results = [...v2.results];
+    if (!decryptError && v2.decryptError) decryptError = v2.decryptError;
+    networkFailedCount = Math.min(networkFailedCount, v2.networkFailedCount);
+
+    if (results.length === 0 && !decryptError) {
+      const legacy = await fetchFromChannelEndpoints(`ep_${code}`, `ep_pfa_sync_${code}`, code, true);
+      results = [...legacy.results];
+      if (!decryptError && legacy.decryptError) decryptError = legacy.decryptError;
+      networkFailedCount = Math.min(networkFailedCount, legacy.networkFailedCount);
+    }
   }
 
   if (results.length === 0) {
@@ -564,7 +567,7 @@ async function pullUserStateFromCloud(code = getSyncCode(), mergeMode = false, s
     await pushUserStateToCloud(code);
   } else {
     localStorage.setItem('ep_last_sync_at', String(Date.now()));
-    try { localStorage.setItem(`ep_sync_migrated_v2_${code}`, '1'); } catch (_) {}
+    try { localStorage.setItem(`ep_sync_migrated_v3_${code}`, '1'); } catch (_) {}
     updateSyncStatusUI('✅ クラウドと最新状態で同期済み');
   }
 
@@ -1908,15 +1911,32 @@ function setupEventListeners() {
   const regenSyncBtn = document.getElementById('regenerateSyncCodeBtn');
   if (regenSyncBtn) {
     regenSyncBtn.addEventListener('click', async () => {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let nextCode = '';
-      for (let i = 0; i < 10; i++) nextCode += chars.charAt(Math.floor(Math.random() * chars.length));
-      localStorage.setItem('ep_sync_code', nextCode);
+      const oldCode = getSyncCode();
+      const prefs = getLocalSyncPreferences();
+      const regen = buildRegeneratedSyncState({
+        oldCode,
+        localState: {
+          readMap: readItemMap,
+          bookmarkMap: bookmarkItemMap,
+          settings: prefs.settings,
+          favoriteJournals: prefs.favoriteJournals,
+          ts: Number(localStorage.getItem('ep_user_state_ts') || 0)
+        }
+      });
+      readItemMap = regen.readMap;
+      bookmarkItemMap = regen.bookmarkMap;
+      persistItemMaps();
+      updateSyncStatusUI('🔄 新コードを発行し、既読・ブックマーク・設定を引き継ぎ中...');
+      const pushed = await pushUserStateToCloud(regen.newCode);
+      if (!pushed) {
+        updateSyncStatusUI('⚠️ 新コードへの引き継ぎ送信に失敗したため旧コードを維持しました', true);
+        return;
+      }
+      localStorage.setItem('ep_sync_code', regen.newCode);
       const disp = document.getElementById('mySyncCodeDisplay');
-      if (disp) disp.textContent = nextCode;
-      updateSyncStatusUI('新コードを発行・同期中...');
-      await pushUserStateToCloud(nextCode);
-      showToast(`🔄 新しい同期コード (${nextCode}) を発行しました（旧コードは失効）`);
+      if (disp) disp.textContent = regen.newCode;
+      updateSyncStatusUI('✅ 新コードへ既読・ブックマーク・設定を引き継ぎ完了');
+      showToast(`🔄 新しい同期コード (${regen.newCode}) を発行し、既読・ブックマーク・設定を引き継ぎました（旧コードは失効）`);
     });
   }
 
@@ -1925,8 +1945,8 @@ function setupEventListeners() {
     applySyncCodeBtn.addEventListener('click', async () => {
       const inputEl = document.getElementById('inputSyncCode');
       const rawInput = (inputEl ? inputEl.value : '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (rawInput.length < 6 || rawInput.length > 14) {
-        showToast('⚠️ 10桁の英数字コードを入力してください');
+      if (!isValidSyncCode(rawInput)) {
+        showToast('⚠️ 有効な同期コード（14文字または旧10文字の英数字）を入力してください');
         return;
       }
       localStorage.setItem('ep_sync_code', rawInput);

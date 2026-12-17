@@ -6,7 +6,7 @@ import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroup
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState } from '../src/paperDisplayUtils.js';
-import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, deriveSyncChannelId, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones } from '../src/syncCryptoUtils.js';
+import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -1763,7 +1763,7 @@ test('Phase 44: AES-GCM sync crypto round-trip & legacy migration, CRDT tombston
   // 6. UI wiring & sync code format preservation
   const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
   const htmlSrc = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok(webAppSrc.includes("let result = 'EP';"), 'Sync code EP+8 format must be preserved');
+  assert.ok(webAppSrc.includes('generateSyncCode'), 'Sync code generator must use CSPRNG generateSyncCode');
   assert.ok(webAppSrc.includes('encryptSyncPayload'));
   assert.ok(webAppSrc.includes('mergeSyncStates'));
   assert.ok(webAppSrc.includes('getEvidenceLevelMeta'));
@@ -1810,14 +1810,15 @@ test('Phase 45: sync channel-ID separation, enc_v2 random salt & v1/plain migrat
   assert.equal(decV1.format, 'enc_v1');
   assert.deepEqual(decV1.data, payload);
 
-  // 4. Push sends ONLY to hashed v2 endpoints (never legacy ep_${code})
+  // 4. Push sends ONLY to hashed v3 endpoints (never legacy ep_${code} or ep2_)
   const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
   const pushFn = webAppSrc.slice(webAppSrc.indexOf('async function pushUserStateToCloud'), webAppSrc.indexOf('async function fetchFromChannelEndpoints'));
-  assert.ok(pushFn.includes('ep2_${channelId}'));
-  assert.ok(pushFn.includes('ep_pfa_s2_${channelId}'));
+  assert.ok(pushFn.includes('ep3_${channelId}'));
+  assert.ok(pushFn.includes('ep_pfa_s3_${channelId}'));
   assert.equal(pushFn.includes('ep_${code}'), false, 'pushUserStateToCloud must never write to legacy ep_${code}');
+  assert.equal(pushFn.includes('ep2_${channelId}'), false, 'pushUserStateToCloud must never write to legacy ep2_${channelId}');
   assert.equal(pushFn.includes('ep_pfa_sync_${code}'), false, 'pushUserStateToCloud must never write to legacy ntfy topic');
-  assert.ok(webAppSrc.includes('ep_sync_migrated_v2_${code}'));
+  assert.ok(webAppSrc.includes('ep_sync_migrated_v3_${code}'));
 
   // 5. Group-aware new filter boundary
   const refMs = Date.UTC(2026, 11, 17, 12, 0, 0);
@@ -1836,6 +1837,8 @@ test('Phase 45: sync channel-ID separation, enc_v2 random salt & v1/plain migrat
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
+
+
 
 test('Phase 46: PC filter bar wrap (>=768px), mobile dynamic fade & scroll-end fade removal, focus scrollIntoView, toggle persistence', () => {
   // 1. computeFilterBarScrollState across PC (1440/1280/1024/800) and mobile (390) widths
@@ -1880,6 +1883,75 @@ test('Phase 46: PC filter bar wrap (>=768px), mobile dynamic fade & scroll-end f
   const htmlSrc = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(htmlSrc.includes('id="clinicalOnlyToggleBtn"'));
   assert.ok(htmlSrc.includes('id="hideCrossrefNoAbsToggleBtn"'));
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 47: 60-bit CSPRNG sync code (EP+12) & 10-char compat, PBKDF2 channel ID v3, regeneration state preservation, 3-tier migration', async () => {
+  // 1. New code format: EP + 12 chars (14 chars = 60bit) from 32-char alphabet, CSPRNG (no Math.random)
+  const newCode1 = generateSyncCode();
+  const newCode2 = generateSyncCode();
+  assert.match(newCode1, /^EP[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}$/);
+  assert.equal(newCode1.length, 14);
+  assert.notEqual(newCode1, newCode2);
+  assert.equal(isValidSyncCode(newCode1), true);
+  assert.equal(isValidSyncCode('EP7K4M9X2R'), true, 'Legacy 10-char EP+8 code must remain valid');
+  assert.equal(isValidSyncCode('SHORT'), false);
+
+  const cryptoSrc = fs.readFileSync(new URL('../src/syncCryptoUtils.js', import.meta.url), 'utf8');
+  assert.equal(/Math\.random/.test(cryptoSrc), false, 'syncCryptoUtils must never use Math.random');
+  assert.ok(cryptoSrc.includes('c.getRandomValues'));
+
+  // 2. PBKDF2 channel ID v3 differs from single-SHA256 v2 and never exposes syncCode
+  const chV3a = await deriveSyncChannelIdV3(newCode1);
+  const chV3b = await deriveSyncChannelId(newCode1.toLowerCase());
+  const chV2 = await deriveSyncChannelIdV2(newCode1);
+  assert.equal(chV3a, chV3b);
+  assert.notEqual(chV3a, chV2, 'PBKDF2 v3 channel ID must differ from single-SHA256 v2');
+  assert.match(chV3a, /^[0-9a-f]{24}$/);
+  assert.equal(chV3a.toUpperCase().includes(newCode1), false);
+
+  // 3. Encryption round-trip with both new 14-char code and legacy 10-char code
+  const sample = { v: 2, r: ['42041224'], b: ['42669133'], settings: { fontSize: 'large' }, ts: 5000 };
+  for (const c of [newCode1, 'EP7K4M9X2R']) {
+    const enc = await encryptSyncPayload(sample, c);
+    assert.ok(enc.startsWith(ENCRYPTED_PREFIX_V2));
+    assert.deepEqual(await decryptSyncPayload(enc, c), sample);
+  }
+
+  // 4. Code regeneration preserves read, bookmarks, settings, and favoriteJournals
+  const oldCode = 'EP7K4M9X2R';
+  const regen = buildRegeneratedSyncState({
+    oldCode,
+    localState: {
+      read: ['42041224', '42535991'],
+      bookmarks: ['42669133'],
+      settings: { fontSize: 'large', theme: 'light' },
+      favoriteJournals: ['Heart Rhythm', 'JACC EP'],
+      ts: 10000
+    },
+    now: 20000
+  });
+  assert.notEqual(regen.newCode, oldCode);
+  assert.match(regen.newCode, /^EP[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}$/);
+  assert.deepEqual(regen.read.sort(), ['42041224', '42535991']);
+  assert.deepEqual(regen.bookmarks, ['42669133']);
+  assert.deepEqual(regen.settings, { fontSize: 'large', theme: 'light' });
+  assert.deepEqual(regen.favoriteJournals, ['Heart Rhythm', 'JACC EP']);
+  assert.ok(regen.ts >= 20000);
+
+  // 5. webApp.js uses v3 push + v3->v2->v1 read migration + no Math.random in sync code regen
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  const regenBlock = webAppSrc.slice(webAppSrc.indexOf("getElementById('regenerateSyncCodeBtn')"), webAppSrc.indexOf("getElementById('applySyncCodeBtn')"));
+  assert.ok(regenBlock.includes('buildRegeneratedSyncState'));
+  assert.equal(/Math\.random/.test(regenBlock), false);
+  const fetchBlock = webAppSrc.slice(webAppSrc.indexOf('async function fetchCloudPayloads'), webAppSrc.indexOf('async function pullUserStateFromCloud'));
+  assert.ok(fetchBlock.includes('ep3_${channelIdV3}'));
+  assert.ok(fetchBlock.includes('ep2_${channelIdV2}'));
+  assert.ok(fetchBlock.includes('ep_${code}'));
+
+  const htmlSrc = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(htmlSrc.includes('id="inputSyncCode" maxlength="20"'));
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

@@ -7,12 +7,15 @@
 export const ENCRYPTED_PREFIX_V1 = 'enc_v1:';
 export const ENCRYPTED_PREFIX_V2 = 'enc_v2:';
 export const ENCRYPTED_PREFIX = ENCRYPTED_PREFIX_V2;
+export const SYNC_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 32文字 (256 % 32 === 0: モジュロバイアスなし)
+export const SYNC_CODE_RANDOM_LEN = 12; // EP + 12文字 = 14文字 (32^12 = 2^60 通り: 60bit)
 export const DEFAULT_TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90日
 export const DEFAULT_MAX_TOMBSTONES = 500;
 const PBKDF2_ITERATIONS = 100000;
 const SALT_DOMAIN_V1 = 'ep-pfa-papers-sync-v1:';
 const KEY_DOMAIN_V2 = 'ep-pfa-papers-enc-v2:';
 const CHANNEL_DOMAIN_V2 = 'ep-pfa-papers-channel-v2:';
+const CHANNEL_DOMAIN_V3 = 'ep-pfa-papers-channel-v3:';
 
 function getCryptoSubtle() {
   const c = globalThis.crypto;
@@ -60,10 +63,63 @@ export function base64UrlToUtf8(b64u) {
 }
 
 /**
- * 同期コード（EP＋8文字）から URL・トピック用のハッシュ識別子（24文字 hex）を導出する
- * 中継サーバ（keyvalue / ntfy.sh）に同期コード自体を渡さず、鍵導出材料と識別子を分離する。
+ * 暗号学的乱数（crypto.getRandomValues）を用いて高強度な同期コード（EP + 12文字 = 60bit）を生成する
  */
-export async function deriveSyncChannelId(syncCode) {
+export function generateSyncCode(randomLen = SYNC_CODE_RANDOM_LEN) {
+  const c = getCryptoSubtle();
+  const len = Math.max(8, Number(randomLen) || SYNC_CODE_RANDOM_LEN);
+  const bytes = c.getRandomValues(new Uint8Array(len));
+  let result = 'EP';
+  for (let i = 0; i < len; i++) {
+    result += SYNC_CODE_ALPHABET.charAt(bytes[i] % SYNC_CODE_ALPHABET.length);
+  }
+  return result;
+}
+
+/**
+ * 同期コードの妥当性を検証する（新規14文字 EP+12文字・旧10文字 EP+8文字の双方を許容）
+ */
+export function isValidSyncCode(code) {
+  const normalized = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return normalized.length >= 6 && normalized.length <= 20;
+}
+
+/**
+ * v3 チャネルID導出（PBKDF2-SHA256 100,000回反復・ドメイン分離）
+ * 単一SHA-256によるオフライン全探索を防ぎ、コード長延長（60bit）と併せて現実的な復元を困難にする。
+ */
+export async function deriveSyncChannelIdV3(syncCode) {
+  const normalized = String(syncCode || '').trim().toUpperCase();
+  if (!normalized || normalized.length < 6) {
+    throw new Error('無効な同期コードです');
+  }
+  const c = getCryptoSubtle();
+  const enc = new TextEncoder();
+  const keyMaterial = await c.subtle.importKey(
+    'raw',
+    enc.encode(`${CHANNEL_DOMAIN_V3}${normalized}`),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
+  const salt = enc.encode(`${CHANNEL_DOMAIN_V3}salt:${normalized}`);
+  const bits = await c.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt,
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    128
+  );
+  return bytesToHex(new Uint8Array(bits)).slice(0, 24);
+}
+
+/**
+ * v2 チャネルID導出（旧フェーズ45の単一SHA-256互換・読み取り移行専用）
+ */
+export async function deriveSyncChannelIdV2(syncCode) {
   const normalized = String(syncCode || '').trim().toUpperCase();
   if (!normalized || normalized.length < 6) {
     throw new Error('無効な同期コードです');
@@ -75,6 +131,11 @@ export async function deriveSyncChannelId(syncCode) {
   );
   return bytesToHex(new Uint8Array(digest)).slice(0, 24);
 }
+
+/**
+ * デフォルトのチャネルID導出（v3 PBKDF2遅延導出）
+ */
+export const deriveSyncChannelId = deriveSyncChannelIdV3;
 
 /**
  * v2 鍵導出：ドメイン分離された鍵材料 + 16バイトランダムsalt から PBKDF2-SHA256 で AES-GCM 256bit 鍵を導出
@@ -419,4 +480,42 @@ export function buildSyncPayload({ readMap, bookmarkMap, settings = null, favori
   if (settings && typeof settings === 'object') payload.settings = settings;
   if (Array.isArray(favoriteJournals)) payload.favoriteJournals = favoriteJournals;
   return payload;
+}
+
+/**
+ * 同期コード再発行時に、旧コードの既読・ブックマーク・設定・お気に入り誌を欠損なく新コードへ引き継ぐ
+ */
+export function buildRegeneratedSyncState({ oldCode, newCode = generateSyncCode(), localState = {}, now = Date.now() }) {
+  const normalizedOld = String(oldCode || '').trim().toUpperCase();
+  let nextCode = String(newCode || '').trim().toUpperCase();
+  if (!nextCode || nextCode === normalizedOld) {
+    nextCode = generateSyncCode();
+  }
+  const ts = Math.max(Number(localState?.ts || 0) + 1, Number(now) || Date.now());
+  const readMap = localState?.readMap
+    ? normalizeItemMap(localState.readMap, ts)
+    : normalizeItemMap(localState?.read || [], ts);
+  const bookmarkMap = localState?.bookmarkMap
+    ? normalizeItemMap(localState.bookmarkMap, ts)
+    : normalizeItemMap(localState?.bookmarks || [], ts);
+  const settings = localState?.settings && typeof localState.settings === 'object'
+    ? { ...localState.settings }
+    : null;
+  const favoriteJournals = Array.isArray(localState?.favoriteJournals)
+    ? [...localState.favoriteJournals]
+    : null;
+
+  const payload = buildSyncPayload({ readMap, bookmarkMap, settings, favoriteJournals, ts });
+  return {
+    oldCode: normalizedOld,
+    newCode: nextCode,
+    ts,
+    readMap: payload.rm,
+    bookmarkMap: payload.bm,
+    read: payload.r,
+    bookmarks: payload.b,
+    settings,
+    favoriteJournals,
+    payload
+  };
 }
