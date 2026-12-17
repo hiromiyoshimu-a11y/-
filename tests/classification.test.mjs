@@ -1566,3 +1566,49 @@ test('Phase 41: 42041224 N=310, 42535991 N=94, 43036901 洞調律, 42801690 ア�
     assert.equal(/非切除放射線療法|房室結節切除|心房細動切除|熱切除|再切除|切除(?:後|部位|ライン|病変|戦略|時間|範囲)|大腿静脈切除術/.test(all), false, `Ablation-context 切除 remains in PMID ${p.pmid}`);
   }
 });
+
+test('Phase 42: CATAPULT-TOF ファロー四徴症修復後, 43183243 短縮型, title guards (joa3.70543/43172605/43172603), バッハマン束/42038685/42360261', () => {
+  // 1. CATAPULT-TOF (42558049, 42206474, 42956186) -> ファロー四徴症修復後
+  for (const id of ['42558049', '42206474', '42956186']) {
+    const p = getPaperOrFail(id);
+    assert.ok((p.summaryJa || '').includes('ファロー四徴症修復後'), `PMID ${id} should contain ファロー四徴症修復後`);
+    assert.equal(/ファロー四視/.test(p.summaryJa || ''), false);
+  }
+  assert.equal(isSummaryComplete('【背景】ファロー四視切除術後患者を検討した。\n【方法】評価した。\n【結果】有意差を認めた（P<0.001）。\n【結論】有用である。'), false);
+
+  // 2. 43183243 短縮型プラコフィリン2バリアント & title guards
+  const p43183 = getPaperOrFail('43183243');
+  assert.ok((p43183.titleJa || '').includes('短縮型プラコフィリン2バリアント'));
+  assert.equal(/切断型/.test(`${p43183.titleJa}\n${p43183.summaryJa}\n${p43183.abstractJa}`), false);
+
+  const pJoA = getPaperOrFail('doi_10.1002_joa3.70543');
+  assert.ok((pJoA.titleJa || '').startsWith('手技鎮静下'));
+  assert.equal(isTitleComplete('伴う鎮静下でのパルスフィールドアブレーション施行時における検討'), false);
+  assert.equal(isTitleComplete('イソプロテレノール検査により原因が明らかになりました'), false);
+  assert.equal(isTitleComplete('AVNRTがVTのように見える場合:'), false);
+  assert.equal(isTitleComplete('切断型プラコフィリン2バリアント保有者における心房細動のリスク'), false);
+
+  const p431705 = getPaperOrFail('43172605');
+  assert.equal(/(?:ました|ます|です)[。.]?$/.test(p431705.titleJa || ''), false);
+  const p431703 = getPaperOrFail('43172603');
+  assert.ok((p431703.titleJa || '').startsWith('AVNRTがVTのように見える場合：'));
+
+  // 3. 43036901 バッハマン束, 42038685 上大静脈を隔離する方法, 42360261 長期的な失神回避
+  const p4303 = getPaperOrFail('43036901');
+  assert.ok((p4303.titleJa || '').includes('バッハマン束'));
+  assert.equal(/バックマン束/.test(`${p4303.titleJa}\n${p4303.summaryJa}\n${p4303.abstractJa}`), false);
+  assert.ok((getPaperOrFail('42038685').titleJa || '').includes('上大静脈を隔離する方法'));
+  const p4236 = getPaperOrFail('42360261');
+  assert.ok((p4236.summaryJa || '').includes('長期的な失神回避'));
+  assert.equal(/長期的な自由/.test(p4236.summaryJa || ''), false);
+
+  // 4. Dataset-wide 0 remaining & 42991385 intact
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/ファロー四視|切断型(?:プラコフィリン|バリアント|変異)|バックマン束|上大静脈を分離/.test(all), false, `Phase 42 defect remains in PMID ${p.pmid}`);
+    assert.equal(/(?:ました|ます|です)[。.]?$/.test((p.titleJa || '').trim()), false, `Polite titleJa remains in PMID ${p.pmid}`);
+    assert.equal(/^(?:伴う|による|に対する|における|ための|からの|への)/.test((p.titleJa || '').trim()), false, `Leading fragment titleJa remains in PMID ${p.pmid}`);
+  }
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
