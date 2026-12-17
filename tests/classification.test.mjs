@@ -1484,7 +1484,7 @@ test('Phase 40: 42024564 N=12 & 発作時心静止, 41139402 N=510 / 42786895 N=
   const p4298 = getPaperOrFail('42982386');
   assert.ok((p4298.abstractJa || '').includes('コンフォーマル予測の網羅率保証'));
   assert.ok((p4298.abstractJa || '').includes('気づかれぬまま破綻する'));
-  assert.ok((getPaperOrFail('43127684').titleJa || '').startsWith('相乗効果:'));
+  assert.ok((getPaperOrFail('43127684').titleJa || '').startsWith('相乗効果：'));
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
@@ -1608,6 +1608,55 @@ test('Phase 42: CATAPULT-TOF ファロー四徴症修復後, 43183243 短縮型,
     assert.equal(/ファロー四視|切断型(?:プラコフィリン|バリアント|変異)|バックマン束|上大静脈を分離/.test(all), false, `Phase 42 defect remains in PMID ${p.pmid}`);
     assert.equal(/(?:ました|ます|です)[。.]?$/.test((p.titleJa || '').trim()), false, `Polite titleJa remains in PMID ${p.pmid}`);
     assert.equal(/^(?:伴う|による|に対する|における|ための|からの|への)/.test((p.titleJa || '').trim()), false, `Leading fragment titleJa remains in PMID ${p.pmid}`);
+  }
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 43: mid-sentence polite titleJa (42488160/42798728), full-width colon, 42501256, 42612891 Ca²⁺, 43072701, 42558049 峡部, 42789522 コホート', () => {
+  // 1. Mid-sentence polite titleJa fixed & guard catches mid-sentence polite + half-width colon + detached superscript
+  const p4248 = getPaperOrFail('42488160');
+  assert.ok((p4248.titleJa || '').includes('優れる：'));
+  assert.equal(/優れています/.test(p4248.titleJa || ''), false);
+  const p4279 = getPaperOrFail('42798728');
+  assert.ok((p4279.titleJa || '').includes('促進するか：'));
+  assert.equal(isTitleComplete('超音波ガイド下の腋窩アクセスは鎖骨下穿刺よりも優れています：メタ分析'), false);
+  assert.equal(isTitleComplete('検証: PROMOTE研究の結果'), false);
+  assert.equal(isTitleComplete('マウスにおけるCa処理のリモデリング。 2+'), false);
+  assert.ok((getPaperOrFail('42639339').titleJa || '').includes('1:1房室伝導'));
+
+  // 2. 42501256 missing subject, 42612891 Ca²⁺, 43072701 passive/plain form
+  const p4250 = getPaperOrFail('42501256');
+  assert.ok((p4250.summaryJa || '').includes('【方法】手技の迅速性'));
+  assert.equal(isSummaryComplete('【背景】検討した。\n【方法】の迅速性と質を論じた。\n【結果】評価した。\n【結論】重要である。'), false);
+
+  const p4261 = getPaperOrFail('42612891');
+  assert.ok((p4261.titleJa || '').includes('Ca²⁺処理'));
+  assert.equal(/。\s*2\+/.test(p4261.titleJa || ''), false);
+
+  const p4307 = getPaperOrFail('43072701');
+  assert.ok((p4307.summaryJa || '').includes('8頭のブタ'));
+  assert.ok((p4307.summaryJa || '').includes('21日目'));
+  assert.equal(/割り付けた|ました。|ですが、/.test(p4307.summaryJa || ''), false);
+
+  // 3. 42558049 峡部 (0 地峡), 42789522 ペーシング・コホート (0 ペーペング/コハト)
+  const p4255 = getPaperOrFail('42558049');
+  assert.ok((p4255.abstractJa || '').includes('峡部'));
+  assert.equal(/地峡/.test(p4255.abstractJa || ''), false);
+
+  const p4278 = getPaperOrFail('42789522');
+  assert.ok((p4278.summaryJa || '').includes('バッハマン束ペーシング'));
+  assert.ok((p4278.summaryJa || '').includes('コホート1'));
+  assert.equal(/ペーペング|コハト/.test(p4278.summaryJa || ''), false);
+
+  // 4. Dataset-wide 0 remaining & 42991385 intact
+  const politeRe = /(?:ています|します|れます|せます|なります|あります|できます|います|ました|ます|です)(?:か)?(?=[：:?？。\s]|$)/;
+  for (const p of papersData.papers || []) {
+    const t = String(p.titleJa || '').trim();
+    assert.equal(politeRe.test(t), false, `Polite titleJa remains in PMID ${p.pmid}: ${t}`);
+    assert.equal(/(?<!https?)(?<!doi):\s+/i.test(t), false, `Half-width colon+space remains in PMID ${p.pmid}: ${t}`);
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/地峡|ペーペング|コハト/.test(all), false, `Phase 43 defect remains in PMID ${p.pmid}`);
   }
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
