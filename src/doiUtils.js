@@ -99,12 +99,12 @@ export function extractTrialAndGroupMetadata(paper) {
   const regMatches = combined.match(/\b(?:NCT\d{8}|ISRCTN\d{6,10}|UMIN\d{9}|jRCT[a-zA-Z0-9]{9,12}|ChiCTR\d{6,10})\b/gi) || [];
   const trialIds = Array.from(new Set(regMatches.map(s => s.toUpperCase())));
 
-  // 2. 試験名 (大文字アクロニム + Trial 等)
+  // 2. 試験名 (大文字アクロニム + Trial 等。PubMedのsentence-case更新でも安定一致するようtrial語句は大文字小文字両対応)
   let trialName = '';
   const trialPatterns = [
-    /(?:(?:A\s+)?Secondary\s+Analysis\s+of\s+the|Post-?[Hh]oc\s+Analysis\s+of\s+the|Extended\s+Follow-Up\s+of\s+the|Follow-Up\s+of\s+the|Outcomes\s+of\s+the|Substudy\s+of\s+the|Results\s+(?:From|of)\s+the)\s+([A-Z][A-Z0-9-]{2,}(?:\s+[A-Z0-9-]{2,})?)\s+(?:Randomi[sz]ed\s+(?:Controlled\s+|Clinical\s+)?)?Trial\b/,
-    /\b(?:The\s+)?([A-Z][A-Z0-9-]{2,}(?:\s+[A-Z0-9-]{2,})?)\s+(?:Randomi[sz]ed\s+(?:Controlled\s+|Clinical\s+)?)?Trial\b/,
-    /\b([A-Z][A-Z0-9-]{3,})\s+trial\b/
+    /(?:(?:[Aa]\s+)?[Ss]econdary\s+[Aa]nalysis\s+of\s+the|[Pp]ost-?[Hh]oc\s+[Aa]nalysis\s+of\s+the|[Ee]xtended\s+[Ff]ollow-[Uu]p\s+of\s+the|[Ff]ollow-[Uu]p\s+of\s+the|[Oo]utcomes\s+of\s+the|[Ss]ubstudy\s+of\s+the|[Rr]esults\s+(?:[Ff]rom|of)\s+the)\s+([A-Z][A-Z0-9-]{2,}(?:\s+[A-Z0-9-]{2,})?)\s+(?:[Rr]andomi[sz]ed\s+(?:[Cc]ontrolled\s+|[Cc]linical\s+)?)?[Tt]rial\b/,
+    /\b(?:[Tt]he\s+)?([A-Z][A-Z0-9-]{2,}(?:\s+[A-Z0-9-]{2,})?)\s+(?:[Rr]andomi[sz]ed\s+(?:[Cc]ontrolled\s+|[Cc]linical\s+)?)?[Tt]rial\b/,
+    /\b([A-Z][A-Z0-9-]{3,})\s+[Tt]rial\b/
   ];
   for (const re of trialPatterns) {
     const m = combined.match(re);

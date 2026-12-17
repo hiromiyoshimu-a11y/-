@@ -287,6 +287,13 @@ test('Production golden cases batch 2: LEAD-LBBP, Digoxin, S-ICD, ABLATION, 60W/
   const epic2 = getPaperOrFail('42690164');
   assert.equal(extractTrialAndGroupMetadata(epic1).groupKey, 'trial:EPIC-CAD');
   assert.equal(extractTrialAndGroupMetadata(epic2).groupKey, 'trial:EPIC-CAD');
+  assert.equal(
+    extractTrialAndGroupMetadata({
+      title: 'Age-specific outcomes of edoxaban monotherapy: a secondary analysis of the EPIC-CAD randomized controlled trial.',
+      abstract: 'ClinicalTrials.gov: NCT03718559.'
+    }).groupKey,
+    'trial:EPIC-CAD'
+  );
   assert.equal(groupPapersByTopic([epic1, epic2]).length, 1);
 
   const vasc = getPaperOrFail('43046799');
@@ -1184,9 +1191,10 @@ test('Phase 31: Crossref no-abstract toggle (doi_10.1111_jce.70589), 心臓性�
     assert.equal(/(?<![0-9.,A-Za-z-])\d{4,7}(?=(?:人|例|名|件|手技|施設|症例|頭|検体))/.test(all), false, `Missing comma remains in PMID ${p.pmid}`);
   }
 
-  // 3. 43186714 includes 連続385例を対象とし & guard rejects missing-N 連続例を対象とし
+  // 3. 43186714 includes 385例/人/名 (robust across fallback->primary upgrades) & guard rejects missing-N 連続例を対象とし
   const p4318 = getPaperOrFail('43186714');
-  assert.ok((p4318.summaryJa || '').includes('連続385例を対象とし'));
+  assert.match(p4318.summaryJa || '', /(?:連続)?385(?:例|人|名)/);
+  assert.equal(/連続例を対象とし/.test(p4318.summaryJa || ''), false);
   assert.equal(isSummaryComplete('【背景】検討した。\n【方法】連続例を対象とし、評価した。\n【結果】有意差を認めた（P=0.039）。\n【結論】関連する。'), false);
 
   // 4. Subgroup badge papers (19) are searchable via "部分集団"
@@ -1479,4 +1487,82 @@ test('Phase 40: 42024564 N=12 & 発作時心静止, 41139402 N=510 / 42786895 N=
   assert.ok((getPaperOrFail('43127684').titleJa || '').startsWith('相乗効果:'));
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 41: 42041224 N=310, 42535991 N=94, 43036901 洞調律, 42801690 アブレーション後, 切除 surgical preservation, 42495738/43127684/42982386/42024564/42369784', () => {
+  // 1. Sample size fixes: 42041224 (N=310, not 20 adverse events), 42535991 (N=94, not 30 per-group), 42038685 (N=10)
+  const p4204 = getPaperOrFail('42041224');
+  assert.equal(p4204.sampleSize, 310);
+  assert.equal(classifyStudyDesignAndSampleSize(p4204.title, p4204.abstract, p4204.publicationTypes || [], p4204.meshTerms || []).sampleSize, 310);
+  assert.equal(/30％、95％信頼区間\[CI\]、48～63/.test(p4204.abstractJa || ''), false);
+  assert.ok((p4204.abstractJa || '').includes('95% CI 21～40'));
+
+  const p4253 = getPaperOrFail('42535991');
+  assert.equal(p4253.sampleSize, 94);
+  assert.equal(classifyStudyDesignAndSampleSize(p4253.title, p4253.abstract, p4253.publicationTypes || [], p4253.meshTerms || []).sampleSize, 94);
+  assert.equal(getPaperOrFail('42038685').sampleSize, 10);
+
+  // 2. Sinus -> 洞調律/洞心拍数 (43036901, 42360261, dataset-wide 0 副鼻腔)
+  const p4303 = getPaperOrFail('43036901');
+  assert.ok((p4303.abstractJa || '').includes('洞調律中'));
+  assert.ok((p4303.abstractJa || '').includes('洞調律回復後'));
+  assert.ok((p4303.abstractJa || '').includes('レートコントロール薬'));
+  assert.equal(/副鼻腔|洞修復後|律速薬/.test(p4303.abstractJa || ''), false);
+
+  const p4236 = getPaperOrFail('42360261');
+  assert.ok((p4236.summaryJa || '').includes('洞心拍数の増加'));
+  assert.ok((p4236.summaryJa || '').includes('29.9±15.1'));
+  assert.ok((p4236.summaryJa || '').includes('P=0.01'));
+  assert.equal(/洞周期/.test(p4236.summaryJa || ''), false);
+
+  // 3. Ablated -> アブレーション後 (42801690) & femoral venotomy (42369784) & surgical preservation
+  const p4280 = getPaperOrFail('42801690');
+  assert.ok((p4280.abstractJa || '').includes('アブレーション後'));
+  assert.ok((p4280.abstractJa || '').includes('分界稜'));
+  assert.ok((p4280.abstractJa || '').includes('洞結節'));
+  assert.ok((p4280.abstractJa || '').includes('PFA通電'));
+  assert.equal(/切除後|終端クリスタ|PFA の塗布/.test(p4280.abstractJa || ''), false);
+
+  const p42369 = getPaperOrFail('42369784');
+  assert.ok((p42369.titleJa || '').includes('大腿静脈切開'));
+  assert.equal(/大腿静脈切除術/.test(p42369.titleJa || ''), false);
+  assert.equal(/【背景】[\s\S]*【方法】/.test(p42369.abstractJa || ''), false);
+
+  // Surgical usages preserved
+  assert.ok((getPaperOrFail('42809723').abstractJa || '').includes('乳房切除術'));
+  assert.ok((getPaperOrFail('42488145').abstractJa || '').includes('動脈内膜切除術'));
+  assert.ok((getPaperOrFail('42820876').abstractJa || '').includes('LSG切除'));
+  assert.ok((getPaperOrFail('42623450').abstractJa || '').includes('外科的切除'));
+  const p4259 = getPaperOrFail('42599265');
+  assert.ok(`${p4259.titleJa || ''}\n${p4259.summaryJa || ''}\n${p4259.abstractJa || ''}`.includes('外科的切除'));
+
+  // 4. 42495738, 43127684, 42982386, 42024564
+  const p4249 = getPaperOrFail('42495738');
+  assert.ok((p4249.summaryJa || '').includes('完全大血管転位症'));
+  assert.ok((p4249.summaryJa || '').includes('92%'));
+  assert.ok((p4249.summaryJa || '').includes('85%'));
+  assert.ok((p4249.summaryJa || '').includes('60%'));
+  assert.ok((p4249.abstractJa || '').includes('三尖弁輪周囲心房粗動'));
+  assert.ok((p4249.abstractJa || '').includes('下大静脈三尖弁峡部'));
+  assert.equal(/完全大位換位症|心房周囲尖頭粗動|三尖頭峡部|非腹三尖性|大動脈の右転位|心房スイッチ操作/.test(`${p4249.titleJa}\n${p4249.summaryJa}\n${p4249.abstractJa}`), false);
+
+  const p4312 = getPaperOrFail('43127684');
+  assert.ok((p4312.abstractJa || '').includes('基礎的薬物療法'));
+  assert.equal(/We consider at least four broad categories/.test(p4312.abstractJa || ''), false);
+
+  const p4298 = getPaperOrFail('42982386');
+  assert.ok((p4298.abstractJa || '').includes('期待較正誤差'));
+  assert.ok((p4298.abstractJa || '').includes('ラベルなしシフト補正'));
+  assert.equal(/キャリブレーション|校正|狭まりました/.test(p4298.abstractJa || ''), false);
+
+  const p4202 = getPaperOrFail('42024564');
+  assert.ok((p4202.titleJa || '').includes('発作時心静止'));
+  assert.equal(/発作性心停止/.test(`${p4202.titleJa}\n${p4202.abstractJa}`), false);
+
+  // 5. Dataset-wide 0 remaining for 副鼻腔 and ablation-context 切除
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/副鼻腔/.test(all), false, `副鼻腔 remains in PMID ${p.pmid}`);
+    assert.equal(/非切除放射線療法|房室結節切除|心房細動切除|熱切除|再切除|切除(?:後|部位|ライン|病変|戦略|時間|範囲)|大腿静脈切除術/.test(all), false, `Ablation-context 切除 remains in PMID ${p.pmid}`);
+  }
 });

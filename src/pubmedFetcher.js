@@ -217,11 +217,13 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     }
   }
 
-  // スクリーニング数・目標症例数・細胞用量（× 10）・群内分母・測定/手技/研究件数を除外したテキスト
+  // スクリーニング数・目標症例数・細胞用量（× 10）・有害事象発生文・群内分母・測定/手技/研究件数を除外したテキスト
   const cleanCombined = lowerCombined
     .replace(/[^.;]*\b(?:assessed for eligibility|invited to participate|target sample|planned sample|screened for eligibility)\b[^.;]*[.;]?/gi, ' ')
+    .replace(/[^.;]*\b(?:serious\s+)?(?:adverse\s+events?|complications?|safety\s+end-?point\s+events?)\b[^.;]{0,60}\b(?:occurred|observed|reported)\s+in\b[^.;]*[.;]?/gi, ' ')
     .replace(/(?:\d+(?:\.\d+)?\s*[×x]\s*10(?:\^\d+)?)/gi, ' ')
     .replace(new RegExp(`\\b(?:occurred in|resulting in)\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ')
+    .replace(new RegExp(`\\bin\\s+${NUM_TOKEN}\\s*(?:\\([^)]*\\)\\s*)?,\\s*${NUM_TOKEN}\\s*(?:\\([^)]*\\)\\s*)?,\\s*and\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\s*(?:\\([^)]*\\)\\s*)?,?\\s*respectively\\b`, 'gi'), ' ')
     .replace(new RegExp(`\\b${NUM_TOKEN}\\s+of\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ')
     .replace(new RegExp(`\\b${NUM_TOKEN}\\s+(?:[a-z-]+\\s+){0,2}?(?:electrograms?|measurements?|procedures?|studies|recordings?|signals?|lesions?|applications?|impulses?|beats?|segments?|reports?)\\b`, 'gi'), ' ')
     .replace(new RegExp(`\\b(?:among|of)\\s+(?:the\\s+)?${NUM_TOKEN}\\s+(?:screened|eligible)\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ');
@@ -271,7 +273,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\b(?:we\\s+analyzed|we\\s+analysed|analyzed|analysed)\\s+(?:all\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bamong\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,4}?(?:physicians|respondents|clinicians|electrophysiologists)[^.;]{0,40}\\bresponded\\b`, 'gi'),
-    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}(?!\\s+(?:\\([^)]*\\)\\s*)?(?:responded|were\\s+responders)\\b|\\s+were\\s+(?:assigned|allocated|randomi[sz]ed)\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
+    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:\\((?!\\s*\\d+(?:\\.\\d+)?\\s*%\\s*\\))[^)]{1,80}\\)\\s+)?(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}(?!\\s+(?:\\([^)]*\\)\\s*)?(?:responded|were\\s+responders)\\b|\\s+were\\s+(?:assigned|allocated|randomi[sz]ed)\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
     new RegExp(`\\bcohort\\s+study\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bmeta-analysis\\s+of\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b`, 'gi')
   ];
@@ -315,6 +317,16 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
   if (highCandidates.length > 0) {
     highCandidates.sort((a, b) => b.val - a.val);
     return { sampleSize: highCandidates[0].val, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `cohort:${highCandidates[0].phrase}` };
+  }
+
+  // 2b. 2群の「in X of N1 patients (...) in the A group and in Y of N2 patients (...) in the B group」から総数 N1+N2 を算出（例: AVANT GUARD 207+103=310）
+  const twoArmDenomMatch = lowerAbs.match(new RegExp(`\\bin\\s+${NUM_TOKEN}\\s+of\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}[^.]{0,180}?\\b(?:group|arm)\\b\\s+and\\s+(?:in\\s+)?${NUM_TOKEN}\\s+of\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}[^.]{0,180}?\\b(?:group|arm)\\b`, 'i'));
+  if (twoArmDenomMatch) {
+    const d1 = parseFlexibleInt(twoArmDenomMatch[1]);
+    const d2 = parseFlexibleInt(twoArmDenomMatch[2]);
+    if (d1 >= 5 && d2 >= 5) {
+      return { sampleSize: d1 + d2, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `cohort:${d1}+${d2} patients (two-arm denominator)` };
+    }
   }
 
   // 2. 次点：一般的な「N patients/subjects/cases/participants」表記（イベント発症文を除外）

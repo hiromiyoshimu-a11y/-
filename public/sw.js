@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ep-papers-pwa-v88';
+const CACHE_NAME = 'ep-papers-pwa-v89';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
