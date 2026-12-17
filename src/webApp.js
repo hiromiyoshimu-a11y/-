@@ -7,15 +7,25 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
-import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract } from './paperDisplayUtils.js';
+import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, getEvidenceLevelMeta, matchesDesignFilter } from './paperDisplayUtils.js';
+import { encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload } from './syncCryptoUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
 let readPapers = JSON.parse(localStorage.getItem('ep_paper_read') || '[]');
+let readItemMap = normalizeItemMap(
+  JSON.parse(localStorage.getItem('ep_paper_read_map') || 'null') || readPapers,
+  Number(localStorage.getItem('ep_user_state_ts') || 1)
+);
+let bookmarkItemMap = normalizeItemMap(
+  JSON.parse(localStorage.getItem('ep_paper_bookmarks_map') || 'null') || bookmarks,
+  Number(localStorage.getItem('ep_user_state_ts') || 1)
+);
 let currentFilterTab = 'all';
 let currentDomainFilter = localStorage.getItem('ep_paper_domain_filter') || 'all';
 let clinicalOnlyFilter = localStorage.getItem('ep_paper_clinical_only') === 'true';
 let hideCrossrefNoAbstract = localStorage.getItem('ep_paper_hide_crossref_no_abs') === 'true';
+let newOnlyFilter = localStorage.getItem('ep_paper_new_7d_only') === 'true';
 let selectedJournals = null; // Set of selected journal keys. null = initial state (all selected)
 let currentDetailPaper = null;
 
@@ -276,10 +286,36 @@ function initDeviceSyncCode() {
   updateSyncStatusUI('クラウド自動同期：有効');
 }
 
-function updateSyncStatusUI(statusMsg) {
+function formatLastSyncTime(ts) {
+  const n = Number(ts || 0);
+  if (!n) return '未同期';
+  const d = new Date(n);
+  if (Number.isNaN(d.getTime())) return '未同期';
+  const pad = (v) => String(v).padStart(2, '0');
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function updateSyncStatusUI(statusMsg, isError = false) {
   const statusEl = document.getElementById('syncStatusText');
+  const lastSyncTs = Number(localStorage.getItem('ep_last_sync_at') || 0);
   if (statusEl) {
-    statusEl.textContent = `${statusMsg}（既読 ${readPapers.length}件 / ブックマーク ${bookmarks.length}件）`;
+    statusEl.style.color = isError ? '#EF4444' : 'var(--text-muted)';
+    statusEl.innerHTML = `
+      <div>${escapeHtml(statusMsg)}</div>
+      <div style="margin-top:4px; font-size:11px; color: var(--text-secondary);">
+        🔒 AES-GCM暗号化：有効 ｜ 最終同期：${escapeHtml(formatLastSyncTime(lastSyncTs))} ｜ 既読 ${readPapers.length}件 / ブックマーク ${bookmarks.length}件
+      </div>
+    `;
+  }
+  const errBanner = document.getElementById('syncErrorBanner');
+  if (errBanner) {
+    if (isError) {
+      errBanner.textContent = statusMsg;
+      errBanner.style.display = 'block';
+    } else {
+      errBanner.style.display = 'none';
+      errBanner.textContent = '';
+    }
   }
   const displayEl = document.getElementById('mySyncCodeDisplay');
   if (displayEl) {
@@ -287,67 +323,101 @@ function updateSyncStatusUI(statusMsg) {
   }
 }
 
-function toBase64Url(str) {
-  return btoa(unescape(encodeURIComponent(str)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+function persistItemMaps() {
+  readPapers = extractActiveIds(readItemMap);
+  bookmarks = extractActiveIds(bookmarkItemMap);
+  try {
+    localStorage.setItem('ep_paper_read', JSON.stringify(readPapers));
+    localStorage.setItem('ep_paper_bookmarks', JSON.stringify(bookmarks));
+    localStorage.setItem('ep_paper_read_map', JSON.stringify(readItemMap));
+    localStorage.setItem('ep_paper_bookmarks_map', JSON.stringify(bookmarkItemMap));
+  } catch (_) {}
 }
 
-function fromBase64Url(b64u) {
-  let s = String(b64u).replace(/"/g, '').trim().replace(/-/g, '+').replace(/_/g, '/');
-  while (s.length % 4) s += '=';
-  return decodeURIComponent(escape(atob(s)));
+function getLocalSyncPreferences() {
+  return {
+    settings: {
+      fontSize: localStorage.getItem('ep_font_size') || 'normal',
+      theme: localStorage.getItem('ep_theme') || 'dark',
+      summaryVisibility: localStorage.getItem('ep_paper_summary_visibility') || 'show'
+    },
+    favoriteJournals: selectedJournals ? Array.from(selectedJournals) : null
+  };
 }
 
 async function pushUserStateToCloud(code = getSyncCode()) {
-  if (!code) return;
+  if (!code) return false;
   const ts = Date.now();
   localStorage.setItem('ep_user_state_ts', String(ts));
 
-  const payload = {
-    b: [...new Set(bookmarks.map(String))],
-    r: [...new Set(readPapers.map(String))],
+  const prefs = getLocalSyncPreferences();
+  const payload = buildSyncPayload({
+    readMap: readItemMap,
+    bookmarkMap: bookmarkItemMap,
+    settings: prefs.settings,
+    favoriteJournals: prefs.favoriteJournals,
     ts
-  };
-  const jsonStr = JSON.stringify(payload);
-  const encoded = toBase64Url(jsonStr);
+  });
 
-  updateSyncStatusUI('☁️ クラウドへ保存中...');
+  let encrypted;
+  try {
+    encrypted = await encryptSyncPayload(payload, code);
+  } catch (encErr) {
+    console.error('[Device Sync] Encryption failed:', encErr);
+    updateSyncStatusUI('⚠️ 同期データの暗号化に失敗したため送信を中止しました（ローカル状態は保持されています）', true);
+    showToast('⚠️ 同期暗号化エラー：送信を中止しました');
+    return false;
+  }
+
+  updateSyncStatusUI('☁️ 暗号化してクラウドへ保存中...');
 
   try {
     await Promise.any([
-      fetch(`https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${KV_APP_KEY}/ep_${code}/${encoded}`, {
+      fetch(`https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${KV_APP_KEY}/ep_${code}/${encrypted}`, {
         method: 'POST'
       }),
       fetch(`https://ntfy.sh/ep_pfa_sync_${code}`, {
         method: 'POST',
-        body: jsonStr
+        body: encrypted
       })
     ]);
-    updateSyncStatusUI('✅ クラウド同期完了');
+    localStorage.setItem('ep_last_sync_at', String(Date.now()));
+    updateSyncStatusUI('✅ クラウド同期完了（暗号化保存済み）');
+    return true;
   } catch (e) {
     console.warn('[Device Sync] Cloud push failed:', e);
-    updateSyncStatusUI('⚠️ オフライン（次回通信時に同期）');
+    updateSyncStatusUI('⚠️ クラウドへの同期に失敗しました（オフラインまたは通信エラー）', true);
+    showToast('⚠️ 同期に失敗しました（通信環境をご確認ください）');
+    return false;
   }
 }
 
 async function fetchCloudPayloads(code) {
   const results = [];
+  let decryptError = null;
+  let networkFailedCount = 0;
 
   const p1 = (async () => {
     try {
       const res = await fetch(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${KV_APP_KEY}/ep_${code}?_=${Date.now()}`);
       if (res.ok) {
-        const raw = (await res.text()).replace(/"/g, '').trim();
+        const raw = (await res.text()).replace(/^"+|"+$/g, '').trim();
         if (raw && raw !== 'null') {
-          const parsed = JSON.parse(fromBase64Url(raw));
-          if (parsed && Array.isArray(parsed.b) && Array.isArray(parsed.r)) {
-            results.push(parsed);
+          const decoded = await decodeSyncPayload(raw, code);
+          if (decoded?.data && (Array.isArray(decoded.data.b) || decoded.data.bm)) {
+            results.push(decoded);
           }
         }
+      } else {
+        networkFailedCount++;
       }
-    } catch {}
+    } catch (e) {
+      if (/復号|破損|暗号化|OperationError/i.test(String(e?.message || e?.name || ''))) {
+        decryptError = e;
+      } else {
+        networkFailedCount++;
+      }
+    }
   })();
 
   const p2 = (async () => {
@@ -359,21 +429,37 @@ async function fetchCloudPayloads(code) {
           try {
             const evt = JSON.parse(lines[i]);
             if (evt && evt.message) {
-              const parsed = JSON.parse(evt.message);
-              if (parsed && Array.isArray(parsed.b) && Array.isArray(parsed.r)) {
-                results.push(parsed);
+              const decoded = await decodeSyncPayload(evt.message, code);
+              if (decoded?.data && (Array.isArray(decoded.data.b) || decoded.data.bm)) {
+                results.push(decoded);
                 break;
               }
             }
-          } catch {}
+          } catch (e) {
+            if (/復号|破損|暗号化|OperationError/i.test(String(e?.message || e?.name || ''))) {
+              decryptError = e;
+            }
+          }
         }
+      } else {
+        networkFailedCount++;
       }
-    } catch {}
+    } catch (e) {
+      networkFailedCount++;
+    }
   })();
 
   await Promise.allSettled([p1, p2]);
-  if (results.length === 0) return null;
-  results.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  if (results.length === 0) {
+    if (decryptError) {
+      throw new Error('同期データの復号に失敗しました（コード不一致またはデータ破損）');
+    }
+    if (networkFailedCount >= 2) {
+      throw new Error('同期サーバーに接続できませんでした');
+    }
+    return null;
+  }
+  results.sort((a, b) => (b.data?.ts || 0) - (a.data?.ts || 0));
   return results[0];
 }
 
@@ -381,56 +467,89 @@ async function pullUserStateFromCloud(code = getSyncCode(), mergeMode = false, s
   if (!code) return;
   if (showFeedback) updateSyncStatusUI('🔄 クラウドから同期中...');
 
-  const cloudData = await fetchCloudPayloads(code);
+  let fetched = null;
+  try {
+    fetched = await fetchCloudPayloads(code);
+  } catch (err) {
+    console.warn('[Device Sync] Cloud pull/decrypt failed:', err);
+    updateSyncStatusUI(`⚠️ 同期失敗：${err.message || '復号または通信エラー'}（ローカル状態は保持）`, true);
+    if (showFeedback) {
+      showToast(`⚠️ 同期に失敗しました：${err.message || '通信エラー'}`);
+    }
+    return;
+  }
+
   const localTs = Number(localStorage.getItem('ep_user_state_ts') || 0);
 
-  if (!cloudData) {
-    // クラウド側にまだデータがなく、ローカルに既読・ブックマークがある場合はクラウドへ初回登録
+  if (!fetched) {
     if (bookmarks.length > 0 || readPapers.length > 0 || showFeedback) {
       await pushUserStateToCloud(code);
+    } else {
+      localStorage.setItem('ep_last_sync_at', String(Date.now()));
+      updateSyncStatusUI('✅ クラウド同期済み');
     }
     if (showFeedback) {
-      showToast(`✅ 同期コード「${code}」のデータをクラウドに保存しました`);
-    }
-    updateSyncStatusUI('✅ クラウド同期済み');
-    return;
-  }
-
-  if (mergeMode) {
-    // 別端末の10桁コードを入力して連携したときは、両方の端末の既読・ブックマークを合算（マージ）
-    bookmarks = [...new Set([...bookmarks.map(String), ...cloudData.b.map(String)])];
-    readPapers = [...new Set([...readPapers.map(String), ...cloudData.r.map(String)])];
-    localStorage.setItem('ep_paper_bookmarks', JSON.stringify(bookmarks));
-    localStorage.setItem('ep_paper_read', JSON.stringify(readPapers));
-    renderPapers();
-    await pushUserStateToCloud(code);
-    if (showFeedback) {
-      showToast(`🔗 コード「${code}」で連携完了！（既読 ${readPapers.length}件 / ブックマーク ${bookmarks.length}件）`);
+      showToast(`✅ 同期コード「${code}」のデータを暗号化してクラウドに保存しました`);
     }
     return;
   }
 
-  // 通常の自動同期：クラウド側の方が新しい変更であればローカルに反映
-  if ((cloudData.ts || 0) > localTs) {
-    const prevReadLen = readPapers.length;
-    const prevBmLen = bookmarks.length;
-    bookmarks = [...new Set(cloudData.b.map(String))];
-    readPapers = [...new Set(cloudData.r.map(String))];
-    localStorage.setItem('ep_paper_bookmarks', JSON.stringify(bookmarks));
-    localStorage.setItem('ep_paper_read', JSON.stringify(readPapers));
-    localStorage.setItem('ep_user_state_ts', String(cloudData.ts));
-    renderPapers();
-    updateSyncStatusUI('✅ クラウドから最新状態を反映');
-    if (showFeedback || prevReadLen !== readPapers.length || prevBmLen !== bookmarks.length) {
-      showToast(`🔄 別端末の既読・ブックマークを同期しました`);
+  const { data: cloudData, wasLegacy } = fetched;
+  const prefs = getLocalSyncPreferences();
+  const prevReadKey = [...readPapers].sort().join(',');
+  const prevBmKey = [...bookmarks].sort().join(',');
+
+  // 通常同期・mergeMode 共通の項目単位マージ（追加和集合 + 削除tombstone LWW）
+  const merged = mergeSyncStates(
+    {
+      readMap: readItemMap,
+      bookmarkMap: bookmarkItemMap,
+      settings: prefs.settings,
+      favoriteJournals: prefs.favoriteJournals,
+      ts: localTs
+    },
+    cloudData
+  );
+
+  readItemMap = merged.readMap;
+  bookmarkItemMap = merged.bookmarkMap;
+  persistItemMaps();
+  localStorage.setItem('ep_user_state_ts', String(merged.ts));
+
+  // 設定・お気に入り誌（タイムスタンプ後勝ち）
+  if ((cloudData.ts || 0) > localTs && merged.settings) {
+    if (merged.settings.fontSize) {
+      localStorage.setItem('ep_font_size', merged.settings.fontSize);
+      applyFontSize(merged.settings.fontSize);
     }
-  } else if (localTs > (cloudData.ts || 0)) {
+    if (merged.settings.theme) {
+      localStorage.setItem('ep_theme', merged.settings.theme);
+    }
+  }
+
+  const nextReadKey = [...readPapers].sort().join(',');
+  const nextBmKey = [...bookmarks].sort().join(',');
+  const stateChanged = prevReadKey !== nextReadKey || prevBmKey !== nextBmKey;
+
+  if (stateChanged || mergeMode) {
+    renderPapers();
+  }
+
+  // 旧平文形式からの自動暗号化移行・連携時・ローカル更新時は暗号化データを書き戻す
+  const needPush = mergeMode || wasLegacy || localTs > (cloudData.ts || 0) || stateChanged;
+  if (needPush) {
     await pushUserStateToCloud(code);
   } else {
+    localStorage.setItem('ep_last_sync_at', String(Date.now()));
     updateSyncStatusUI('✅ クラウドと最新状態で同期済み');
-    if (showFeedback) {
-      showToast('✅ 既読・ブックマークは最新の状態です');
-    }
+  }
+
+  if (mergeMode && showFeedback) {
+    showToast(`🔗 コード「${code}」で暗号化連携完了！（既読 ${readPapers.length}件 / ブックマーク ${bookmarks.length}件）`);
+  } else if (wasLegacy && showFeedback) {
+    showToast('🔒 旧形式の同期データを暗号化形式へ自動移行しました');
+  } else if (showFeedback || stateChanged) {
+    showToast(stateChanged ? '🔄 別端末の既読・ブックマークをマージ同期しました' : '✅ 既読・ブックマークは最新の状態です');
   }
 }
 
@@ -664,7 +783,8 @@ function applyPaperData(data, skipPopup = false) {
   }
   renderJournalScheduleModal();
 
-  const newCount = data.newCount || allPapers.filter(p => p.isNew).length;
+  const nowMs = Date.now();
+  const newCount = allPapers.filter(p => isNewPaperWithinDays(p, nowMs, 7)).length;
   const unreadCount = allPapers.filter(p => !readPapers.includes(String(p.pmid))).length;
   const readCount = readPapers.length;
 
@@ -706,10 +826,14 @@ function applyPaperData(data, skipPopup = false) {
 
   const newBadgeEl = document.getElementById('newCountBadge');
   if (newCount > 0) {
-    newBadgeEl.textContent = `✨ 今週の新着: ${newCount}件`;
+    newBadgeEl.textContent = `✨ 新着(7日以内): ${newCount}件`;
     newBadgeEl.style.display = 'inline-block';
   } else {
     newBadgeEl.style.display = 'none';
+  }
+  const new7dBtn = document.getElementById('new7dToggleBtn');
+  if (new7dBtn) {
+    new7dBtn.textContent = `✨ 新着7日以内 (${newCount})`;
   }
 
   renderPapers();
@@ -1360,6 +1484,21 @@ function setupEventListeners() {
         try { localStorage.setItem('ep_paper_hide_crossref_no_abs', hideCrossrefNoAbstract ? 'true' : 'false'); } catch (_) {}
         syncCrossrefBtn();
         updateDomainChipCounts();
+        renderPapers();
+      });
+    }
+
+    const new7dBtn = document.getElementById('new7dToggleBtn');
+    if (new7dBtn) {
+      const syncNew7dBtn = () => {
+        new7dBtn.classList.toggle('active', newOnlyFilter);
+        new7dBtn.setAttribute('aria-pressed', newOnlyFilter ? 'true' : 'false');
+      };
+      syncNew7dBtn();
+      new7dBtn.addEventListener('click', () => {
+        newOnlyFilter = !newOnlyFilter;
+        try { localStorage.setItem('ep_paper_new_7d_only', newOnlyFilter ? 'true' : 'false'); } catch (_) {}
+        syncNew7dBtn();
         renderPapers();
       });
     }
@@ -2290,8 +2429,11 @@ function renderActiveFilterBar(searchText, periodVal, filteredCount, groupCount)
     chips.push({ key: 'search', label: `🔍 「${searchText}」: ${filteredCount}件` });
   }
   if (currentFilterTab !== 'all') {
-    const tabLabels = { new: '✨ 新着のみ', rct: '🟢 RCT', prospective: '🔵 前向き', case: '🔴 症例', bookmarks: '❤️ ブックマーク', read: '☑ 既読', show_all: '📋 全件' };
+    const tabLabels = { new: '✨ 新着(7日以内)', rct: '🟢 RCT', meta: '📊 メタ解析', prospective: '🔵 前向き', case: '🔴 症例', bookmarks: '❤️ ブックマーク', read: '☑ 既読', show_all: '📋 全件' };
     chips.push({ key: 'tab', label: tabLabels[currentFilterTab] || currentFilterTab });
+  }
+  if (newOnlyFilter) {
+    chips.push({ key: 'new7d', label: '✨ 新着(7日以内)' });
   }
   if (periodVal && periodVal !== '1y') {
     const pLabels = { '1m': '過去1ヶ月', '2m': '過去2ヶ月', '3m': '過去3ヶ月', '4m': '過去4ヶ月', '5m': '過去5ヶ月', '6m': '過去6ヶ月' };
@@ -2358,12 +2500,17 @@ window.clearSingleFilter = function(key) {
     const xb = document.getElementById('hideCrossrefNoAbsToggleBtn');
     if (xb) { xb.classList.remove('active'); xb.setAttribute('aria-pressed', 'false'); }
     updateDomainChipCounts();
+  } else if (key === 'new7d') {
+    newOnlyFilter = false;
+    try { localStorage.setItem('ep_paper_new_7d_only', 'false'); } catch (_) {}
+    const nb = document.getElementById('new7dToggleBtn');
+    if (nb) { nb.classList.remove('active'); nb.setAttribute('aria-pressed', 'false'); }
   }
   renderPapers();
 };
 
 window.clearAllFilters = function() {
-  ['search', 'tab', 'period', 'journals', 'domain', 'clinical', 'crossref'].forEach(k => window.clearSingleFilter(k));
+  ['search', 'tab', 'new7d', 'period', 'journals', 'domain', 'clinical', 'crossref'].forEach(k => window.clearSingleFilter(k));
 };
 
 function renderPapers() {
@@ -2444,10 +2591,10 @@ function renderPapers() {
       return false;
     }
 
-    if (currentFilterTab === 'new' && !paper.isNew) return false;
-    if (currentFilterTab === 'rct' && paper.designRank !== 1) return false;
-    if (currentFilterTab === 'prospective' && paper.designRank !== 2) return false;
-    if (currentFilterTab === 'case' && paper.designRank !== 99) return false;
+    const nowMs = Date.now();
+    const isNew7d = isNewPaperWithinDays(paper, nowMs, 7);
+    if ((currentFilterTab === 'new' || newOnlyFilter) && !isNew7d) return false;
+    if (['rct', 'meta', 'prospective', 'case'].includes(currentFilterTab) && !matchesDesignFilter(paper, currentFilterTab)) return false;
     if (currentFilterTab === 'bookmarks' && !isBookmarked) return false;
 
     // 分野・領域フィルター（EP/アブレーション 上室性・心室性 / デバイス / 基礎・その他）
@@ -2554,10 +2701,8 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
     const isBookmarked = bookmarks.map(String).includes(pmidStr);
     const isRead = readPapers.map(String).includes(pmidStr);
 
-    let designBadgeClass = 'other';
-    if (paper.designRank === 1) designBadgeClass = 'rct';
-    else if (paper.designRank === 2) designBadgeClass = 'prospective';
-    else if (paper.designRank === 99) designBadgeClass = 'case';
+    const evMeta = getEvidenceLevelMeta(paper);
+    const groupNew = getGroupNewStatus(paper, related, Date.now(), 7);
 
     const sampleUnit = paper.sampleUnit || '例';
     const isPatientVsProc = /patients?/i.test(String(paper.sampleSizeBasis || '')) && /手技|procedures?/i.test(`${paper.summaryJa || ''} ${paper.abstract || ''}`);
@@ -2612,12 +2757,12 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
     ` : '';
 
     return `
-      <div class="paper-card ${paper.isNew ? 'is-new' : ''} ${isRead ? 'is-read' : ''}" onclick="openDetail('${paper.pmid}')">
+      <div class="paper-card ${groupNew.isNew ? 'is-new' : ''} ${isRead ? 'is-read' : ''}" onclick="openDetail('${paper.pmid}')">
         <div class="paper-card-header">
           <div class="card-badges">
-            ${paper.isNew ? '<span class="new-badge">✨ NEW 新着</span>' : ''}
+            ${groupNew.isNew ? '<span class="new-badge">✨ 新着</span>' : (groupNew.hasRelatedNew ? `<span class="new-badge related-new-badge">✨ 関連に新着あり (${groupNew.relatedNewCount}件)</span>` : '')}
             ${domainBadgeHtml}
-            <span class="design-badge ${designBadgeClass}">${paper.studyTypeLabel}</span>
+            <span class="design-badge ${evMeta.badgeClass}" title="研究デザイン: ${escapeHtml(evMeta.detailLabel)}">${escapeHtml(evMeta.label)}</span>
             ${isNoAbstract ? '<span class="domain-badge pending-abs">⏳ 抄録待ち</span>' : ''}
             <span class="sample-badge">👥 ${sampleStr}</span>
           </div>
@@ -2689,30 +2834,20 @@ window.toggleRelatedGroup = function(btn) {
 
 window.toggleRead = function(pmid) {
   const pmidStr = String(pmid);
-  const currentRead = readPapers.map(String);
-  if (currentRead.includes(pmidStr)) {
-    readPapers = currentRead.filter(id => id !== pmidStr);
-    showToast('未読に戻しました');
-  } else {
-    readPapers.push(pmidStr);
-    showToast('☑ 既読マークをつけました（一覧から非表示）');
-  }
-  localStorage.setItem('ep_paper_read', JSON.stringify(readPapers));
+  const isCurrentlyRead = readPapers.map(String).includes(pmidStr);
+  readItemMap = recordItemChange(readItemMap, pmidStr, !isCurrentlyRead, Date.now());
+  persistItemMaps();
+  showToast(isCurrentlyRead ? '未読に戻しました' : '☑ 既読マークをつけました（一覧から非表示）');
   renderPapers();
   pushUserStateToCloud(getSyncCode());
 };
 
 window.toggleBookmark = function(pmid) {
   const pmidStr = String(pmid);
-  const currentBookmarks = bookmarks.map(String);
-  if (currentBookmarks.includes(pmidStr)) {
-    bookmarks = currentBookmarks.filter(id => id !== pmidStr);
-    showToast('ブックマークから削除しました');
-  } else {
-    bookmarks.push(pmidStr);
-    showToast('❤️ ブックマークに保存しました');
-  }
-  localStorage.setItem('ep_paper_bookmarks', JSON.stringify(bookmarks));
+  const isCurrentlyBm = bookmarks.map(String).includes(pmidStr);
+  bookmarkItemMap = recordItemChange(bookmarkItemMap, pmidStr, !isCurrentlyBm, Date.now());
+  persistItemMaps();
+  showToast(isCurrentlyBm ? 'ブックマークから削除しました' : '❤️ ブックマークに保存しました');
   renderPapers();
   pushUserStateToCloud(getSyncCode());
 };
@@ -2817,7 +2952,7 @@ window.openDetail = function(pmid, options = {}) {
     <div class="detail-meta-list">
       <div class="meta-item"><span class="meta-label">掲載日</span><span class="meta-value">${formatPubDateJa(paper.pubDate)}</span></div>
       <div class="meta-item"><span class="meta-label">雑誌名・巻号</span><span class="meta-value">${escapeHtml(getJournalDisplayName(paper))} ${escapeHtml(paper.volumeIssuePage || '')}</span></div>
-      <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value">${paper.studyTypeLabel} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'}${(() => {
+      <div class="meta-item"><span class="meta-label">研究デザイン</span><span class="meta-value"><span class="design-badge ${getEvidenceLevelMeta(paper).badgeClass}" style="margin-right:6px;">${escapeHtml(getEvidenceLevelMeta(paper).label)}</span>${escapeHtml(getEvidenceLevelMeta(paper).detailLabel)} (N = ${paper.sampleSize > 0 ? paper.sampleSize.toLocaleString() + (paper.sampleUnit || '例') : '不明'}${(() => {
         const b = String(paper.sampleSizeBasis || '');
         let label = '';
         if (b.startsWith('analyzed:')) {

@@ -5,7 +5,8 @@ import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevanc
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract } from '../src/paperDisplayUtils.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, getEvidenceLevelMeta, matchesDesignFilter } from '../src/paperDisplayUtils.js';
+import { ENCRYPTED_PREFIX, encryptSyncPayload, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -1658,6 +1659,115 @@ test('Phase 43: mid-sentence polite titleJa (42488160/42798728), full-width colo
     const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
     assert.equal(/地峡|ペーペング|コハト/.test(all), false, `Phase 43 defect remains in PMID ${p.pmid}`);
   }
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 44: AES-GCM sync crypto round-trip & legacy migration, CRDT tombstone merge, 7-day new highlight, evidence level consistency', async () => {
+  const code = 'EP7K4M9X2R';
+
+  // 1. Encryption round-trip & opacity + wrong-key rejection
+  const samplePayload = { v: 2, r: ['42041224', '42535991'], b: ['42669133'], rm: { '42041224': { state: 'add', ts: 1000 } }, bm: { '42669133': { state: 'add', ts: 1000 } }, ts: 1000 };
+  const encrypted = await encryptSyncPayload(samplePayload, code);
+  assert.ok(encrypted.startsWith(ENCRYPTED_PREFIX));
+  assert.equal(encrypted.includes('42041224'), false, 'Ciphertext must not expose plaintext PMIDs');
+  const decrypted = await decryptSyncPayload(encrypted, code);
+  assert.deepEqual(decrypted, samplePayload);
+  const decodedEnc = await decodeSyncPayload(encrypted, code);
+  assert.equal(decodedEnc.wasLegacy, false);
+  assert.deepEqual(decodedEnc.data, samplePayload);
+  await assert.rejects(() => decodeSyncPayload(encrypted, 'EPWRONG999'));
+
+  // 2. Legacy Base64 & raw JSON backward compatibility
+  const legacyObj = { r: ['42041224'], b: ['42669133'], ts: 500 };
+  const legacyB64 = utf8ToBase64Url(JSON.stringify(legacyObj));
+  const decB64 = await decodeSyncPayload(legacyB64, code);
+  assert.equal(decB64.wasLegacy, true);
+  assert.deepEqual(decB64.data, legacyObj);
+  const decRaw = await decodeSyncPayload(JSON.stringify(legacyObj), code);
+  assert.equal(decRaw.wasLegacy, true);
+  assert.deepEqual(decRaw.data, legacyObj);
+
+  // 3. Item-level CRDT merge (concurrent adds, tombstone delete propagation, re-add after delete, tombstone pruning)
+  const now = 1_800_000_000_000;
+  let devA = recordItemChange({}, '1001', true, now - 10000);
+  devA = recordItemChange(devA, '1002', true, now - 9000);
+  let devB = recordItemChange({}, '1001', true, now - 10000);
+  devB = recordItemChange(devB, '1003', true, now - 8000);
+  // Concurrent adds: 1002 (A) and 1003 (B) both survive
+  const mergedAdds = mergeItemMaps(devA, devB, { now });
+  assert.deepEqual(extractActiveIds(mergedAdds).sort(), ['1001', '1002', '1003']);
+  // Delete 1001 on B (newer tombstone) -> propagates when merged with A
+  const devBDel = recordItemChange(mergedAdds, '1001', false, now - 5000);
+  const mergedDel = mergeItemMaps(mergedAdds, devBDel, { now });
+  assert.deepEqual(extractActiveIds(mergedDel).sort(), ['1002', '1003']);
+  assert.equal(mergedDel['1001'].state, 'del');
+  // Re-add 1001 on A (newer than delete) -> survives
+  const devAReAdd = recordItemChange(mergedDel, '1001', true, now - 1000);
+  const mergedReAdd = mergeItemMaps(devAReAdd, devBDel, { now });
+  assert.deepEqual(extractActiveIds(mergedReAdd).sort(), ['1001', '1002', '1003']);
+
+  // Tombstone TTL and max cap pruning
+  const oldDelMap = {
+    old1: { state: 'del', ts: now - 100 * 86400 * 1000 },
+    recent1: { state: 'del', ts: now - 10 * 86400 * 1000 },
+    recent2: { state: 'del', ts: now - 5 * 86400 * 1000 },
+    active1: { state: 'add', ts: now - 200 * 86400 * 1000 }
+  };
+  const pruned = pruneTombstones(oldDelMap, { now, tombstoneTtlMs: 90 * 86400 * 1000, maxTombstones: 1 });
+  assert.equal('old1' in pruned, false);
+  assert.equal('recent1' in pruned, false);
+  assert.equal('recent2' in pruned, true);
+  assert.equal(pruned.active1.state, 'add');
+
+  // mergeSyncStates consistency
+  const stMerged = mergeSyncStates(
+    { readMap: devA, bookmarkMap: {}, settings: { fontSize: 'large' }, ts: now - 5000 },
+    { rm: devBDel, bm: { '9999': { state: 'add', ts: now - 3000 } }, settings: { fontSize: 'small' }, ts: now - 2000 },
+    { now }
+  );
+  assert.deepEqual(stMerged.read.sort(), ['1002', '1003']);
+  assert.deepEqual(stMerged.bookmarks, ['9999']);
+  assert.equal(stMerged.settings.fontSize, 'small');
+
+  // 4. New paper 7-day boundary & grouped related-new status
+  const refMs = Date.UTC(2026, 11, 17, 12, 0, 0); // 2026-12-17
+  assert.equal(isNewPaperWithinDays({ pubDate: '2026-Dec-17' }, refMs, 7), true);
+  assert.equal(isNewPaperWithinDays({ pubDate: '2026-Dec-10' }, refMs, 7), true);
+  assert.equal(isNewPaperWithinDays({ pubDate: '2026-Dec-09' }, refMs, 7), false);
+  assert.equal(isNewPaperWithinDays({ pubDate: '2027-Jan-05' }, refMs, 7), false);
+  const gStatus = getGroupNewStatus({ pubDate: '2026-Nov-01' }, [{ pubDate: '2026-Dec-16' }], refMs, 7);
+  assert.equal(gStatus.isNew, false);
+  assert.equal(gStatus.hasRelatedNew, true);
+  assert.equal(gStatus.relatedNewCount, 1);
+
+  // 5. Evidence level meta & filter consistency + 分類不明 fallback
+  assert.equal(getEvidenceLevelMeta({ designRank: 1, studyTypeLabel: '無作為化比較試験 (RCT)' }).label, 'RCT');
+  assert.equal(getEvidenceLevelMeta({ designRank: 1.5, studyTypeLabel: 'メタ分析' }).label, 'メタ解析');
+  assert.equal(getEvidenceLevelMeta({ designRank: 3, studyTypeLabel: '観察研究・その他' }).label, '観察研究');
+  assert.equal(getEvidenceLevelMeta({ designRank: 99, studyTypeLabel: '症例報告 (Case Report)' }).label, '症例報告');
+  assert.equal(getEvidenceLevelMeta({ designRank: 3.5, studyTypeLabel: '基礎研究', isBasicStudy: true }).label, '基礎研究');
+  assert.equal(getEvidenceLevelMeta({}).label, '分類不明');
+  for (const p of papersData.papers || []) {
+    const meta = getEvidenceLevelMeta(p);
+    assert.ok(meta.label && meta.badgeClass && meta.filterKey);
+    assert.equal(matchesDesignFilter(p, 'rct'), meta.filterKey === 'rct');
+    assert.equal(matchesDesignFilter(p, 'meta'), meta.filterKey === 'meta');
+    assert.equal(matchesDesignFilter(p, 'prospective'), meta.filterKey === 'prospective');
+    assert.equal(matchesDesignFilter(p, 'case'), meta.filterKey === 'case');
+  }
+
+  // 6. UI wiring & sync code format preservation
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  const htmlSrc = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(webAppSrc.includes("let result = 'EP';"), 'Sync code EP+8 format must be preserved');
+  assert.ok(webAppSrc.includes('encryptSyncPayload'));
+  assert.ok(webAppSrc.includes('mergeSyncStates'));
+  assert.ok(webAppSrc.includes('getEvidenceLevelMeta'));
+  assert.ok(webAppSrc.includes('getGroupNewStatus'));
+  assert.ok(htmlSrc.includes('id="new7dToggleBtn"'));
+  assert.ok(htmlSrc.includes('id="syncErrorBanner"'));
+  assert.ok(htmlSrc.includes('value="meta"'));
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

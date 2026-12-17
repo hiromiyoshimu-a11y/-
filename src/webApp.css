@@ -710,9 +710,46 @@ body.light-theme .paper-card.is-new {
   color: var(--badge-rct-text);
 }
 
+.design-badge.meta {
+  background-color: rgba(139, 92, 246, 0.16);
+  color: #a78bfa;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+}
+
 .design-badge.prospective {
   background-color: var(--badge-prosp-bg);
   color: var(--badge-prosp-text);
+}
+
+.design-badge.trial {
+  background-color: rgba(59, 130, 246, 0.16);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+.design-badge.observational {
+  background-color: rgba(14, 165, 233, 0.14);
+  color: #38bdf8;
+  border: 1px solid rgba(14, 165, 233, 0.3);
+}
+
+.design-badge.protocol {
+  background-color: rgba(20, 184, 166, 0.15);
+  color: #2dd4bf;
+  border: 1px solid rgba(20, 184, 166, 0.35);
+}
+
+.design-badge.guideline,
+.design-badge.review {
+  background-color: rgba(217, 70, 239, 0.14);
+  color: #e879f9;
+  border: 1px solid rgba(217, 70, 239, 0.3);
+}
+
+.design-badge.basic {
+  background-color: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.3);
 }
 
 .design-badge.case {
@@ -720,9 +757,16 @@ body.light-theme .paper-card.is-new {
   color: var(--badge-case-text);
 }
 
+.design-badge.unknown,
 .design-badge.other {
   background-color: var(--bg-primary);
   color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.new-badge.related-new-badge {
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.28);
 }
 
 .sample-badge {

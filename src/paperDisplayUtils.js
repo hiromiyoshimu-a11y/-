@@ -180,3 +180,114 @@ export function normalizeAbstractHeadings(text) {
   str = str.replace(/\n{2,}/g, '\n').trim();
   return str;
 }
+
+const MONTH_NAME_MAP = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+  jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11
+};
+
+/**
+ * 掲載日文字列（YYYY-Mon-DD / YYYY-MM-DD / YYYY-Mon）を UTC 00:00:00 のタイムスタンプへ変換する
+ */
+export function parsePubDateUtcMs(pubDate) {
+  const s = String(pubDate || '').trim();
+  if (!s) return NaN;
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) {
+    return Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+  }
+  const monDay = s.match(/^(\d{4})-([A-Za-z]{3})-(\d{1,2})/);
+  if (monDay) {
+    const m = MONTH_NAME_MAP[monDay[2].toLowerCase()];
+    if (m !== undefined) return Date.UTC(Number(monDay[1]), m, Number(monDay[3]));
+  }
+  const monOnly = s.match(/^(\d{4})-([A-Za-z]{3})$/);
+  if (monOnly) {
+    const m = MONTH_NAME_MAP[monOnly[2].toLowerCase()];
+    if (m !== undefined) return Date.UTC(Number(monOnly[1]), m, 1);
+  }
+  const parsed = Date.parse(s);
+  if (Number.isNaN(parsed)) return NaN;
+  const d = new Date(parsed);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+/**
+ * 掲載日（pubDate）基準で直近 days 日以内（0 <= 経過日数 <= days）の新着論文かを判定する
+ */
+export function isNewPaperWithinDays(paper, referenceNowMs = Date.now(), days = 7) {
+  const pubMs = parsePubDateUtcMs(paper?.pubDate);
+  if (Number.isNaN(pubMs)) return false;
+  const refDate = new Date(referenceNowMs);
+  const refDayUtc = Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth(), refDate.getUTCDate());
+  const diffDays = (refDayUtc - pubMs) / (24 * 60 * 60 * 1000);
+  return diffDays >= 0 && diffDays <= days;
+}
+
+/**
+ * グループ化論文の新着判定：代表論文の掲載日で判定し、関連論文側に新着があるかも返す
+ */
+export function getGroupNewStatus(repPaper, relatedPapers = [], referenceNowMs = Date.now(), days = 7) {
+  const isNew = isNewPaperWithinDays(repPaper, referenceNowMs, days);
+  const relatedNewCount = Array.isArray(relatedPapers)
+    ? relatedPapers.filter(r => isNewPaperWithinDays(r, referenceNowMs, days)).length
+    : 0;
+  return {
+    isNew,
+    hasRelatedNew: relatedNewCount > 0,
+    relatedNewCount
+  };
+}
+
+/**
+ * 研究デザイン（エビデンスレベル）のカード・モーダル・フィルタ統一メタ情報を返す
+ * 分類が不明な論文は推測せず「分類不明」を返す。
+ */
+export function getEvidenceLevelMeta(paper) {
+  const rawLabel = String(paper?.studyTypeLabel || paper?.studyType || '').trim();
+  const rank = Number(paper?.designRank);
+
+  if (rank === 1 || /無作為化比較試験|\bRCT\b/i.test(rawLabel)) {
+    return { label: 'RCT', detailLabel: '無作為化比較試験 (RCT)', badgeClass: 'rct', filterKey: 'rct' };
+  }
+  if (rank === 1.5 || /メタ分析|メタ解析/.test(rawLabel)) {
+    return { label: 'メタ解析', detailLabel: 'メタ解析', badgeClass: 'meta', filterKey: 'meta' };
+  }
+  if (rank === 2 || /前向き研究/.test(rawLabel)) {
+    return { label: '前向き研究', detailLabel: '前向き研究', badgeClass: 'prospective', filterKey: 'prospective' };
+  }
+  if (rank === 2.5 || /臨床試験/.test(rawLabel)) {
+    return { label: '臨床試験', detailLabel: '臨床試験（単群等）', badgeClass: 'trial', filterKey: 'trial' };
+  }
+  if (rank === 3 || /観察研究/.test(rawLabel)) {
+    return { label: '観察研究', detailLabel: '観察研究・その他', badgeClass: 'observational', filterKey: 'observational' };
+  }
+  if (rank === 3.5 || /基礎研究/.test(rawLabel) || paper?.isBasicStudy === true) {
+    return { label: '基礎研究', detailLabel: '基礎研究', badgeClass: 'basic', filterKey: 'basic' };
+  }
+  if (/ガイドライン|コンセンサス/.test(rawLabel)) {
+    return { label: 'ガイドライン', detailLabel: 'ガイドライン・コンセンサス', badgeClass: 'guideline', filterKey: 'review' };
+  }
+  if (rank === 4 || /レビュー|総説/.test(rawLabel)) {
+    return { label: '総説', detailLabel: 'レビュー・総説', badgeClass: 'review', filterKey: 'review' };
+  }
+  if (rank === 5 || /試験プロトコル|プロトコル/.test(rawLabel)) {
+    return { label: '試験プロトコル', detailLabel: '試験プロトコル', badgeClass: 'protocol', filterKey: 'protocol' };
+  }
+  if (rank === 99 || /症例報告/.test(rawLabel)) {
+    return { label: '症例報告', detailLabel: '症例報告', badgeClass: 'case', filterKey: 'case' };
+  }
+  return { label: '分類不明', detailLabel: '分類不明', badgeClass: 'unknown', filterKey: 'unknown' };
+}
+
+/**
+ * フィルタ（rct / meta / prospective / case）とエビデンスレベル分類の一致判定
+ */
+export function matchesDesignFilter(paper, filterTab) {
+  const meta = getEvidenceLevelMeta(paper);
+  if (filterTab === 'rct') return meta.filterKey === 'rct';
+  if (filterTab === 'meta') return meta.filterKey === 'meta';
+  if (filterTab === 'prospective') return meta.filterKey === 'prospective';
+  if (filterTab === 'case') return meta.filterKey === 'case';
+  return true;
+}
