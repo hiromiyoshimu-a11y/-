@@ -273,7 +273,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\b(?:we\\s+analyzed|we\\s+analysed|analyzed|analysed)\\s+(?:all\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bamong\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,4}?(?:physicians|respondents|clinicians|electrophysiologists)[^.;]{0,40}\\bresponded\\b`, 'gi'),
-    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:\\((?!\\s*\\d+(?:\\.\\d+)?\\s*%\\s*\\))[^)]{1,80}\\)\\s+)?(?:[a-z0-9-]+\\s+){0,3}?${SUBJECT_NOUN}(?!\\s+(?:\\([^)]*\\)\\s*)?(?:responded|were\\s+responders)\\b|\\s+were\\s+(?:assigned|allocated|randomi[sz]ed)\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
+    new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?!rcts?\\b|trials?\\b|studies\\b|cohorts?\\b|centers?\\b|centres?\\b|articles?\\b|papers?\\b|reports?\\b)(?:\\((?!\\s*\\d+(?:\\.\\d+)?\\s*%\\s*\\))[^)]{1,80}\\)\\s+)?(?:[a-z-]+\\s+){0,3}?${SUBJECT_NOUN}(?!\\s+(?:\\([^)]*\\)\\s*)?(?:responded|were\\s+responders)\\b|\\s+were\\s+(?:assigned|allocated|randomi[sz]ed)\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
     new RegExp(`\\bcohort\\s+study\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bmeta-analysis\\s+of\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b`, 'gi')
   ];
@@ -429,7 +429,7 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
   const isMetaOrSysReviewPt = hasPt('meta-analysis') || hasPt('systematic review') || hasPt('network meta-analysis');
   const isMetaOrSysReviewText =
     /\b(?:meta-?analysis|meta-?regression|systematic\s+review|pooled\s+analysis)\b/i.test(lowerTitle) ||
-    /\b(?:systematic\s+review\s+and\s+meta-?analysis|network\s+meta-?analysis|inverse-variance\s+random-effects|pooled\s+using\s+a\s+random-effects|prisma\s+guid(?:ance|elines))\b/i.test(lowerAbs);
+    /\b(?:systematic\s+review\s+and\s+meta-?analysis|network\s+meta-?analysis|aggregate-data\s+meta-?analysis|study-level\s+random-?effects\s+meta-?analysis|(?:we\s+(?:conducted|performed)|was\s+performed\s+as)\s+(?:a|an)\s+(?:[a-z-]+\s+){0,3}?meta-?analysis|inverse-variance\s+random-effects|pooled\s+using\s+a\s+random-effects|prisma\s+guid(?:ance|elines))\b/i.test(lowerAbs);
 
   const isProtocolText =
     hasPt('clinical trial protocol') ||

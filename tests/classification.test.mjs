@@ -2042,3 +2042,59 @@ test('Phase 48: sync copy & strict isValidSyncCode, regen rollback, 心嚢液貯
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
+
+test('Phase 49: 43070203 メタ解析/E3-PFA, 42418771 N=3459, 43205528 ペンタスライン, 42633024 鳩胸, 42774624 肺静脈隔離, 43196884 VA, 42488150, Bachmann統一, 伝導解剖整合', () => {
+  // 1. 43070203 (E3-PFA) meta-analysis classification & title
+  const p4307 = getPaperOrFail('43070203');
+  assert.equal(p4307.designRank, 1.5);
+  assert.equal(getEvidenceLevelMeta(p4307).label, 'メタ解析');
+  assert.equal(classifyStudyDesignAndSampleSize(p4307.title, p4307.abstract, p4307.publicationTypes || [], p4307.meshTerms || []).designRank, 1.5);
+  assert.ok((p4307.titleJa || '').includes('E3-PFAコラボレーション'));
+  assert.equal(/。\s*3$/.test(p4307.titleJa || ''), false);
+
+  // 2. 42418771 N=3,459 (not 18 RCTs)
+  const p4241 = getPaperOrFail('42418771');
+  assert.equal(p4241.sampleSize, 3459);
+  assert.equal(classifyStudyDesignAndSampleSize(p4241.title, p4241.abstract, p4241.publicationTypes || [], p4241.meshTerms || []).sampleSize, 3459);
+
+  // 3. 43205528 ペンタスライン (0 Cyrillic) & guard rejects Cyrillic
+  const p4320 = getPaperOrFail('43205528');
+  assert.equal(matchesPaperSearch(p4320, 'ペンタスライン'), true);
+  assert.equal(isTitleComplete('ペнтаスラインパルスフィールドアブレーション'), false);
+
+  // 4. 42633024 鳩胸 (pectus carinatum) & 左側副伝導路
+  const p4263 = getPaperOrFail('42633024');
+  assert.ok((p4263.titleJa || '').includes('鳩胸（pectus carinatum）'));
+  assert.ok((p4263.abstractJa || '').includes('鳩胸（pectus carinatum）'));
+  assert.equal(/肺胸部|カリナタム/.test(`${p4263.titleJa}\n${p4263.abstractJa}`), false);
+
+  // 5. 42774624 肺静脈隔離
+  const p42774 = getPaperOrFail('42774624');
+  assert.ok((p42774.abstractJa || '').includes('肺静脈隔離'));
+  assert.equal(/肺静脈分離/.test(p42774.abstractJa || ''), false);
+
+  // 6. 43196884 VA (no 退役軍人治療; legitimate 41895321 退役軍人保健局 preserved)
+  const p4319 = getPaperOrFail('43196884');
+  assert.ok((p4319.abstractJa || '').includes('VA（心室性不整脈）'));
+  assert.equal(/退役軍人/.test(p4319.abstractJa || ''), false);
+  assert.ok((getPaperOrFail('41895321').abstractJa || '').includes('退役軍人保健局'));
+
+  // 7. 42488150 titleJa
+  const p4248 = getPaperOrFail('42488150');
+  assert.ok((p4248.titleJa || '').includes('マーシャル静脈へのエタノール注入を併用した'));
+  assert.equal(/同時静脈/.test(p4248.titleJa || ''), false);
+
+  // 8. Dataset-wide 0 remaining for Cyrillic/non-JP, 肺胸部, 肺静脈分離, 退役軍人治療, Bachmann variants
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/[\u0400-\u04FF\uAC00-\uD7AF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F]/.test(all), false, `Foreign script remains in PMID ${p.pmid}`);
+    assert.equal(/肺胸部|肺静脈分離|退役軍人治療|バックマンバンドル|Bachmann\s*のバンドル|バックマン束/i.test(all), false, `Phase 49 defect remains in PMID ${p.pmid}`);
+  }
+
+  // 9. 伝導解剖 search UI & test alignment (exact 8 hits including 42633024)
+  const expected8 = ['42945477', '42409231', '43132203', '43055716', '43044945', '42633024', '42468793', '42250896'].sort();
+  const actual8 = (papersData.papers || []).filter(p => matchesPaperSearch(p, '伝導解剖')).map(p => String(p.pmid)).sort();
+  assert.deepEqual(actual8, expected8);
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
