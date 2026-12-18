@@ -209,10 +209,18 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
   }
 
   // 「was/were available in N of M patients」（例: EAST-AFNET 4 がんサブ解析: Cancer history was available in 2779 of 2789 patients）
+  // ただし「included the first M consecutive patients ... Follow-up ... was available in N patients」（例: 42234368）はコホート総数 M（追跡可能 N 例）として返す
   const availableInOfMatch = lowerCombined.match(new RegExp(`\\b(?:was|were)\\s+available\\s+(?:in|for)\\s+(${NUM_TOKEN})\\s+(?:of\\s+${NUM_TOKEN}\\s+)?${SUBJECT_NOUN}\\b`, 'i'));
   if (availableInOfMatch) {
     const val = parseFlexibleInt(availableInOfMatch[1]);
     if (val > 0) {
+      const cohortFirstM = lowerCombined.match(new RegExp(`\\bincluded\\s+(?:the\\s+)?first\\s+(${NUM_TOKEN})\\s+consecutive\\s+${SUBJECT_NOUN}\\b`, 'i'));
+      if (cohortFirstM) {
+        const cohortN = parseFlexibleInt(cohortFirstM[1]);
+        if (cohortN > val) {
+          return { sampleSize: cohortN, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `cohort:${cohortN} (追跡可能${val}例)` };
+        }
+      }
       return { sampleSize: val, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `analyzed:${availableInOfMatch[0].slice(0, 60)}` };
     }
   }
@@ -231,6 +239,21 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
 
   // 1. 最優先（Tier 1）：解析対象総数・ITT解析数・全体コホート数を明示するパターン
   // 1a. 「Among N consecutive ..., M patients ... were included in the analysis」や「N met inclusion criteria」「N/M completed data transfer」「from N individual patients」「Of N women and M men」「performed on N patients ... Of the M patients without」等の明示的解析コホートを最優先
+  const sumCarriersAndRelatives = cleanCombined.match(new RegExp(`\\bwe\\s+examined\\s+(${NUM_TOKEN})\\s+[a-z0-9-]+\\s+carriers\\s+and\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9/-]+\\s+){0,4}?relatives\\b`, 'i'));
+  if (sumCarriersAndRelatives) {
+    const v1 = parseFlexibleInt(sumCarriersAndRelatives[1]);
+    const v2 = parseFlexibleInt(sumCarriersAndRelatives[2]);
+    if (v1 > 0 && v2 > 0) {
+      return { sampleSize: v1 + v2, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `cohort:${v1}+${v2} (保有者${v1}例・対照${v2}例)` };
+    }
+  }
+  const hospitalizationsMatch = cleanCombined.match(new RegExp(`\\bamong\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?hospitalizations\\b`, 'i'));
+  if (hospitalizationsMatch) {
+    const val = parseFlexibleInt(hospitalizationsMatch[1]);
+    if (val > 0) {
+      return { sampleSize: val, sampleUnit: '件', sampleSizeConfidence: '確定', sampleSizeBasis: `analyzed:${val.toLocaleString()} hospitalizations (入院件数)` };
+    }
+  }
   const sumStudyAndControl = cleanCombined.match(new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,4}?${SUBJECT_NOUN}[\\s\\S]{0,160}?\\bstudy\\s+group\\b[\\s\\S]{0,360}?\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,6}?${SUBJECT_NOUN}[\\s\\S]{0,160}?\\b(?:historical\\s+)?control\\s+group\\b`, 'i'));
   if (sumStudyAndControl) {
     const v1 = parseFlexibleInt(sumStudyAndControl[1]);
@@ -259,6 +282,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\ba\\s+total\\s+of\\s+${NUM_TOKEN}\\s+(?:rcts?|studies|trials)\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)`, 'gi'),
     new RegExp(`\\b(?:clinical\\s+)?studies\\s+with\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bcontributed\\s+(${NUM_TOKEN})\\s+(?:subjects|patients)\\b`, 'gi'),
+    new RegExp(`\\brecordings?\\s+from\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bamong\\s+${NUM_TOKEN}\\s+[^.;]{0,90},\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b(?:[^.]|\\d\\.\\d){0,150}\\bwere\\s+included\\s+in\\s+the\\s+analysis\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN})\\s+met\\s+inclusion\\s+criteria\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN})\\s*\\/\\s*${NUM_TOKEN}\\s*(?:\\([^)]*\\)\\s*)?completed\\s+data\\s+transfer\\b`, 'gi'),
@@ -511,11 +535,11 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     studyTypeLabel = 'ガイドライン・コンセンサス';
     designBasis = 'pubType:Guideline';
   }
-  // 6. Publication Type: Review
-  else if (hasPt('review')) {
+  // 6. Publication Type: Review または抄録中の明示的総説表現
+  else if (hasPt('review') || /\bthis\s+(?:state-of-the-art|narrative|clinical|comprehensive|topical|focused|expert)\s+review\b/i.test(lowerAbs)) {
     designRank = 4;
     studyTypeLabel = 'レビュー・総説';
-    designBasis = 'pubType:Review';
+    designBasis = hasPt('review') ? 'pubType:Review' : 'text:review';
   }
   // 7. 症例報告 / ケースシリーズ
   else if (isCaseReport) {
@@ -540,9 +564,8 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     const absBeforeConclusion = lowerAbs.split(/\bconclusions?(?:\s+and\s+relevance)?\s*:/i)[0] || lowerAbs;
     if (
       lowerTitle.includes('prospective') ||
-      absBeforeConclusion.includes('prospective study') ||
-      absBeforeConclusion.includes('prospectively enrolled') ||
-      absBeforeConclusion.includes('prospective registry')
+      /\bprospective(?:,\s*|\s+)(?:(?:multicenter|multi-center|single-center|observational|cohort|international|nationwide|clinical|open-label|non-?randomi[sz]ed)\s+){0,3}(?:study|cohort|registry|analysis|evaluation)\b/i.test(absBeforeConclusion) ||
+      absBeforeConclusion.includes('prospectively enrolled')
     ) {
       designRank = 2;
       studyTypeLabel = '前向き研究 (Prospective)';

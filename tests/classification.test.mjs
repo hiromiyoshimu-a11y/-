@@ -2358,3 +2358,51 @@ test('Phase 55: BiB 42234368 meaning inversion & reachability, 42936554/42911156
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
+
+test('Phase 56: 42430079 調節帯 sync, tachyarrhythmia unification, N extraction (42389455/42369781/43183243/42234368), 42234368/43205526/43172608/43197424, design labels (43191343/43172606), space cleanup', () => {
+  // 1. 42430079 display & generation canonical term unified to 調節帯
+  const p4243 = getPaperOrFail('42430079');
+  assert.ok(normalizeMedicalTerms(p4243.summaryJa || '').includes('右室調節帯'));
+  assert.equal(normalizeMedicalTerms(p4243.summaryJa || '').includes('モデレーターバンド'), false);
+  assert.equal(matchesPaperSearch(p4243, '調節帯'), true);
+  assert.equal(matchesPaperSearch(p4243, 'モデレーターバンド'), true);
+
+  // 2. N extraction & breakdown display
+  const p4238 = getPaperOrFail('42389455');
+  assert.equal(p4238.sampleSize, 134114);
+  assert.equal(p4238.sampleUnit, '件');
+  assert.ok((p4238.sampleSizeBasis || '').includes('入院件数'));
+  assert.ok((p4238.summaryJa || '').includes('134,114件の心房細動入院'));
+  assert.equal(getPaperOrFail('42369781').sampleSize, 47);
+  const p4318 = getPaperOrFail('43183243');
+  assert.equal(p4318.sampleSize, 132);
+  assert.ok((p4318.sampleSizeBasis || '').includes('保有者66例・対照66例'));
+  const p4223 = getPaperOrFail('42234368');
+  assert.equal(p4223.sampleSize, 100);
+  assert.ok((p4223.sampleSizeBasis || '').includes('追跡可能52例'));
+  assert.ok((p4223.abstractJa || '').includes('BiB滞留時間は26.0[21.0;37.5]分'));
+  assert.equal(/26\.0\[21\.0;71\.0\]/.test(p4223.abstractJa || ''), false);
+
+  // 3. 43205526 rebounded, 43172608 coronial, 43197424 blanking, 43191343 & 43172606 design labels
+  const p4320 = getPaperOrFail('43205526');
+  assert.equal(/回復した|回復しました/.test(p4320.abstractJa || ''), false);
+  assert.ok((p4320.abstractJa || '').includes('再上昇した'));
+  assert.ok((p4320.abstractJa || '').includes('年齢差5歳増加あたり'));
+  assert.ok((getPaperOrFail('43172608').abstractJa || '').includes('国家検視情報システム'));
+  assert.ok((getPaperOrFail('43197424').summaryJa || '').includes('ベースラインから90日間のブランキング期間'));
+  assert.equal(getPaperOrFail('43191343').studyTypeLabel, 'レビュー・総説');
+  assert.equal(getPaperOrFail('43172606').studyTypeLabel, '前向き研究 (Prospective)');
+
+  // 4. Dataset-wide 0 remaining for Phase 56 defects & Japanese half-width spaces
+  const SPACE_RE = /(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[A-Za-z0-9(（])|(?<=[A-Za-z0-9)）]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/;
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/タキ不整脈|タキアリズム|心房性頻脈|両房性頻脈|大再入性頻脈|冠状情報/.test(all), false, `Phase 56 defect remains in PMID ${p.pmid}`);
+    assert.equal(SPACE_RE.test(p.titleJa || ''), false, `Space remains in titleJa for PMID ${p.pmid}`);
+    assert.equal(SPACE_RE.test(p.abstractJa || ''), false, `Space remains in abstractJa for PMID ${p.pmid}`);
+  }
+
+  // 5. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});

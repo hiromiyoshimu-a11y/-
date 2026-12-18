@@ -2703,7 +2703,7 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
     const sampleUnit = paper.sampleUnit || '例';
     const isPatientVsProc = /patients?/i.test(String(paper.sampleSizeBasis || '')) && /手技|procedures?/i.test(`${paper.summaryJa || ''} ${paper.abstract || ''}`);
     const isSubgroupBadge = isSubgroupSampleBadge(paper);
-    const splitArmMatch = String(paper.sampleSizeBasis || '').match(/[（(](介入\d+例・対照\d+例)[）)]/);
+    const splitArmMatch = String(paper.sampleSizeBasis || '').match(/[（(]((?:介入|保有者)\d+例・対照\d+例|追跡可能\d+例|入院件数)[）)]/);
     const badgeSuffix = splitArmMatch ? `（${splitArmMatch[1]}）` : (isPatientVsProc ? '（患者数）' : (isSubgroupBadge ? '（部分集団）' : ''));
     const sampleStr = paper.sampleSize > 0
       ? `N=${paper.sampleSize.toLocaleString()}${sampleUnit}${badgeSuffix}`
@@ -2991,6 +2991,10 @@ window.openDetail = function(pmid, options = {}) {
         else if (b.startsWith('basic:animal')) label = '動物頭数';
         else if (b.startsWith('basic:specimen')) label = '検体数';
         else if (b.startsWith('report-only:')) label = '報告件数のみ・患者数不明';
+        const breakdownM = b.match(/[（(]((?:介入|保有者)\d+例・対照\d+例|追跡可能\d+例|入院件数)[）)]/);
+        if (breakdownM && label && !label.includes(breakdownM[1])) {
+          label += `（${breakdownM[1]}）`;
+        }
         return label ? ` <span style="font-size:11.5px; color:var(--text-muted);">（根拠: ${label}）</span>` : '';
       })()})</span></div>
       <div class="meta-item"><span class="meta-label">著者</span><span class="meta-value">${escapeHtml(paper.authors || '著者情報なし（編集部記事等）')}</span></div>

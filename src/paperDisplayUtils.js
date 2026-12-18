@@ -62,7 +62,7 @@ export const MEDICAL_TERM_FIXES = [
   [/acute procedural success|急性手技成功|急性処置成功/gi, '急性期手技成功'],
   [/left atrial posterior wall|左心房後壁/gi, '左房後壁'],
   [/rhythm control|調律制御/gi, 'リズムコントロール'],
-  [/blanking period|空白期間/gi, 'ブランキング期間'],
+  [/blanking period|空白期間|ブランク期間/gi, 'ブランキング期間'],
   [/left atrial catheter dwell times?|左心房カテーテルの?滞留時間|左房カテーテル滞留時間/gi, '左房滞在時間'],
   [/バリパルス/g, 'Varipulse'],
   [/蛍光透視|透視検査/g, '透視'],
@@ -86,14 +86,18 @@ export const MEDICAL_TERM_FIXES = [
   [/false tendons?|偽腱索|偽腱|仮性腱(?!索)/gi, '仮性腱索'],
   [/Activation mapping|活性化マップ/g, 'アクチベーションマップ'],
   [/activation mapping|活性化マッピング|興奮マッピング|アクティベーションマッピング/gi, 'アクチベーションマッピング'],
-  [/moderat(?:e|or) band|調節帯|モデレータバンド/gi, 'モデレーターバンド'],
+  [/moderat(?:e|or) band|モデレータ(?:ー)?バンド/gi, '調節帯'],
   [/left atrial dilat(?:at)?ion|左心房拡張|左心房拡大|左房拡張/gi, '左房拡大'],
   [/recurrence-free rate|無再発率|再発回避率/gi, '非再発率'],
   [/分界稜[（(]\s*crista\s+terminalis\s*[:：]\s*CT\s*[）)]/gi, '分界稜（CT）'],
   [/crista terminalis|終端クリスタ|終末クリスタ|クリスタ・ターミナーリス|クリスタ・ターミナルリス/gi, 'クリスタ・ターミナリス'],
   [/分界陵/g, '分界稜'],
   [/心臓内心エコー(?:検査)?|心腔内心エコー(?:検査)?|心内心エコー(?:検査)?/g, '心腔内超音波'],
+  [/心房性頻脈/g, '心房性頻拍'],
   [/心房頻脈/g, '心房頻拍'],
+  [/両房性頻脈/g, '両房性頻拍'],
+  [/大再入性頻脈/g, '大再入性頻拍'],
+  [/頻脈周期の?長さ?/g, '頻拍周期長'],
   [/局所性心房頻拍/g, '限局性心房頻拍'],
   [/Venous Vascular Closure System Versus Conventional Figure of Eight Suture Following Single Shot Device Pulmonary Vein Isolation/gi, 'シングルショットデバイスによる肺静脈隔離における静脈閉鎖システムと従来の八の字縫合の比較'],
   [/静脈血管閉鎖システムとシングルショットデバイス肺静脈隔離後の\s*8\s*本の縫合糸による従来の図/g, 'シングルショットデバイスによる肺静脈隔離における静脈閉鎖システムと従来の八の字縫合の比較'],
@@ -159,7 +163,9 @@ export function matchesPaperSearch(paper, query) {
     '体外膜型人工肺': ['ecmo', '体外式膜型人工肺', '体外膜型酸素化'],
     'ecmo': ['体外膜型人工肺', '体外式膜型人工肺', '体外膜型酸素化'],
     'クリスタ・ターミナリス': ['分界稜', 'crista terminalis'],
-    '分界稜': ['クリスタ・ターミナリス', 'crista terminalis']
+    '分界稜': ['クリスタ・ターミナリス', 'crista terminalis'],
+    '調節帯': ['モデレーターバンド', 'moderator band'],
+    'モデレーターバンド': ['調節帯', 'moderator band']
   };
 
   const matchesToken = (tok) => {
