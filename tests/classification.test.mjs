@@ -2450,3 +2450,58 @@ test('Phase 57: successful->成功, N extraction (42159524/43044945/41915365/432
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
+
+test('Phase 58: vs. duplicate corruption fix, 42690164/41849741/42322511/42541479, N extraction (43078293/42920836/42418822), titleJa clean, 42967317/42159524/42669174, 人/例 unification', () => {
+  // 1. splitTextAtSentenceBoundaries never splits on vs.
+  const chunks = splitTextAtSentenceBoundaries('Recurrence was higher (53.4% vs. 29.3%, p = 0.008). Next sentence.', 40);
+  assert.equal(chunks.some(c => /vs\.$/.test(c.trim())), false, 'Must not split right after vs.');
+
+  // 2. vs. duplicate fixes, 42690164 untranslated EN = 0, 41849741 RMST & デバイス群
+  assert.ok((getPaperOrFail('42956187').abstractJa || '').includes('53.4%対29.3%'));
+  assert.ok((getPaperOrFail('42920836').abstractJa || '').includes('39%対25%'));
+  const p4269 = getPaperOrFail('42690164');
+  assert.equal(/We evaluated whether|antiplatelet agent\) in patients/.test(p4269.abstractJa || ''), false);
+  assert.ok((p4269.abstractJa || '').includes('6.7%対16.3%'));
+  const p4184 = getPaperOrFail('41849741');
+  assert.equal(/機器群/.test(p4184.abstractJa || ''), false);
+
+  // 3. 42322511 IQR, 42541479 N=35,886 & no 構造q的, 42669174 own summaryJa (N=7,004)
+  assert.ok((getPaperOrFail('42322511').summaryJa || '').includes('IQR 90-100'));
+  assert.ok((getPaperOrFail('42541479').abstractJa || '').includes('35,886'));
+  assert.equal(/構造q的/.test(getPaperOrFail('42541479').summaryJa || ''), false);
+  const p4266 = getPaperOrFail('42669174');
+  assert.equal(p4266.summaryStatus, 'ok');
+  assert.ok((p4266.summaryJa || '').includes('7,004'));
+
+  // 4. N extraction: 43078293 N=3755件, 42920836 N=247件, 42418822 N=247例
+  assert.equal(getPaperOrFail('43078293').sampleSize, 3755);
+  assert.equal(getPaperOrFail('43078293').sampleUnit, '件');
+  assert.equal(getPaperOrFail('42920836').sampleSize, 247);
+  assert.equal(getPaperOrFail('42920836').sampleUnit, '件');
+  assert.equal(getPaperOrFail('42418822').sampleSize, 247);
+
+  // 5. titleJa pollution cleaned & 42967317 / 42430079 / 42159524
+  assert.equal(/^R1/.test(getPaperOrFail('42394818').titleJa || ''), false);
+  assert.equal(/^「/.test(getPaperOrFail('42669174').titleJa || ''), false);
+  assert.equal(/^「/.test(getPaperOrFail('43116585').titleJa || ''), false);
+  assert.ok((getPaperOrFail('42967317').titleJa || '').includes('束室副伝導路'));
+  assert.equal(/限られています/.test(getPaperOrFail('42159524').abstractJa || ''), false);
+
+  // 6. Dataset-wide 0 remaining for Phase 58 defects & deterministic 人/例 unification (exclusions preserved)
+  let exclJinnen = 0, exclJinko = 0;
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/(\d+(?:\.\d+)?)\s*[%％]\s*対\s*\1\s*[%％]\s*[)）]?\s*[。.]\s*\d+(?:\.\d+)?\s*[%％]/.test(p.abstractJa || ''), false, `vs. dup remains in ${p.pmid}`);
+    assert.equal(/筋膜心室経路|心室筋束|下位リード/.test(all), false, `Phase 58 term remains in ${p.pmid}`);
+    assert.equal(/\d+人の患者/.test(all), false, `人の患者 remains in ${p.pmid}`);
+    assert.equal(/\d+例の患者/.test(p.summaryJa || ''), false, `例の患者 remains in summaryJa of ${p.pmid}`);
+    exclJinnen += (all.match(/人年/g) || []).length;
+    exclJinko += (all.match(/人口/g) || []).length;
+  }
+  assert.ok(exclJinnen >= 24, `人年 exclusion must be preserved (got ${exclJinnen})`);
+  assert.ok(exclJinko >= 68, `人口 exclusion must be preserved (got ${exclJinko})`);
+
+  // 7. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});

@@ -215,9 +215,9 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
       return { sampleSize: val, sampleUnit: '件', sampleSizeConfidence: '確定', sampleSizeBasis: `analyzed:${val} CTA studies` };
     }
   }
-  const procOnlyMatch = lowerCombined.match(new RegExp(`\\bstudy\\s+included\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?procedures\\b`, 'i'));
+  const procOnlyMatch = lowerCombined.match(new RegExp(`\\b(?:study\\s+included\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?procedures|(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?procedures\\s+were\\s+included)\\b`, 'i'));
   if (procOnlyMatch && !/\b\d[\d,]*\s+(?:consecutive\s+)?patients\b/i.test(lowerCombined)) {
-    const val = parseFlexibleInt(procOnlyMatch[1]);
+    const val = parseFlexibleInt(procOnlyMatch[1] || procOnlyMatch[2]);
     if (val > 0) {
       return { sampleSize: val, sampleUnit: '件', sampleSizeConfidence: '確定', sampleSizeBasis: `analyzed:${val} procedures` };
     }
@@ -306,7 +306,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\bcontributed\\s+(${NUM_TOKEN})\\s+(?:subjects|patients)\\b`, 'gi'),
     new RegExp(`\\brecordings?\\s+from\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\bamong\\s+${NUM_TOKEN}\\s+[^.;]{0,90},\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b(?:[^.]|\\d\\.\\d){0,150}\\bwere\\s+included\\s+in\\s+the\\s+analysis\\b`, 'gi'),
-    new RegExp(`\\b(${NUM_TOKEN})\\s+met\\s+inclusion\\s+criteria\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN})\\s+(?:${SUBJECT_NOUN}\\s+)?met\\s+(?:the\\s+)?(?:analysis|inclusion)\\s+criteria\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN})\\s*\\/\\s*${NUM_TOKEN}\\s*(?:\\([^)]*\\)\\s*)?completed\\s+data\\s+transfer\\b`, 'gi'),
     new RegExp(`\\bfrom\\s+(${NUM_TOKEN})\\s+individual\\s+patients\\b`, 'gi'),
     new RegExp(`\\ball\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s+(?:implanted|undergoing|enrolled|included|treated|followed)\\b`, 'gi'),
