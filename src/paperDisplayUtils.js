@@ -327,3 +327,132 @@ export function computeFilterBarScrollState({
     hasScrollRight: maxScroll > 2 && sl < maxScroll - 2
   };
 }
+
+/**
+ * 表示側の丁寧語→常体正規化（保存データは改変しない）
+ * 「特徴とします。」→「特徴としる。」のようなサ変誤変換を防ぎ、正しく「特徴とする。」へ変換する。
+ */
+export function normalizeDisplayJotai(text) {
+  if (!text) return '';
+  let s = String(text);
+
+  s = s.replace(/([一-龠ァ-ヴー]{2,})しました/g, '$1した');
+  s = s.replace(/されました/g, 'された');
+  s = s.replace(/できました/g, 'できた');
+  s = s.replace(/なりました/g, 'なった');
+  s = s.replace(/ありました/g, 'あった');
+  s = s.replace(/いました/g, 'いた');
+  s = s.replace(/見られました/g, '認めた');
+  s = s.replace(/認められました/g, '認めた');
+  s = s.replace(/得られました/g, '得られた');
+  s = s.replace(/含まれました/g, '含まれた');
+  s = s.replace(/示しました/g, '示した');
+  s = s.replace(/行いました/g, '行った');
+  s = s.replace(/用いました/g, '用いた');
+  s = s.replace(/伴いました/g, '伴った');
+  s = s.replace(/生じました/g, '生じた');
+  s = s.replace(/要しました/g, '要した');
+  s = s.replace(/達しました/g, '達した');
+  s = s.replace(/減らしました/g, '減らした');
+  s = s.replace(/増やしました/g, '増やした');
+  s = s.replace(/もたらしました/g, 'もたらした');
+  s = s.replace(/引き起こしました/g, '引き起こした');
+  s = s.replace(/起こしました/g, '起こした');
+  s = s.replace(/一致しました/g, '一致した');
+  s = s.replace(/除外しました/g, '除外した');
+  s = s.replace(/割り当てました/g, '割り当てた');
+  s = s.replace(/としました(?=[。、\n\r\t 　\(\)（）]|$)/g, 'とした');
+  s = s.replace(/にしました(?=[。、\n\r\t 　\(\)（）]|$)/g, 'にした');
+  s = s.replace(/しました(?=[。、\n\r\t 　\(\)（）]|$)/g, 'した');
+
+  s = s.replace(/しています/g, 'している');
+  s = s.replace(/されています/g, 'されている');
+  s = s.replace(/ていました/g, 'ていた');
+  s = s.replace(/ています/g, 'ている');
+  s = s.replace(/ていません/g, 'ていない');
+  s = s.replace(/せられます/g, 'せられる');
+  s = s.replace(/られます/g, 'られる');
+  s = s.replace(/見られます/g, '認める');
+  s = s.replace(/認められます/g, '認める');
+  s = s.replace(/考えられます/g, '考えられる');
+  s = s.replace(/思われます/g, '思われる');
+  s = s.replace(/望まれます/g, '望まれる');
+  s = s.replace(/求められます/g, '求められる');
+  s = s.replace(/含まれます/g, '含まれる');
+  s = s.replace(/得られます/g, '得られる');
+
+  s = s.replace(/([一-龠]{2,})します/g, '$1する');
+  s = s.replace(/([ァ-ヴー]+)します/g, '$1する');
+
+  s = s.replace(/可能性があります/g, '可能性がある');
+  s = s.replace(/([高低大少重軽長短深浅明確有意])くなります/g, '$1くなる');
+  s = s.replace(/あります/g, 'ある');
+  s = s.replace(/満たします/g, '満たす');
+  s = s.replace(/示します/g, '示す');
+  s = s.replace(/見出します/g, '見出す');
+  s = s.replace(/行います/g, '行う');
+  s = s.replace(/伴います/g, '伴う');
+  s = s.replace(/用います/g, '用いる');
+  s = s.replace(/従います/g, '従う');
+  s = s.replace(/基づきます/g, '基づく');
+  s = s.replace(/導きます/g, '導く');
+  s = s.replace(/続きます/g, '続く');
+  s = s.replace(/防ぎます/g, '防ぐ');
+  s = s.replace(/要します/g, '要する');
+  s = s.replace(/達します/g, '達する');
+  s = s.replace(/適します/g, '適する');
+  s = s.replace(/生じます/g, '生じる');
+  s = s.replace(/認めます/g, '認める');
+  s = s.replace(/なります/g, 'なる');
+  s = s.replace(/できます/g, 'できる');
+  s = s.replace(/減らします/g, '減らす');
+  s = s.replace(/増やします/g, '増やす');
+  s = s.replace(/及ぼします/g, '及ぼす');
+  s = s.replace(/もたらします/g, 'もたらす');
+  s = s.replace(/果たします/g, '果たす');
+  s = s.replace(/目指します/g, '目指す');
+  s = s.replace(/引き起こします/g, '引き起こす');
+  s = s.replace(/起こします/g, '起こす');
+  s = s.replace(/残します/g, '残す');
+  s = s.replace(/表します/g, '表す');
+  s = s.replace(/出します/g, '出す');
+  s = s.replace(/指します/g, '指す');
+  s = s.replace(/一致します/g, '一致する');
+  s = s.replace(/試みます/g, '試みる');
+  s = s.replace(/除外します/g, '除外する');
+  s = s.replace(/割り当てます/g, '割り当てる');
+  // サ変複合（「特徴とします。」→「特徴とする。」等）を一般の「ます→る」より先に処理
+  s = s.replace(/とします(?=[。、\n\r\t 　\(\)（）]|$)/g, 'とする');
+  s = s.replace(/にします(?=[。、\n\r\t 　\(\)（）]|$)/g, 'にする');
+  s = s.replace(/をします(?=[。、\n\r\t 　\(\)（）]|$)/g, 'をする');
+  s = s.replace(/します(?=[。、\n\r\t 　\(\)（）]|$)/g, 'する');
+
+  s = s.replace(/([えけげせぜてでねへべめれ])ます(?=[。、\n\r\t 　\(\)（）]|$)/g, '$1る');
+  s = s.replace(/じます(?=[。、\n\r\t 　\(\)（）]|$)/g, 'じる');
+  s = s.replace(/([えけげせぜてでねへべめれ])ません(?=[。、\n\r\t 　\(\)（）]|$)/g, '$1ない');
+  s = s.replace(/ではありません/g, 'ではない');
+  s = s.replace(/ありません/g, 'ない');
+  s = s.replace(/でした/g, 'であった');
+  s = s.replace(/でしょう(?=[。、\n\r\t 　\(\)（）]|$)/g, 'だろう');
+  s = s.replace(/ません/g, 'ない');
+  s = s.replace(/です(?=[。、\n\r\t 　\(\)（）]|$)/g, 'である');
+  s = s.replace(/ます(?=[。、\n\r\t 　\(\)（）]|$)/g, 'る');
+
+  s = s.replace(/と結論づけられました/g, 'と結論された');
+  s = s.replace(/と結論付けられました/g, 'と結論された');
+  s = s.replace(/と結論づけられた/g, 'と結論された');
+  s = s.replace(/と結論付けられた/g, 'と結論された');
+  s = s.replace(/と結論づけられる/g, 'と結論される');
+  s = s.replace(/と結論付けられる/g, 'と結論される');
+  s = s.replace(/結論づけられました/g, '結論された');
+  s = s.replace(/結論付けられました/g, '結論された');
+  s = s.replace(/結論づけられた/g, '結論された');
+  s = s.replace(/結論付けられた/g, '結論された');
+  s = s.replace(/結論づけられる/g, '結論される');
+  s = s.replace(/結論付けられる/g, '結論される');
+
+  s = s.replace(/であったであった/g, 'であった');
+  s = s.replace(/であるである/g, 'である');
+  s = s.replace(/されたされた/g, 'された');
+  return s;
+}

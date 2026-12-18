@@ -77,11 +77,14 @@ export function generateSyncCode(randomLen = SYNC_CODE_RANDOM_LEN) {
 }
 
 /**
- * 同期コードの妥当性を検証する（新規14文字 EP+12文字・旧10文字 EP+8文字の双方を許容）
+ * 同期コードの妥当性を検証する
+ * 新規14文字（EP + 12文字）および旧10文字（EP + 8文字）の形式のみを受理し、
+ * 6文字等の短い入力やEP接頭辞なし・不正文字は拒否する。
  */
 export function isValidSyncCode(code) {
   const normalized = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  return normalized.length >= 6 && normalized.length <= 20;
+  return /^EP[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}$/.test(normalized)
+    || /^EP[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(normalized);
 }
 
 /**
@@ -517,5 +520,53 @@ export function buildRegeneratedSyncState({ oldCode, newCode = generateSyncCode(
     settings,
     favoriteJournals,
     payload
+  };
+}
+
+/**
+ * コード再発行を原子的に実行し、送信失敗時はコードと項目マップ・タイムスタンプを送信前スナップショットへ完全復元する
+ */
+export async function attemptRegenerateSyncCode({ oldCode, localState = {}, pushFn, newCode, now = Date.now() }) {
+  const snapshot = {
+    code: String(oldCode || '').trim().toUpperCase(),
+    ts: Number(localState?.ts || 0),
+    readMap: JSON.parse(JSON.stringify(localState?.readMap || {})),
+    bookmarkMap: JSON.parse(JSON.stringify(localState?.bookmarkMap || {})),
+    settings: localState?.settings ? { ...localState.settings } : null,
+    favoriteJournals: Array.isArray(localState?.favoriteJournals) ? [...localState.favoriteJournals] : null
+  };
+
+  const regen = buildRegeneratedSyncState({ oldCode: snapshot.code, newCode, localState: snapshot, now });
+  let pushed = false;
+  try {
+    pushed = Boolean(await pushFn(regen.newCode, regen.payload));
+  } catch {
+    pushed = false;
+  }
+
+  if (!pushed) {
+    return {
+      ok: false,
+      code: snapshot.code,
+      ts: snapshot.ts,
+      readMap: snapshot.readMap,
+      bookmarkMap: snapshot.bookmarkMap,
+      read: extractActiveIds(snapshot.readMap),
+      bookmarks: extractActiveIds(snapshot.bookmarkMap),
+      settings: snapshot.settings,
+      favoriteJournals: snapshot.favoriteJournals
+    };
+  }
+
+  return {
+    ok: true,
+    code: regen.newCode,
+    ts: regen.ts,
+    readMap: regen.readMap,
+    bookmarkMap: regen.bookmarkMap,
+    read: regen.read,
+    bookmarks: regen.bookmarks,
+    settings: regen.settings,
+    favoriteJournals: regen.favoriteJournals
   };
 }

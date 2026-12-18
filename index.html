@@ -193,7 +193,7 @@
       </div>
     </div>
 
-    <!-- 端末間データ同期モーダル (10桁コード連携) -->
+    <!-- 端末間データ同期モーダル (14文字コード連携・旧10文字互換) -->
     <div id="deviceSyncModal" class="modal-overlay" style="display: none;">
       <div class="modal-sheet" style="max-height: 85vh;">
         <div class="modal-header">
@@ -202,10 +202,10 @@
         </div>
         <div class="modal-body" style="font-size: 13.5px; line-height: 1.7; color: var(--text-secondary);">
           <p style="margin-bottom: 12px;">
-            10桁の同期コードを使って、<strong>iPhone・iPad・Mac・Android</strong> の間で「☑ 既読」と「❤️ ブックマーク」を自動共有できます（個人情報やメールアドレスの登録は不要です）。
+            14文字の同期コード（旧10文字互換）を使って、<strong>iPhone・iPad・Mac・Android</strong> の間で「☑ 既読」と「❤️ ブックマーク」を自動共有できます（個人情報やメールアドレスの登録は不要です）。
           </p>
 
-          <!-- 現在の端末の10桁コード -->
+          <!-- 現在の端末の同期コード -->
           <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--accent-blue); margin-bottom: 16px; text-align: center;">
             <div style="font-size: 12px; font-weight: 700; color: var(--accent-blue); margin-bottom: 6px;">🔑 この端末の同期コード（新規14文字・旧10文字互換）</div>
             <div id="mySyncCodeDisplay" style="font-family: monospace; font-size: 24px; font-weight: 800; letter-spacing: 0.12em; color: var(--text-primary); background: var(--bg-primary); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 10px; user-select: all;">
@@ -238,7 +238,7 @@
           <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 12px;">
             <strong style="color: var(--text-primary); display: block; margin-bottom: 6px;">📱💻 別の端末のコードを入力して連携する</strong>
             <p style="font-size: 12.5px; margin-bottom: 10px;">
-              連携したいもう一方の端末（iPhoneやMacなど）に表示されている10桁のコードを下に入力して「連携・同期する」を押してください。
+              連携したいもう一方の端末（iPhoneやMacなど）に表示されている同期コード（14文字・旧10文字互換）を下に入力して「連携・同期する」を押してください。
             </p>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
               <input type="text" id="inputSyncCode" maxlength="20" placeholder="例: EP7K4M9X2R8N4P" autocomplete="off" style="flex: 1; min-width: 160px; padding: 10px 12px; font-family: monospace; font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);">
@@ -334,7 +334,7 @@
                 <span class="guide-step-title">他のスマホやパソコンとデータを共有する</span>
               </div>
               <ul class="guide-list">
-                <li><span class="guide-pill">🔗 端末連携</span> を押すと、あなた専用の<strong>10桁の連携コード</strong>が表示されます。</li>
+                <li><span class="guide-pill">🔗 端末連携</span> を押すと、あなた専用の<strong>同期コード（14文字・旧10文字互換）</strong>が表示されます。</li>
                 <li>iPhoneとパソコン（Mac）やiPadなど、別の端末で同じコードを入力すると、既読マークや❤️ブックマークをそのまま引き継いで使えます。</li>
               </ul>
             </div>
@@ -460,7 +460,7 @@
             </div>
             <div style="background: var(--bg-secondary); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-color);">
               <strong style="color: var(--accent-blue);">3. 🔍 絞り込み＆iPhone/PC連携</strong><br>
-              上室性・心室性・デバイス・期間・対象誌で絞り込み可能。「設定」の10桁コードで複数端末を同期できます。
+              上室性・心室性・デバイス・期間・対象誌で絞り込み可能。「設定」の同期コード（14文字・旧10文字互換）で複数端末を同期できます。
             </div>
           </div>
           <div style="display: flex; flex-direction: column; gap: 8px;">
@@ -544,7 +544,7 @@
                 <div class="settings-action-left">
                   <span class="settings-action-icon">🔗</span>
                   <div>
-                    <div class="settings-action-title">④ 端末同期（10桁コード連携）</div>
+                    <div class="settings-action-title">④ 端末同期（14文字コード連携・旧10文字互換）</div>
                     <div class="settings-action-desc">iPhone・Mac・Android間で既読やブックマークを引き継ぐ</div>
                   </div>
                 </div>

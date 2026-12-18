@@ -7,8 +7,8 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
-import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState } from './paperDisplayUtils.js';
-import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState } from './syncCryptoUtils.js';
+import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai } from './paperDisplayUtils.js';
+import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode } from './syncCryptoUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -257,7 +257,7 @@ function initPullToRefresh() {
 }
 
 // ====================================================
-// 🔗 10桁コードによる複数端末（iPhone / Mac / iPad / Android）同期機能
+// 🔗 同期コード（新規14文字・旧10文字互換）による複数端末（iPhone / Mac / iPad / Android）同期機能
 // ====================================================
 const KV_APP_KEY = 'y3liigs4';
 
@@ -340,13 +340,13 @@ function getLocalSyncPreferences() {
   };
 }
 
-async function pushUserStateToCloud(code = getSyncCode()) {
+async function pushUserStateToCloud(code = getSyncCode(), overridePayload = null) {
   if (!code) return false;
-  const ts = Date.now();
-  localStorage.setItem('ep_user_state_ts', String(ts));
+  const ts = overridePayload?.ts || Date.now();
+  const prevTs = localStorage.getItem('ep_user_state_ts');
 
   const prefs = getLocalSyncPreferences();
-  const payload = buildSyncPayload({
+  const payload = overridePayload || buildSyncPayload({
     readMap: readItemMap,
     bookmarkMap: bookmarkItemMap,
     settings: prefs.settings,
@@ -361,6 +361,7 @@ async function pushUserStateToCloud(code = getSyncCode()) {
     encrypted = await encryptSyncPayload(payload, code);
   } catch (encErr) {
     console.error('[Device Sync] Encryption failed:', encErr);
+    if (prevTs !== null) localStorage.setItem('ep_user_state_ts', prevTs);
     updateSyncStatusUI('⚠️ 同期データの暗号化に失敗したため送信を中止しました（ローカル状態は保持されています）', true);
     showToast('⚠️ 同期暗号化エラー：送信を中止しました');
     return false;
@@ -379,12 +380,14 @@ async function pushUserStateToCloud(code = getSyncCode()) {
         body: encrypted
       })
     ]);
+    localStorage.setItem('ep_user_state_ts', String(ts));
     localStorage.setItem('ep_last_sync_at', String(Date.now()));
     try { localStorage.setItem(`ep_sync_migrated_v3_${code}`, '1'); } catch (_) {}
     updateSyncStatusUI('✅ クラウド同期完了（暗号化・識別子分離済み）');
     return true;
   } catch (e) {
     console.warn('[Device Sync] Cloud push failed:', e);
+    if (prevTs !== null) localStorage.setItem('ep_user_state_ts', prevTs);
     updateSyncStatusUI('⚠️ クラウドへの同期に失敗しました（オフラインまたは通信エラー）', true);
     showToast('⚠️ 同期に失敗しました（通信環境をご確認ください）');
     return false;
@@ -1913,7 +1916,8 @@ function setupEventListeners() {
     regenSyncBtn.addEventListener('click', async () => {
       const oldCode = getSyncCode();
       const prefs = getLocalSyncPreferences();
-      const regen = buildRegeneratedSyncState({
+      updateSyncStatusUI('🔄 新コードを発行し、既読・ブックマーク・設定を引き継ぎ中...');
+      const res = await attemptRegenerateSyncCode({
         oldCode,
         localState: {
           readMap: readItemMap,
@@ -1921,22 +1925,23 @@ function setupEventListeners() {
           settings: prefs.settings,
           favoriteJournals: prefs.favoriteJournals,
           ts: Number(localStorage.getItem('ep_user_state_ts') || 0)
-        }
+        },
+        pushFn: (nextCode, payload) => pushUserStateToCloud(nextCode, payload)
       });
-      readItemMap = regen.readMap;
-      bookmarkItemMap = regen.bookmarkMap;
+      // 成功時は新状態、失敗時は送信前スナップショット（コード・項目マップ・ts）へ完全復元
+      readItemMap = res.readMap;
+      bookmarkItemMap = res.bookmarkMap;
       persistItemMaps();
-      updateSyncStatusUI('🔄 新コードを発行し、既読・ブックマーク・設定を引き継ぎ中...');
-      const pushed = await pushUserStateToCloud(regen.newCode);
-      if (!pushed) {
-        updateSyncStatusUI('⚠️ 新コードへの引き継ぎ送信に失敗したため旧コードを維持しました', true);
+      localStorage.setItem('ep_sync_code', res.code);
+      localStorage.setItem('ep_user_state_ts', String(res.ts));
+      const disp = document.getElementById('mySyncCodeDisplay');
+      if (disp) disp.textContent = res.code;
+      if (!res.ok) {
+        updateSyncStatusUI('⚠️ 新コードへの引き継ぎ送信に失敗したため、旧コードと変更前の状態を完全復元しました', true);
         return;
       }
-      localStorage.setItem('ep_sync_code', regen.newCode);
-      const disp = document.getElementById('mySyncCodeDisplay');
-      if (disp) disp.textContent = regen.newCode;
       updateSyncStatusUI('✅ 新コードへ既読・ブックマーク・設定を引き継ぎ完了');
-      showToast(`🔄 新しい同期コード (${regen.newCode}) を発行し、既読・ブックマーク・設定を引き継ぎました（旧コードは失効）`);
+      showToast(`🔄 新しい同期コード (${res.code}) を発行し、既読・ブックマーク・設定を引き継ぎました（旧コードは失効）`);
     });
   }
 
@@ -1946,7 +1951,7 @@ function setupEventListeners() {
       const inputEl = document.getElementById('inputSyncCode');
       const rawInput = (inputEl ? inputEl.value : '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (!isValidSyncCode(rawInput)) {
-        showToast('⚠️ 有効な同期コード（14文字または旧10文字の英数字）を入力してください');
+        showToast('⚠️ EPから始まる14文字（または旧10文字）の同期コードを入力してください');
         return;
       }
       localStorage.setItem('ep_sync_code', rawInput);
@@ -2253,39 +2258,8 @@ function normalizeJotaiStyle(text) {
   s = s.replace(/除外します/g, '除外する');
   s = s.replace(/割り当てます/g, '割り当てる');
 
-  // 5. 判断・指定・否定・残り丁寧語（〜です、〜でした、〜ません 等）
-  s = s.replace(/([えけげせぜてでねへべめれ])ます(?=[。、\n\r\t 　\(\)（）]|$)/g, '$1る');
-  s = s.replace(/じます(?=[。、\n\r\t 　\(\)（）]|$)/g, 'じる');
-  s = s.replace(/([えけげせぜてでねへべめれ])ません(?=[。、\n\r\t 　\(\)（）]|$)/g, '$1ない');
-  s = s.replace(/ではありません/g, 'ではない');
-  s = s.replace(/ありません/g, 'ない');
-  s = s.replace(/でした/g, 'であった');
-  s = s.replace(/でしょう(?=[。、\n\r\t 　\(\)（）]|$)/g, 'だろう');
-  s = s.replace(/ません/g, 'ない');
-  s = s.replace(/です(?=[。、\n\r\t 　\(\)（）]|$)/g, 'である');
-  s = s.replace(/ます(?=[。、\n\r\t 　\(\)（）]|$)/g, 'る');
-
-  // 6. 結論・考察定型句の整理
-  s = s.replace(/と結論づけられました/g, 'と結論された');
-  s = s.replace(/と結論付けられました/g, 'と結論された');
-  s = s.replace(/と結論づけられた/g, 'と結論された');
-  s = s.replace(/と結論付けられた/g, 'と結論された');
-  s = s.replace(/と結論づけられる/g, 'と結論される');
-  s = s.replace(/と結論付けられる/g, 'と結論される');
-  s = s.replace(/結論づけられました/g, '結論された');
-  s = s.replace(/結論付けられました/g, '結論された');
-  s = s.replace(/結論づけられた/g, '結論された');
-  s = s.replace(/結論付けられた/g, '結論された');
-  s = s.replace(/結論づけられる/g, '結論される');
-  s = s.replace(/結論付けられる/g, '結論される');
-
-  // 重複修復
-  s = s.replace(/であったであった/g, 'であった');
-  s = s.replace(/であるである/g, 'である');
-  s = s.replace(/されたされた/g, 'された');
-  s = s.replace(/認めた認めた/g, '認めた');
-
-  return s;
+  // 5. 判断・指定・否定・残り丁寧語（共有 normalizeDisplayJotai へ委譲し、特徴とします→特徴としる等の誤変換を防止）
+  return normalizeDisplayJotai(s).replace(/認めた認めた/g, '認めた');
 }
 
 const MEDICAL_TERM_FIXES = [
