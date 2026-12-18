@@ -2210,7 +2210,7 @@ test('Phase 52: display/search sync (MEDICAL_TERM_FIXES), linear/CTI/dyssynchron
   assert.equal(matchesPaperSearch(p4294, 'デュラビリティのある伝導ブロック'), true);
   assert.equal(matchesPaperSearch(p4294, '耐久性のある伝導ブロック'), true);
   const p4280 = getPaperOrFail('42801690');
-  assert.equal(matchesPaperSearch(p4280, 'クリスタ・ターミナーリス'), true);
+  assert.equal(matchesPaperSearch(p4280, 'クリスタ・ターミナリス'), true);
   assert.equal(matchesPaperSearch(p4280, '分界稜'), true);
   assert.equal(normalizeMedicalTerms('sinus rate'), '洞心拍数');
   assert.equal(normalizeMedicalTerms('electrophysiology laboratory'), '電気生理検査室');
@@ -2248,17 +2248,17 @@ test('Phase 52: display/search sync (MEDICAL_TERM_FIXES), linear/CTI/dyssynchron
 });
 
 test('Phase 53: complete CTI unification, 42801690 non-duplicate display, Pentaspline & crista terminalis unification', () => {
-  // 1. 42801690 display normalization eliminates クリスタ・ターミナーリス（クリスタ・ターミナーリス: CT）
+  // 1. 42801690 display normalization eliminates クリスタ・ターミナリス（クリスタ・ターミナリス: CT）
   const p4280 = getPaperOrFail('42801690');
   const norm4280 = normalizeMedicalTerms(p4280.abstractJa || '');
-  assert.ok(norm4280.includes('クリスタ・ターミナーリス（CT）'));
-  assert.equal(/クリスタ・ターミナーリス[（(]クリスタ・ターミナーリス/.test(norm4280), false);
-  assert.equal(normalizeMedicalTerms('分界稜（crista terminalis: CT）'), 'クリスタ・ターミナーリス（CT）');
+  assert.ok(norm4280.includes('クリスタ・ターミナリス（CT）'));
+  assert.equal(/クリスタ・ターミナー?リス[（(]クリスタ・ターミナー?リス/.test(norm4280), false);
+  assert.equal(normalizeMedicalTerms('分界稜（crista terminalis: CT）'), 'クリスタ・ターミナリス（CT）');
   assert.equal(normalizeMedicalTerms('電子タバコ (電子タバコ)'), '電子タバコ');
 
   // 2. 42101803 mid-crista terminalis translated cleanly
   const p4210 = getPaperOrFail('42101803');
-  assert.ok((p4210.abstractJa || '').includes('クリスタ・ターミナーリス中央部'));
+  assert.ok((p4210.abstractJa || '').includes('クリスタ・ターミナリス中央部'));
 
   // 3. Dataset-wide 0 remaining for Phase 53 CTI / Pentaspline / crista defects and 0 display X(X...) duplicates
   for (const p of papersData.papers || []) {
@@ -2279,6 +2279,45 @@ test('Phase 53: complete CTI unification, 42801690 non-duplicate display, Pentas
   }
 
   // 4. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 54: 43114960 para-Hisian, 42886092 SVC, 42290371 vehicle, compound PFA terms, 42801690/43205528/42615914/42306652/42801542, ICE/ターミナリス/頻拍 unification', () => {
+  // 1. 43114960 para-Hisian & punctuation
+  const p4311 = getPaperOrFail('43114960');
+  assert.ok((p4311.titleJa || '').includes('ヒス束近傍'));
+  assert.ok((p4311.abstractJa || '').includes('ヒス束近傍領域'));
+  assert.ok((p4311.abstractJa || '').includes('37%から58%へ改善'));
+  assert.ok((p4311.abstractJa || '').includes('房室結節周囲アブレーション'));
+  assert.equal(/股関節傍|パラヒスア|傍組織|カウンセリングに役立ちました/.test(`${p4311.titleJa}\n${p4311.abstractJa}`), false);
+
+  // 2. 42886092 SVC, 42290371 vehicle, 42801690 CCL/ICE, 43205528, 42615914, 42306652
+  assert.ok((getPaperOrFail('42886092').titleJa || '').includes('上大静脈隔離'));
+  assert.ok((getPaperOrFail('42290371').summaryJa || '').includes('ビヒクル誘発性'));
+  assert.ok((getPaperOrFail('42801690').abstractJa || '').includes('Crista Caval Line（CCL）'));
+  assert.ok((getPaperOrFail('43205528').titleJa || '').includes('通電回数削減'));
+  assert.ok((getPaperOrFail('42615914').titleJa || '').includes('追加的価値'));
+  assert.ok((getPaperOrFail('42615914').abstract || '').startsWith('ClinicalTrials.gov registration:'));
+  assert.ok((getPaperOrFail('42306652').summaryJa || '').includes('13,533個'));
+  assert.ok((getPaperOrFail('43094115').titleJa || '').includes('僧帽弁輪周囲性心房粗動'));
+
+  // 3. 42801542 webApp.js procedure guard prevents 全20手技 when procN <= sampleSize
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.ok(webAppSrc.includes('procN > paper.sampleSize'), 'Total procedure suffix must require procN > paper.sampleSize');
+
+  // 4. Dataset-wide 0 remaining for Phase 54 defects
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(
+      /股関節傍|パラヒスア|傍組織|優れた大静脈|車両誘発性|心室性期外拍|心拍数変動|スプラインパルス|ペンタスプリン|クリスタ大静脈|心臓内心エコー|心腔内心エコー|心内心エコー|クリスタ・ターミナーリス|クリスタ・ターミナルリス|心房頻脈|局所性心房頻拍|僧帽弁周囲輪状心房粗動/.test(all),
+      false,
+      `Phase 54 defect remains in PMID ${p.pmid}`
+    );
+    assert.equal(/チップパルスフィールド/.test(normalizeMedicalTerms(all)), false, `チップパルスフィールド remains in display for PMID ${p.pmid}`);
+  }
+
+  // 5. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
