@@ -674,35 +674,58 @@ const REMOTE_DATA_URLS = [
 ];
 
 /**
- * 論文データの読み込み (Offline-First: ローカルキャッシュを即座に表示)
+ * 論文データの読み込み (Network-First with Short Timeout: オンライン時は最新クラウドデータを優先取得し
+ * 同梱旧データの残像表示を防止。オフライン・タイムアウト時は同梱 papers.json へフォールバック)
  */
 async function loadPaperData() {
   const paperListEl = document.getElementById('paperList');
 
-  // アプリバンドル内のローカル papers.json を読み込む（Service Worker / Capacitor キャッシュ利用）
-  let currentPath = window.location.pathname;
-  if (!currentPath.endsWith('/') && !currentPath.includes('.html')) {
-    currentPath += '/';
-  }
-  const basePath = currentPath.substring(0, currentPath.lastIndexOf('/') + 1);
-
-  const cacheBust = `t=${Date.now()}`;
-  const localUrls = [
-    `${window.location.origin}${basePath}papers.json?${cacheBust}`,
-    `./papers.json?${cacheBust}`,
-    'papers.json',
-    '/papers.json'
-  ];
-
+  // 1. オンライン時は最新クラウド papers.json を優先取得（スケルトン維持のまま旧データ残像を防ぐ）
   let data = null;
-  for (const url of localUrls) {
-    try {
-      const res = await fetch(`${url}?_=${Date.now()}`);
-      if (res.ok) {
-        data = await res.json();
-        break;
-      }
-    } catch {}
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+    for (const remoteUrl of REMOTE_DATA_URLS) {
+      try {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 3000);
+        const res = await fetch(`${remoteUrl}?_=${Date.now()}`, { signal: controller.signal, cache: 'no-store' });
+        clearTimeout(tid);
+        if (res.ok) {
+          const parsed = await res.json();
+          if (parsed && Array.isArray(parsed.papers) && parsed.papers.length > 0) {
+            data = parsed;
+            break;
+          }
+        }
+      } catch {}
+    }
+  }
+
+  // 2. オフライン・クラウド取得失敗時は同梱 papers.json へフォールバック
+  if (!data) {
+    let currentPath = window.location.pathname;
+    if (!currentPath.endsWith('/') && !currentPath.includes('.html')) {
+      currentPath += '/';
+    }
+    const basePath = currentPath.substring(0, currentPath.lastIndexOf('/') + 1);
+
+    const cacheBust = `t=${Date.now()}`;
+    const localUrls = [
+      `${window.location.origin}${basePath}papers.json?${cacheBust}`,
+      `./papers.json?${cacheBust}`,
+      'papers.json',
+      '/papers.json'
+    ];
+
+    for (const url of localUrls) {
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}_=${Date.now()}`);
+        if (res.ok) {
+          data = await res.json();
+          break;
+        }
+      } catch {}
+    }
   }
 
   if (data && data.papers) {
@@ -870,7 +893,16 @@ function applyPaperData(data, skipPopup = false) {
   }
 
   renderPapers();
-  restorePaperFromUrl();
+  // 開いている詳細モーダルがある場合は最新データで再描画（旧データの残像防止）
+  const detailModalEl = document.getElementById('detailModal');
+  if (detailModalEl && detailModalEl.style.display === 'flex' && currentDetailPaper) {
+    const refreshed = allPapers.find(p => String(p.pmid) === String(currentDetailPaper.pmid));
+    if (refreshed) {
+      window.openDetail(refreshed.pmid, { skipHistory: true });
+    }
+  } else {
+    restorePaperFromUrl();
+  }
   maybeShowOnboarding(newCount);
 }
 

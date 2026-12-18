@@ -2098,3 +2098,48 @@ test('Phase 49: 43070203 メタ解析/E3-PFA, 42418771 N=3459, 43205528 ペン�
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
+
+test('Phase 50: decoupled Pages deploy, network-first initial load & modal refresh, 42774624/42394817/43046951/43196884/43158659, author & ECMO search', () => {
+  // 1. Pages deploy decoupled from Android APK build + Gradle 429 retry
+  const yml = fs.readFileSync(new URL('../.github/workflows/build_android_apk.yml', import.meta.url), 'utf8');
+  assert.ok(yml.includes('deploy-pages:'), 'deploy-pages must be a separate job');
+  assert.ok(yml.includes('build-android:'), 'build-android must be a separate job');
+  assert.equal(/needs:\s*build-android/.test(yml), false, 'deploy-pages must NOT depend on build-android');
+  assert.ok(yml.includes('for attempt in 1 2 3;'), 'APK build must retry on Maven 429');
+
+  // 2. Network-first loadPaperData & open modal re-render on applyPaperData
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  const loadFn = webAppSrc.slice(webAppSrc.indexOf('async function loadPaperData()'), webAppSrc.indexOf('const DEVICE_DOMAIN_RE'));
+  assert.ok(loadFn.indexOf('REMOTE_DATA_URLS') < loadFn.indexOf('localUrls'), 'loadPaperData must try REMOTE_DATA_URLS before localUrls');
+  assert.ok(webAppSrc.includes("detailModalEl.style.display === 'flex' && currentDetailPaper"));
+
+  // 3. 42774624 double->二重, 15例中5例, 境界域のオッズ
+  const p42774 = getPaperOrFail('42774624');
+  assert.ok((p42774.summaryJa || '').includes('二重表現型'));
+  assert.ok((p42774.abstractJa || '').includes('15例中5例'));
+  assert.ok((p42774.abstractJa || '').includes('境界域のオッズ'));
+  assert.equal(/\bdouble\b|15個中|境界線のオッズ/.test(`${p42774.summaryJa}\n${p42774.abstractJa}`), false);
+
+  // 4. 42394817 生存心筋, 43046951 心筋Hmgcs2, 43196884 退院時生存, 43158659 合併する心嚢液貯留
+  assert.ok((getPaperOrFail('42394817').summaryJa || '').includes('生存心筋'));
+  const p4304 = getPaperOrFail('43046951');
+  assert.ok((p4304.summaryJa || '').includes('心筋Hmgcs2'));
+  assert.equal(/\bCardiac\s+Hmgcs2\b/.test(`${p4304.summaryJa}\n${p4304.abstractJa}`), false);
+  assert.ok((getPaperOrFail('43196884').abstractJa || '').includes('退院時生存'));
+  assert.ok((getPaperOrFail('43158659').titleJa || '').includes('電気生理学的手技に合併する心嚢液貯留'));
+
+  // 5. Dataset-wide 0 remaining
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/15個中|境界線のオッズ|可決的|\bCardiac\s+Hmgcs2\b|入院生存期間|処置を複雑にする/.test(all), false, `Phase 50 defect remains in PMID ${p.pmid}`);
+  }
+
+  // 6. Author search (including 7th+ allAuthors) & ECMO Japanese synonym search
+  const p4319 = getPaperOrFail('43196884');
+  assert.equal(matchesPaperSearch(p4319, 'DePaolo'), true);
+  assert.equal(matchesPaperSearch(p4319, 'Markman'), true);
+  assert.equal(matchesPaperSearch(p4319, '体外膜型酸素化'), true);
+  assert.equal(matchesPaperSearch({ ...p4319, allAuthors: `${p4319.authors}, Lalani GG` }, 'Lalani'), true);
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});

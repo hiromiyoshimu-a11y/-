@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK & Deploy Pages
 
 on:
   workflow_dispatch:
@@ -21,11 +21,55 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-android:
+  # GitHub Pages デプロイは Android APK ビルドと完全分離し、Maven Central 429 等の失敗に影響されない
+  deploy-pages:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run Regression Tests
+        run: npm test
+
+      - name: Build Web Assets
+        run: npm run build
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './dist'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before retrying Pages deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 15
+
+      - name: Retry Deploy to GitHub Pages
+        if: steps.deployment.outcome == 'failure'
+        id: deployment_retry
+        uses: actions/deploy-pages@v4
+
+  build-android:
+    runs-on: ubuntu-latest
+    continue-on-error: true
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -45,9 +89,6 @@ jobs:
         run: |
           npm install
           npm install @capacitor/android@^8.5.3 --save
-
-      - name: Run Regression Tests
-        run: npm test
 
       - name: Build Web Assets
         run: npm run build
@@ -71,11 +112,22 @@ jobs:
           done
           sed -i 's/>EP Papers</>EP \&amp; PFA Papers</g' android/app/src/main/res/values/strings.xml || true
 
-      - name: Build Android APK
+      - name: Build Android APK (with 429 backoff retry)
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon || ./gradlew assembleDebug --no-daemon
+          for attempt in 1 2 3; do
+            echo "[APK Build] Attempt ${attempt}/3..."
+            if ./gradlew assembleDebug --no-daemon; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              WAIT_SEC=$((attempt * 30))
+              echo "[APK Build] Gradle failed (e.g. Maven 429). Retrying in ${WAIT_SEC}s..."
+              sleep "$WAIT_SEC"
+            fi
+          done
+          exit 1
 
       - name: Prepare APK and Publish to GitHub Release
         env:
@@ -90,25 +142,3 @@ jobs:
           name: EP-PFA-Papers-Android-APK
           path: EP-PFA-Papers.apk
           retention-days: 90
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact for GitHub Pages
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: './dist'
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
-
-      - name: Wait before retrying Pages deploy
-        if: steps.deployment.outcome == 'failure'
-        run: sleep 15
-
-      - name: Retry Deploy to GitHub Pages
-        if: steps.deployment.outcome == 'failure'
-        id: deployment_retry
-        uses: actions/deploy-pages@v4

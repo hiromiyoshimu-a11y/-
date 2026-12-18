@@ -52,12 +52,22 @@ export function matchesPaperSearch(paper, query) {
     paper.abstractJa,
     paper.abstract,
     paper.authors,
+    paper.allAuthors,
     isSubgroupSampleBadge(paper) ? '部分集団' : ''
   ].map(v => String(v || '').normalize('NFKC').toLowerCase());
+
+  const SEARCH_SYNONYMS = {
+    '体外膜型酸素化': ['ecmo', '体外膜型人工肺', '体外式膜型人工肺'],
+    '体外式膜型人工肺': ['ecmo', '体外膜型人工肺', '体外膜型酸素化'],
+    '体外膜型人工肺': ['ecmo', '体外式膜型人工肺', '体外膜型酸素化'],
+    'ecmo': ['体外膜型人工肺', '体外式膜型人工肺', '体外膜型酸素化']
+  };
 
   const matchesToken = (tok) => {
     if (!tok) return true;
     if (fields.some(f => f.includes(tok))) return true;
+    const syns = SEARCH_SYNONYMS[tok];
+    if (syns && syns.some(syn => fields.some(f => f.includes(syn)))) return true;
     // 4〜8文字の純漢字クエリ（例: 「伝導解剖」）は2文字ペアの近接一致（間12文字以内）を許容
     if (/^[\u4e00-\u9faf]{4,8}$/.test(tok)) {
       const chunks = [];

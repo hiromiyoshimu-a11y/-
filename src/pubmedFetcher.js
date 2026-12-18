@@ -926,16 +926,18 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       // 著者リスト
       const rawAuthors = article.AuthorList?.Author;
       const authorArray = Array.isArray(rawAuthors) ? rawAuthors : (rawAuthors ? [rawAuthors] : []);
-      const authorsFormatted = authorArray.slice(0, 6).map(a => {
+      const allAuthorsFormatted = authorArray.map(a => {
         const lastName = cleanTextContent(a.LastName || '');
         const initials = cleanTextContent(a.Initials || a.ForeName || '');
         return `${lastName} ${initials}`.trim();
       }).filter(Boolean);
+      const authorsFormatted = allAuthorsFormatted.slice(0, 6);
 
-      if (authorArray.length > 6) {
+      if (allAuthorsFormatted.length > 6) {
         authorsFormatted.push('et al.');
       }
       const authorsStr = authorsFormatted.join(', ');
+      const allAuthorsStr = allAuthorsFormatted.join(', ');
 
       // DOI
       let doi = '';
@@ -955,6 +957,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       // 出典フォーマット (Vancouver)
       const citation = buildVancouverCitation({
         authors: authorsStr,
+        allAuthors: allAuthorsStr,
         title,
         journalAbbr,
         pubYear,
@@ -1020,6 +1023,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       const nonArticleReason = getNonArticleReason({
         title,
         authors: authorsStr,
+        allAuthors: allAuthorsStr,
         abstract: abstractText,
         volumeIssuePage,
         designRank,
@@ -1044,6 +1048,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
         journalAbbr,
         volumeIssuePage,
         authors: authorsStr,
+        allAuthors: allAuthorsStr,
         citation,
         doi,
         url,
