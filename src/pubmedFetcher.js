@@ -225,7 +225,8 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     .replace(new RegExp(`\\b(?:occurred in|resulting in)\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ')
     .replace(new RegExp(`\\bin\\s+${NUM_TOKEN}\\s*(?:\\([^)]*\\)\\s*)?,\\s*${NUM_TOKEN}\\s*(?:\\([^)]*\\)\\s*)?,\\s*and\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\s*(?:\\([^)]*\\)\\s*)?,?\\s*respectively\\b`, 'gi'), ' ')
     .replace(new RegExp(`\\b${NUM_TOKEN}\\s+of\\s+${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ')
-    .replace(new RegExp(`\\b${NUM_TOKEN}\\s+(?:[a-z-]+\\s+){0,2}?(?:electrograms?|measurements?|procedures?|studies|recordings?|signals?|lesions?|applications?|impulses?|beats?|segments?|reports?)\\b`, 'gi'), ' ')
+    .replace(new RegExp(`\\b${NUM_TOKEN}\\s+(?:(?!(?:subjects?|patients?|participants?|individuals?)\\b)[a-z-]+\\s+){0,2}?(?:electrograms?|measurements?|procedures?|studies|recordings?|signals?|lesions?|applications?|impulses?|beats?|segments?|reports?)\\b`, 'gi'), ' ')
+    .replace(new RegExp(`\\bwith\\s*(?:≥|>=|at\\s+least|>)\\s*${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ')
     .replace(new RegExp(`\\b(?:among|of)\\s+(?:the\\s+)?${NUM_TOKEN}\\s+(?:screened|eligible)\\s+${SUBJECT_NOUN}\\b`, 'gi'), ' ');
 
   // 1. 最優先（Tier 1）：解析対象総数・ITT解析数・全体コホート数を明示するパターン
@@ -247,6 +248,9 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     }
   }
   const explicitAnalyzedRegexes = [
+    new RegExp(`\\ba\\s+total\\s+of\\s+${NUM_TOKEN}\\s+(?:rcts?|studies|trials)\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)`, 'gi'),
+    new RegExp(`\\b(?:clinical\\s+)?studies\\s+with\\s+(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b`, 'gi'),
+    new RegExp(`\\bcontributed\\s+(${NUM_TOKEN})\\s+(?:subjects|patients)\\b`, 'gi'),
     new RegExp(`\\bamong\\s+${NUM_TOKEN}\\s+[^.;]{0,90},\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\b(?:[^.]|\\d\\.\\d){0,150}\\bwere\\s+included\\s+in\\s+the\\s+analysis\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN})\\s+met\\s+inclusion\\s+criteria\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN})\\s*\\/\\s*${NUM_TOKEN}\\s*(?:\\([^)]*\\)\\s*)?completed\\s+data\\s+transfer\\b`, 'gi'),
@@ -407,6 +411,14 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
   const pts = (Array.isArray(pubTypeNames) ? pubTypeNames : []).map(pt => String(pt || '').toLowerCase());
   const mesh = (Array.isArray(meshTerms) ? meshTerms : []).map(m => String(m || '').toLowerCase());
 
+  const hasPt = (kw) => pts.some(pt => pt.includes(kw));
+
+  const isMetaOrSysReviewPt = hasPt('meta-analysis') || hasPt('systematic review') || hasPt('network meta-analysis');
+  const isMetaOrSysReviewText =
+    /\b(?:meta-?analysis|meta-?regression|systematic\s+review|pooled\s+analysis)\b/i.test(lowerTitle) ||
+    /\b(?:systematic\s+review\s+and\s+meta-?analysis|network\s+meta-?analysis|aggregate-data\s+meta-?analysis|study-level\s+random-?effects\s+meta-?analysis|(?:we\s+(?:conducted|performed)|was\s+performed\s+as)\s+(?:a|an)\s+(?:[a-z-]+\s+){0,3}?meta-?analysis|inverse-variance\s+random-effects|pooled\s+using\s+a\s+random-effects|prisma\s+guid(?:ance|elines))\b/i.test(lowerAbs);
+  const isClinicalMetaOrSysReview = (isMetaOrSysReviewPt || isMetaOrSysReviewText) && /\b\d[\d,]*\s+patients\b/i.test(lowerAbs);
+
   const hasAnimalsMesh = mesh.some(m => m === 'animals' || /\b(?:mice|rats|swine|dogs|rabbits|sheep)\b/.test(m));
   const hasHumansMesh = mesh.some(m => m === 'humans');
   const hasClinicalPatientEnrollment =
@@ -414,6 +426,7 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     !ANIMAL_SPECIES_RE.test(lowerTitle + ' ' + lowerAbs) &&
     !/\b(?:in\s+vitro|ex\s+vivo)\b/i.test(lowerTitle);
   const isBasicStudy =
+    !isClinicalMetaOrSysReview &&
     !hasClinicalPatientEnrollment && (
       (hasAnimalsMesh && !hasHumansMesh) ||
       ANIMAL_BASIC_TEXT_RE.test(lowerTitle) ||
@@ -423,13 +436,6 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
   let designRank = 3;
   let studyTypeLabel = '観察研究・その他';
   let designBasis = 'default:observational';
-
-  const hasPt = (kw) => pts.some(pt => pt.includes(kw));
-
-  const isMetaOrSysReviewPt = hasPt('meta-analysis') || hasPt('systematic review') || hasPt('network meta-analysis');
-  const isMetaOrSysReviewText =
-    /\b(?:meta-?analysis|meta-?regression|systematic\s+review|pooled\s+analysis)\b/i.test(lowerTitle) ||
-    /\b(?:systematic\s+review\s+and\s+meta-?analysis|network\s+meta-?analysis|aggregate-data\s+meta-?analysis|study-level\s+random-?effects\s+meta-?analysis|(?:we\s+(?:conducted|performed)|was\s+performed\s+as)\s+(?:a|an)\s+(?:[a-z-]+\s+){0,3}?meta-?analysis|inverse-variance\s+random-effects|pooled\s+using\s+a\s+random-effects|prisma\s+guid(?:ance|elines))\b/i.test(lowerAbs);
 
   const isProtocolText =
     hasPt('clinical trial protocol') ||

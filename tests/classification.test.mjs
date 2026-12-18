@@ -2139,7 +2139,64 @@ test('Phase 50: decoupled Pages deploy, network-first initial load & modal refre
   assert.equal(matchesPaperSearch(p4319, 'DePaolo'), true);
   assert.equal(matchesPaperSearch(p4319, 'Markman'), true);
   assert.equal(matchesPaperSearch(p4319, '体外膜型酸素化'), true);
-  assert.equal(matchesPaperSearch({ ...p4319, allAuthors: `${p4319.authors}, Lalani GG` }, 'Lalani'), true);
+  assert.equal(matchesPaperSearch(p4319, 'Frankel'), true);
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 51: allAuthors backfill, 42945477 Posterior Inter-Antral & display/search sync, 43046951, 42364049/42615921/42860017 badges, Bachmann & fullwidth normalization', () => {
+  // 1. allAuthors backfilled on all papers and real 7th+ authors searchable
+  const allPapers = papersData.papers || [];
+  const withAllAuthors = allPapers.filter(p => p.allAuthors && p.allAuthors.trim()).length;
+  assert.equal(withAllAuthors, allPapers.length, 'Every paper must have allAuthors populated');
+  const p4319 = getPaperOrFail('43196884');
+  const p4166 = getPaperOrFail('41662456');
+  assert.ok((p4319.authors || '').includes('et al.'), 'Display authors stays truncated');
+  assert.ok(p4319.allAuthors.includes('Frankel'), '43196884 allAuthors must include 7th author Frankel');
+  assert.ok(p4319.allAuthors.includes('Marchlinski'), '43196884 allAuthors must include Marchlinski');
+  assert.ok(p4166.allAuthors.includes('Ellinor'), '41662456 allAuthors must include 9th author Ellinor');
+  assert.ok(p4166.allAuthors.includes('Khurshid'), '41662456 allAuthors must include 10th author Khurshid');
+  assert.equal(matchesPaperSearch(p4319, 'Frankel'), true);
+  assert.equal(matchesPaperSearch(p4319, 'Marchlinski'), true);
+  assert.equal(matchesPaperSearch(p4319, 'DePaolo'), true);
+  assert.equal(matchesPaperSearch(p4166, 'Ellinor'), true);
+  assert.equal(matchesPaperSearch(p4166, 'Khurshid'), true);
+
+  // 2. 42945477 Posterior Inter-Antral unified & display-only 線状焼灼 override removed
+  const p4294 = getPaperOrFail('42945477');
+  assert.ok((p4294.titleJa || '').includes('後部洞間線状アブレーション'));
+  assert.ok((p4294.summaryJa || '').includes('後部洞間線状アブレーション'));
+  assert.equal(matchesPaperSearch(p4294, '後部洞間線状アブレーション'), true);
+  assert.equal(/後洞洞間|洞間直線|後房洞間|後線アブレーション/.test(`${p4294.titleJa}\n${p4294.summaryJa}\n${p4294.abstractJa}`), false);
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.equal(/linear ablation\|線形アブレーション\|線状アブレーション/.test(webAppSrc), false, 'Display-only 線状焼灼 override must be removed');
+
+  // 3. 43046951 ケトン分解 & ケトン生成臓器 unified
+  const p4304 = getPaperOrFail('43046951');
+  assert.equal(/ケトリ分解|ケトジェニック臓器|ケトン生成器官/.test(`${p4304.titleJa}\n${p4304.summaryJa}\n${p4304.abstractJa}`), false);
+  assert.ok((p4304.summaryJa || '').includes('ケトン生成臓器'));
+
+  // 4. 42364049 N=31406, 42615921 メタ分析 N=355, 42860017 N=293
+  const p4236 = getPaperOrFail('42364049');
+  assert.equal(p4236.studyTypeLabel, 'メタ分析');
+  assert.equal(p4236.sampleSize, 31406);
+  const p4261 = getPaperOrFail('42615921');
+  assert.equal(p4261.studyTypeLabel, 'メタ分析');
+  assert.equal(p4261.sampleSize, 355);
+  const p4286 = getPaperOrFail('42860017');
+  assert.equal(p4286.studyTypeLabel, 'メタ分析');
+  assert.equal(p4286.sampleSize, 293);
+
+  // 5. Dataset-wide 0 remaining for Phase 51 terms, Bachmann\s*束, and full-width alnum
+  for (const p of allPapers) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/後洞洞間|洞間直線|後房洞間|ケトリ分解|Bachmann\s*束|[Ａ-Ｚａ-ｚ０-９]/i.test(all), false, `Phase 51 defect remains in PMID ${p.pmid}`);
+  }
+  const p4299 = getPaperOrFail('42995413');
+  assert.equal(matchesPaperSearch(p4299, '1.0mV'), true);
+  assert.equal(matchesPaperSearch(p4299, 'AA'), true);
+
+  // 6. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

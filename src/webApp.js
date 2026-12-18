@@ -2345,7 +2345,6 @@ const MEDICAL_TERM_FIXES = [
   [/Activation mapping|活性化マップ/g, 'アクチベーションマップ'],
   [/activation mapping|活性化マッピング|興奮マッピング|アクティベーションマッピング/gi, 'アクチベーションマッピング'],
   [/moderat(?:e|or) band|調節帯|モデレータバンド/gi, 'モデレーターバンド'],
-  [/linear ablation|線形アブレーション|線状アブレーション/gi, '線状焼灼'],
   [/left atrial dilat(?:at)?ion|左心房拡張|左心房拡大|左房拡張/gi, '左房拡大'],
   [/recurrence-free rate|無再発率|再発回避率/gi, '非再発率'],
   [/crista terminalis|分界稜|分界陵/gi, 'クリスタ・ターミナーリス'],
