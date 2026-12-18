@@ -2446,7 +2446,7 @@ function renderActiveFilterBar(searchText, periodVal, filteredCount, groupCount)
     chips.push({ key: 'clinical', label: '🏥 臨床研究のみ' });
   }
   if (hideCrossrefNoAbstract) {
-    chips.push({ key: 'crossref', label: '📄 先行公開(抄録待ち)非表示' });
+    chips.push({ key: 'crossref', label: '📄 Crossref先行公開非表示' });
   }
 
   if (chips.length === 0) {

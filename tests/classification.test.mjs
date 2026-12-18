@@ -2505,3 +2505,45 @@ test('Phase 58: vs. duplicate corruption fix, 42690164/41849741/42322511/4254147
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
+
+test('Phase 59: 43078293 hospitalization units, 42159524 LEAF headings/kg/m²/Total EAT, 42418822/42920836/42418734, Crossref toggle label clarity', () => {
+  // 1. 43078293 hospitalization unit consistency
+  const p4307 = getPaperOrFail('43078293');
+  assert.equal(/入院患者3,755例/.test(p4307.summaryJa || ''), false);
+  assert.ok((p4307.summaryJa || '').includes('3,755件'));
+  assert.ok((p4307.abstractJa || '').includes('AFibまたは心房粗動で入院した'));
+  assert.ok((p4307.abstractJa || '').includes('Get With The Guidelines-AFib'));
+
+  // 2. 42159524 LEAF abstractJa headings, kg/m², Total EAT, jotai
+  const p4215 = getPaperOrFail('42159524');
+  assert.ok((p4215.abstractJa || '').includes('【結果】'));
+  assert.ok((p4215.abstractJa || '').includes('kg/m²'));
+  assert.ok((p4215.abstractJa || '').includes('Total EAT'));
+  assert.ok((p4215.abstractJa || '').includes('連続心エコー検査'));
+  assert.equal(/平凡な結果|得られません|目的としました|でした。/.test(p4215.abstractJa || ''), false);
+
+  // 3. 42418822, 42920836, 42418734
+  const p4241 = getPaperOrFail('42418822');
+  assert.equal(/【結論】中イメージングのみ/.test(p4241.summaryJa || ''), false);
+  assert.ok((p4241.summaryJa || '').includes('手技中イメージングのみを用いた'));
+  assert.equal(/3-5\)\]/.test(p4241.abstractJa || ''), false);
+  const p42418 = getPaperOrFail('42418734');
+  assert.equal(/手術中/.test(p42418.titleJa || ''), false);
+  assert.ok((p42418.titleJa || '').includes('肺静脈隔離手技中のフィブリン血栓形成'));
+
+  // 4. Crossref toggle label clarified in index.html & webApp.js
+  const htmlSrc = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(htmlSrc.includes('Crossref先行公開を隠す'));
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.ok(webAppSrc.includes('Crossref先行公開非表示'));
+
+  // 5. Dataset-wide 0 remaining for Phase 59 defects
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/kg\/m(?![²2])|手術周囲|AVNBAの?開催|手術中(?:の)?フィブリン|フィブリノイド/.test(all), false, `Phase 59 defect remains in PMID ${p.pmid}`);
+  }
+
+  // 6. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
