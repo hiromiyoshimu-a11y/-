@@ -231,6 +231,14 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
 
   // 1. 最優先（Tier 1）：解析対象総数・ITT解析数・全体コホート数を明示するパターン
   // 1a. 「Among N consecutive ..., M patients ... were included in the analysis」や「N met inclusion criteria」「N/M completed data transfer」「from N individual patients」「Of N women and M men」「performed on N patients ... Of the M patients without」等の明示的解析コホートを最優先
+  const sumStudyAndControl = cleanCombined.match(new RegExp(`\\ba\\s+total\\s+of\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,4}?${SUBJECT_NOUN}[\\s\\S]{0,160}?\\bstudy\\s+group\\b[\\s\\S]{0,360}?\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,6}?${SUBJECT_NOUN}[\\s\\S]{0,160}?\\b(?:historical\\s+)?control\\s+group\\b`, 'i'));
+  if (sumStudyAndControl) {
+    const v1 = parseFlexibleInt(sumStudyAndControl[1]);
+    const v2 = parseFlexibleInt(sumStudyAndControl[2]) || parseWordNumber(sumStudyAndControl[2]);
+    if (v1 > 0 && v2 > 0) {
+      return { sampleSize: v1 + v2, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `cohort:${v1}+${v2} (介入${v1}例・対照${v2}例)` };
+    }
+  }
   const sumWomenMen = cleanCombined.match(new RegExp(`\\bof\\s+(${NUM_TOKEN})\\s+(?:women|men)\\s+and\\s+(${NUM_TOKEN})\\s+(?:men|women)\\b`, 'i'));
   if (sumWomenMen) {
     const v1 = parseFlexibleInt(sumWomenMen[1]);
@@ -336,7 +344,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
   // 2. 次点：一般的な「N patients/subjects/cases/participants」表記（イベント発症文を除外）
   const nonEventCombined = cleanCombined.replace(new RegExp(`\\b${NUM_TOKEN}\\s+${SUBJECT_NOUN}\\s+(?:\\([^)]*\\)\\s+)?(?:developed|experienced|died|had\\s+events|met\\s+the)\\b`, 'gi'), ' ');
   const generalRegexes = [
-    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:consecutive\\s+|adult\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:consecutive\\s+|adult\\s+|af\\s+|peaf\\s+|vt\\s+|pvc\\s+|at\\s+)?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\b(?:enrolled|included|studied|treated|evaluated|followed)\\s+(${NUM_TOKEN})(?!\\s*(?:electrograms?|measurements?|procedures?|studies|recordings?|signals?|lesions?|applications?|impulses?|beats?|segments?|reports?)\\b)`, 'gi')
   ];
   const generalCandidates = [];

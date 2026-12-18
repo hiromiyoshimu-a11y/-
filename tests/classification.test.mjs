@@ -924,10 +924,10 @@ test('Phase 24: 43183229 Transmural, 42991385 N=38, title memo leak guard, backu
   // 3. Title memo leak detection & sanitization (doi_10.1111_jce.70589)
   const leakyTitle = 'グローバル電気生理学：上室性頻拍（※Focal Atrial Tachycardiaは厳密には「局所性上室性頻拍」ですが、指定用語に準拠）\n\nグローバル電気生理学：焦点性心房頻拍';
   assert.equal(isTitleComplete(leakyTitle), false);
-  assert.equal(sanitizeTranslatedTitle(leakyTitle), 'グローバル電気生理学：焦点性心房頻拍');
+  assert.equal(sanitizeTranslatedTitle(leakyTitle), 'グローバル電気生理学：限局性心房頻拍');
   const focal = getPaperOrFail('doi_10.1111_jce.70589');
   assert.equal(/[※]|厳密には|\n/.test(focal.titleJa || ''), false);
-  assert.equal(focal.titleJa, 'グローバル電気生理学：焦点性心房頻拍');
+  assert.equal(focal.titleJa, 'グローバル電気生理学：限局性心房頻拍');
 
   // 4. Backup cron slot configured
   const yml = fs.readFileSync(new URL('../.github/workflows/weekly_pubmed.yml', import.meta.url), 'utf8');
@@ -2248,12 +2248,12 @@ test('Phase 52: display/search sync (MEDICAL_TERM_FIXES), linear/CTI/dyssynchron
 });
 
 test('Phase 53: complete CTI unification, 42801690 non-duplicate display, Pentaspline & crista terminalis unification', () => {
-  // 1. 42801690 display normalization eliminates クリスタ・ターミナリス（クリスタ・ターミナリス: CT）
+  // 1. 42801690 display normalization eliminates 分界稜/クリスタ・ターミナリス duplication
   const p4280 = getPaperOrFail('42801690');
   const norm4280 = normalizeMedicalTerms(p4280.abstractJa || '');
-  assert.ok(norm4280.includes('クリスタ・ターミナリス（CT）'));
+  assert.ok(norm4280.includes('分界稜（CT）'));
   assert.equal(/クリスタ・ターミナー?リス[（(]クリスタ・ターミナー?リス/.test(norm4280), false);
-  assert.equal(normalizeMedicalTerms('分界稜（crista terminalis: CT）'), 'クリスタ・ターミナリス（CT）');
+  assert.equal(normalizeMedicalTerms('分界稜（crista terminalis: CT）'), '分界稜（CT）');
   assert.equal(normalizeMedicalTerms('電子タバコ (電子タバコ)'), '電子タバコ');
 
   // 2. 42101803 mid-crista terminalis translated cleanly
@@ -2315,6 +2315,43 @@ test('Phase 54: 43114960 para-Hisian, 42886092 SVC, 42290371 vehicle, compound P
       `Phase 54 defect remains in PMID ${p.pmid}`
     );
     assert.equal(/チップパルスフィールド/.test(normalizeMedicalTerms(all)), false, `チップパルスフィールド remains in display for PMID ${p.pmid}`);
+  }
+
+  // 5. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 55: BiB 42234368 meaning inversion & reachability, 42936554/42911156/42944676/42430079, tachyarrhythmia/focal AT, 42306652 N=20 & 43005758 N=96, 43158659/43114960', () => {
+  // 1. BiB 42234368 no meaning inversion & searchable
+  const p4223 = getPaperOrFail('42234368');
+  assert.equal(/発生率は86%/.test(p4223.abstractJa || ''), false);
+  assert.ok((p4223.abstractJa || '').includes('心房性頻拍性不整脈の非再発率（自由率）は86%'));
+  assert.equal(matchesPaperSearch(p4223, 'BiB'), true);
+  assert.equal(matchesPaperSearch(p4223, '42234368'), true);
+
+  // 2. 42936554, 42911156, 42430079, 43114960 display title 分界稜を超えて
+  const p4293 = getPaperOrFail('42936554');
+  assert.ok((p4293.summaryJa || '').includes('既存のBayés症候群関連P波特徴'));
+  assert.ok((getPaperOrFail('42911156').summaryJa || '').includes('AF患者10名のデータから構築した二層両心房モデル'));
+  assert.equal((getPaperOrFail('42430079').titleJa || '').includes('Zhang et al.'), false);
+  assert.ok(normalizeMedicalTerms(getPaperOrFail('43114960').titleJa || '').startsWith('分界稜を超えて'));
+
+  // 3. 42306652 N=20 & 43005758 N=96 (介入46例・対照50例)
+  assert.equal(getPaperOrFail('42306652').sampleSize, 20);
+  const p4300 = getPaperOrFail('43005758');
+  assert.equal(p4300.sampleSize, 96);
+  assert.ok((p4300.sampleSizeBasis || '').includes('介入46例・対照50例'));
+
+  // 4. Dataset-wide 0 remaining for Phase 55 defects & Japanese-to-Japanese spaces in titleJa
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(
+      /頻すう|心房静脈モデル|大静脈三尖峡|調律帯|中程度バンド|心房性頻脈性不整脈|心房頻拍性不整脈|心房内リエントリー性頻脈|局所\s*AT|焦点性心房頻拍|件の手術|心嚢穿刺/.test(all),
+      false,
+      `Phase 55 defect remains in PMID ${p.pmid}`
+    );
+    assert.equal(/[\u3040-\u30ff\u4e00-\u9fafー] +[\u3040-\u30ff\u4e00-\u9fafー]/.test(p.titleJa || ''), false, `JA space remains in titleJa for PMID ${p.pmid}`);
   }
 
   // 5. 42991385 intact

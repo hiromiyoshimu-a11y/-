@@ -2703,7 +2703,8 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
     const sampleUnit = paper.sampleUnit || '例';
     const isPatientVsProc = /patients?/i.test(String(paper.sampleSizeBasis || '')) && /手技|procedures?/i.test(`${paper.summaryJa || ''} ${paper.abstract || ''}`);
     const isSubgroupBadge = isSubgroupSampleBadge(paper);
-    const badgeSuffix = isPatientVsProc ? '（患者数）' : (isSubgroupBadge ? '（部分集団）' : '');
+    const splitArmMatch = String(paper.sampleSizeBasis || '').match(/[（(](介入\d+例・対照\d+例)[）)]/);
+    const badgeSuffix = splitArmMatch ? `（${splitArmMatch[1]}）` : (isPatientVsProc ? '（患者数）' : (isSubgroupBadge ? '（部分集団）' : ''));
     const sampleStr = paper.sampleSize > 0
       ? `N=${paper.sampleSize.toLocaleString()}${sampleUnit}${badgeSuffix}`
       : 'N不明';
