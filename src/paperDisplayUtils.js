@@ -87,7 +87,7 @@ export const MEDICAL_TERM_FIXES = [
   [/moderat(?:e|or) band|調節帯|モデレータバンド/gi, 'モデレーターバンド'],
   [/left atrial dilat(?:at)?ion|左心房拡張|左心房拡大|左房拡張/gi, '左房拡大'],
   [/recurrence-free rate|無再発率|再発回避率/gi, '非再発率'],
-  [/crista terminalis|分界稜|分界陵/gi, 'クリスタ・ターミナーリス'],
+  [/crista terminalis|分界稜|分界陵|終端クリスタ|終末クリスタ/gi, 'クリスタ・ターミナーリス'],
   [/Venous Vascular Closure System Versus Conventional Figure of Eight Suture Following Single Shot Device Pulmonary Vein Isolation/gi, 'シングルショットデバイスによる肺静脈隔離における静脈閉鎖システムと従来の八の字縫合の比較'],
   [/静脈血管閉鎖システムとシングルショットデバイス肺静脈隔離後の\s*8\s*本の縫合糸による従来の図/g, 'シングルショットデバイスによる肺静脈隔離における静脈閉鎖システムと従来の八の字縫合の比較'],
   [/(?:electrophysiology|EP)\s+laboratory|電気生理学検査室|EPラボ/gi, '電気生理検査室'],
@@ -114,6 +114,9 @@ export function normalizeMedicalTerms(text) {
   for (const [pattern, replacement] of MEDICAL_TERM_FIXES) {
     s = s.replace(pattern, replacement);
   }
+  // 変換元と変換先が「語（語: 略語）」や「語（語）」と重複した並記を整理
+  s = s.replace(/([\u3040-\u30ff\u4e00-\u9fafー・A-Za-z0-9]{3,})\s*([（(])\s*\1\s*[:：]\s*([^）)\n]{1,24})\s*([）)])/g, '$1$2$3$4');
+  s = s.replace(/([\u3040-\u30ff\u4e00-\u9fafー・A-Za-z0-9]{3,})\s*[（(]\s*\1\s*[）)]/g, '$1');
   return s;
 }
 

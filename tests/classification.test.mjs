@@ -2057,9 +2057,9 @@ test('Phase 49: 43070203 メタ解析/E3-PFA, 42418771 N=3459, 43205528 ペン�
   assert.equal(p4241.sampleSize, 3459);
   assert.equal(classifyStudyDesignAndSampleSize(p4241.title, p4241.abstract, p4241.publicationTypes || [], p4241.meshTerms || []).sampleSize, 3459);
 
-  // 3. 43205528 ペンタスライン (0 Cyrillic) & guard rejects Cyrillic
+  // 3. 43205528 ペンタスプライン (0 Cyrillic) & guard rejects Cyrillic
   const p4320 = getPaperOrFail('43205528');
-  assert.equal(matchesPaperSearch(p4320, 'ペンタスライン'), true);
+  assert.equal(matchesPaperSearch(p4320, 'ペンタスプライン'), true);
   assert.equal(isTitleComplete('ペнтаスラインパルスフィールドアブレーション'), false);
 
   // 4. 42633024 鳩胸 (pectus carinatum) & 左側副伝導路
@@ -2240,6 +2240,42 @@ test('Phase 52: display/search sync (MEDICAL_TERM_FIXES), linear/CTI/dyssynchron
       false,
       `Phase 52 defect remains in PMID ${p.pmid}`
     );
+  }
+
+  // 4. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 53: complete CTI unification, 42801690 non-duplicate display, Pentaspline & crista terminalis unification', () => {
+  // 1. 42801690 display normalization eliminates クリスタ・ターミナーリス（クリスタ・ターミナーリス: CT）
+  const p4280 = getPaperOrFail('42801690');
+  const norm4280 = normalizeMedicalTerms(p4280.abstractJa || '');
+  assert.ok(norm4280.includes('クリスタ・ターミナーリス（CT）'));
+  assert.equal(/クリスタ・ターミナーリス[（(]クリスタ・ターミナーリス/.test(norm4280), false);
+  assert.equal(normalizeMedicalTerms('分界稜（crista terminalis: CT）'), 'クリスタ・ターミナーリス（CT）');
+  assert.equal(normalizeMedicalTerms('電子タバコ (電子タバコ)'), '電子タバコ');
+
+  // 2. 42101803 mid-crista terminalis translated cleanly
+  const p4210 = getPaperOrFail('42101803');
+  assert.ok((p4210.abstractJa || '').includes('クリスタ・ターミナーリス中央部'));
+
+  // 3. Dataset-wide 0 remaining for Phase 53 CTI / Pentaspline / crista defects and 0 display X(X...) duplicates
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(
+      /大静脈尖頭峡|大動脈弁狭部|大静脈洞峡部|三尖弁輪峡部|尖頭峡|ペントスプライン|ペンタスライン|ペントスライン|終端クリスタ|終末クリスタ|終末中央部/.test(all),
+      false,
+      `Phase 53 defect remains in PMID ${p.pmid}`
+    );
+    for (const f of ['titleJa', 'summaryJa', 'abstractJa']) {
+      const norm = normalizeMedicalTerms(p[f] || '');
+      assert.equal(
+        /([\u3040-\u30ff\u4e00-\u9fafー・A-Za-z0-9]{3,})\s*[（(]\s*\1(?:\s*[:：][^）)]*)?\s*[）)]/.test(norm),
+        false,
+        `Display duplicate remains in PMID ${p.pmid} (${f})`
+      );
+    }
   }
 
   // 4. 42991385 intact
