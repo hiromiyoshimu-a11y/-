@@ -208,6 +208,20 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     return { sampleSize: 0, sampleUnit: '例', sampleSizeConfidence: '不明', sampleSizeBasis: 'report-only:no-patient-count' };
   }
 
+  const ctaStudiesMatch = lowerCombined.match(new RegExp(`\\b(?:in|on)\\s+(${NUM_TOKEN})\\s+(?:cardiac\\s+)?(?:cta|computed\\s+tomography(?:\\s+angiography)?)\\s+studies\\b`, 'i'));
+  if (ctaStudiesMatch && !/\b\d[\d,]*\s+(?:consecutive\s+)?patients\b/i.test(lowerCombined)) {
+    const val = parseFlexibleInt(ctaStudiesMatch[1]);
+    if (val > 0) {
+      return { sampleSize: val, sampleUnit: '件', sampleSizeConfidence: '確定', sampleSizeBasis: `analyzed:${val} CTA studies` };
+    }
+  }
+  const procOnlyMatch = lowerCombined.match(new RegExp(`\\bstudy\\s+included\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?procedures\\b`, 'i'));
+  if (procOnlyMatch && !/\b\d[\d,]*\s+(?:consecutive\s+)?patients\b/i.test(lowerCombined)) {
+    const val = parseFlexibleInt(procOnlyMatch[1]);
+    if (val > 0) {
+      return { sampleSize: val, sampleUnit: '件', sampleSizeConfidence: '確定', sampleSizeBasis: `analyzed:${val} procedures` };
+    }
+  }
   // 「was/were available in N of M patients」（例: EAST-AFNET 4 がんサブ解析: Cancer history was available in 2779 of 2789 patients）
   // ただし「included the first M consecutive patients ... Follow-up ... was available in N patients」（例: 42234368）はコホート総数 M（追跡可能 N 例）として返す
   const availableInOfMatch = lowerCombined.match(new RegExp(`\\b(?:was|were)\\s+available\\s+(?:in|for)\\s+(${NUM_TOKEN})\\s+(?:of\\s+${NUM_TOKEN}\\s+)?${SUBJECT_NOUN}\\b`, 'i'));
@@ -239,6 +253,14 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
 
   // 1. 最優先（Tier 1）：解析対象総数・ITT解析数・全体コホート数を明示するパターン
   // 1a. 「Among N consecutive ..., M patients ... were included in the analysis」や「N met inclusion criteria」「N/M completed data transfer」「from N individual patients」「Of N women and M men」「performed on N patients ... Of the M patients without」等の明示的解析コホートを最優先
+  const sumAssignedTwoArms = cleanCombined.match(new RegExp(`\\b(${NUM_TOKEN})\\s+(?:${SUBJECT_NOUN}\\s+)?were\\s+(?:assigned|allocated|randomi[sz]ed)\\s+to\\s+[^.;]{1,60}\\band\\s+(${NUM_TOKEN})\\s+(?:${SUBJECT_NOUN}\\s+)?(?:to|were\\s+(?:assigned|allocated))\\b`, 'i'));
+  if (sumAssignedTwoArms) {
+    const v1 = parseFlexibleInt(sumAssignedTwoArms[1]);
+    const v2 = parseFlexibleInt(sumAssignedTwoArms[2]);
+    if (v1 > 0 && v2 > 0) {
+      return { sampleSize: v1 + v2, sampleUnit: '例', sampleSizeConfidence: '確定', sampleSizeBasis: `cohort:${v1}+${v2} (${sumAssignedTwoArms[0].slice(0, 50)})` };
+    }
+  }
   const sumCarriersAndRelatives = cleanCombined.match(new RegExp(`\\bwe\\s+examined\\s+(${NUM_TOKEN})\\s+[a-z0-9-]+\\s+carriers\\s+and\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9/-]+\\s+){0,4}?relatives\\b`, 'i'));
   if (sumCarriersAndRelatives) {
     const v1 = parseFlexibleInt(sumCarriersAndRelatives[1]);
@@ -335,7 +357,7 @@ export function extractSampleSize(title = '', abstract = '', options = {}) {
     new RegExp(`\\bof\\s+(?:the\\s+)?(${NUM_TOKEN})\\s+(?:enrolled\\s+|randomi[sz]ed\\s+|included\\s+)?(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+were\\s+(?:randomi[sz]ed|randomly\\s+(?:assigned|allocated))(?!\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)`, 'gi'),
     new RegExp(`\\b(?:patients|participants|subjects|individuals)\\s*\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s*\\)(?:\\s+were\\s+randomi[sz]ed)?`, 'gi'),
-    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}(?:\\s+(?:[^.;]|\\d\\.\\d){1,160})?\\s+(?:were\\s+(?:randomized|randomised|assigned|randomly\\s+assigned|randomly\\s+allocated|enrolled)(?!\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)|underwent)\\b`, 'gi'),
+    new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}(?:\\s+(?:[^.;]|\\d\\.\\d){1,160}\\s+|\\s*\\([^)]*\\)\\s+(?:who\\s+)?|\\s+)(?:were\\s+(?:randomized|randomised|assigned|randomly\\s+assigned|randomly\\s+allocated|enrolled)(?!\\s+to\\s+(?:the\\s+)?(?:[a-z0-9-]+\\s+){1,5}?(?:group|arm)\\b)|underwent)\\b`, 'gi'),
     new RegExp(`\\b(${NUM_TOKEN}|${WORD_NUM_PATTERN})\\s+consecutive(?:ly)?\\s+(?:[a-z-]+\\s+){0,2}?(?:${SUBJECT_NOUN}|young\\s+adults)\\b`, 'gi'),
     new RegExp(`\\b(?:total\\s+of|including|involving|comprising|enrolled|randomized|randomised|included)\\s+(${NUM_TOKEN})\\s+(?:[a-z0-9-]+\\s+){0,2}?${SUBJECT_NOUN}\\b`, 'gi'),
     new RegExp(`\\(\\s*n\\s*=\\s*(${NUM_TOKEN})\\s+${SUBJECT_NOUN}\\s*\\)`, 'gi')

@@ -2406,3 +2406,47 @@ test('Phase 56: 42430079 調節帯 sync, tachyarrhythmia unification, N extracti
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
+
+test('Phase 57: successful->成功, N extraction (42159524/43044945/41915365/43201476), 42430079 title clean, 42472351 fascicular, 43094252/42911156/42690569, symbol spaces & mismatch count sync', () => {
+  // 1. N extraction targets & 42312126 unit fix
+  assert.equal(getPaperOrFail('42159524').sampleSize, 59);
+  assert.equal(getPaperOrFail('43044945').sampleSize, 50);
+  assert.equal(getPaperOrFail('43044945').sampleUnit, '件');
+  assert.equal(getPaperOrFail('41915365').sampleSize, 12);
+  assert.equal(getPaperOrFail('43201476').sampleSize, 311);
+  assert.equal(getPaperOrFail('43201476').sampleUnit, '件');
+  assert.ok((getPaperOrFail('42312126').summaryJa || '').includes('9例10頻拍'));
+
+  // 2. Title pollution cleaned (42430079, 42394818, 42669174, 43116585)
+  const p4243 = getPaperOrFail('42430079');
+  assert.equal(p4243.title.includes('Zhang et al.'), false);
+  assert.equal((p4243.citation || '').includes('Zhang et al.'), false);
+  assert.equal(/^R1\s+/.test(getPaperOrFail('42394818').title || ''), false);
+  assert.equal(/^"/.test(getPaperOrFail('42669174').title || ''), false);
+  assert.equal(/^"/.test(getPaperOrFail('43116585').title || ''), false);
+
+  // 3. 42936554 Bayés, 42472351 fascicular, 43094252, 42911156, 42690569, 42860010
+  assert.equal(/ベイズ症候群/.test(`${getPaperOrFail('42936554').titleJa}\n${getPaperOrFail('42936554').summaryJa}\n${getPaperOrFail('42936554').abstractJa}`), false);
+  assert.ok((getPaperOrFail('42472351').titleJa || '').includes('左前束枝性心室頻拍'));
+  assert.equal(/真の心房細動の自由|ATAを患っていました/.test(getPaperOrFail('43094252').abstractJa || ''), false);
+  assert.ok((getPaperOrFail('42911156').abstractJa || '').includes('患者単位の対応比較における脆弱性'));
+  assert.equal((getPaperOrFail('42690569').abstractJa || '').includes('平均インピーダンス低下パーセンテージ(AID%)は、複数のアブレーションパラメーター'), false);
+  assert.ok((getPaperOrFail('42860010').abstractJa || '').includes('正常なLV機能が回復した'));
+
+  // 4. Dataset-wide 0 remaining for Phase 57 defects & symbol-JA spaces
+  const SYM_SPACE_RE = /(?<=[%％\]）)]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[%％\[（(])|(?<=\d) +(?=\[)|(?<=\]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/;
+  let liveMismatch = 0;
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/正常な完了|正常に完了|筋膜心室頻拍|筋膜アブレーション|再侵入|基板リモデリング|回復しました/.test(all), false, `Phase 57 defect remains in PMID ${p.pmid}`);
+    assert.equal(SYM_SPACE_RE.test(all), false, `Symbol-JA space remains in PMID ${p.pmid}`);
+    if (hasPaperAbstract(p) && p.abstractJa && !p.abstractJa.includes('抄録なし') && !p.abstractJa.includes('抄録準備中')) {
+      if (!validateTranslationNumbers(p.abstract, p.abstractJa).ok) liveMismatch++;
+    }
+  }
+  assert.equal(papersData.latestSyncInfo?.abstractJaNumMismatchCount, liveMismatch, 'Stored abstractJaNumMismatchCount must match live computed count');
+
+  // 5. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
