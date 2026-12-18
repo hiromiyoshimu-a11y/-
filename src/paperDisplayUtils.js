@@ -34,8 +34,92 @@ export function findPaperByUrlParam(papers = [], param = '') {
   }) || null;
 }
 
+export const MEDICAL_TERM_FIXES = [
+  [/Posterior Pulmonary Vein Isolation Lesion Spacing and Left Atrial Posterior Wall Narrowing During Pulsed Field Ablation/gi, 'パルスフィールドアブレーション中の肺静脈隔離後方の間隔と左房後壁の狭小化'],
+  [/パルスフィールドアブレーション中の後肺静脈隔離病変の間隔と左心房後壁の狭小化/g, 'パルスフィールドアブレーション中の肺静脈隔離後方の間隔と左房後壁の狭小化'],
+  [/Closed-Loop Stimulation\s*[（(]CLS[）)]/gi, 'Closed-Loop刺激 (CLS)'],
+  [/Closed-Loop Stimulation|閉ループ刺激|クローズドループ刺激/gi, 'Closed-Loop刺激'],
+  [/(?:the )?U\.S\. Food and Drug Administration|米国食品医薬品管理局|食品医薬品管理局|食品医薬品管理データベース/gi, (m) => m.includes('データベース') ? 'FDAデータベース' : 'FDA'],
+  [/HD Grid Mapping Catheter|Advisor™?\s*HD Grid/gi, 'HD Grid'],
+  [/HD Grid\s*マッピングカテーテル/gi, 'HD Grid'],
+  [/maze\s*ablation|メイズアブレーション|迷路アブレーション/gi, 'メイズ手術'],
+  [/right ventricular apical leads?|右心室心尖部リード|右室心尖リード/gi, '右室心尖部リード'],
+  [/conduction system pacing|(?<!刺激)伝導系ペーシング/gi, '刺激伝導系ペーシング'],
+  [/left bundle branch area pacing|左脚枝領域ペーシング/gi, '左脚領域ペーシング'],
+  [/左脚枝領域/g, '左脚領域'],
+  [/dual-chamber pacemakers?|デュアルチャンバーペースメーカー|二腔ペースメーカ(?:ー)?/gi, 'デュアルチャンバーペースメーカ'],
+  [/cardiac implantable electronic devices?|心臓植込み型電子デバイス|心臓植え込み型電子デバイス|心臓植込み型電子機器|心臓植え込み型電子機器/gi, '心臓植込み型デバイス'],
+  [/lattice-tip|格子先端|格子チップ/gi, 'ラティスチップ'],
+  [/real-world|現実世界/gi, 'リアルワールド'],
+  [/radiofrequency applications?|高周波アプリケーション|RFアプリケーション/gi, '高周波通電'],
+  [/\b(PV|PW)\s*アプリケーション/g, '$1 通電'],
+  [/sinus rate|副鼻腔速度|副鼻腔レート|洞速度|洞結節rate/gi, '洞心拍数'],
+  [/sinus arrest|副鼻腔停止/gi, '洞停止'],
+  [/noninducibility|non-inducibility|非誘導性/gi, '非誘発性'],
+  [/inducibility|誘導性/gi, '誘発性'],
+  [/acute procedural success|急性手技成功|急性処置成功/gi, '急性期手技成功'],
+  [/left atrial posterior wall|左心房後壁/gi, '左房後壁'],
+  [/rhythm control|調律制御/gi, 'リズムコントロール'],
+  [/blanking period|空白期間/gi, 'ブランキング期間'],
+  [/left atrial catheter dwell times?|左心房カテーテルの?滞留時間|左房カテーテル滞留時間/gi, '左房滞在時間'],
+  [/バリパルス/g, 'Varipulse'],
+  [/蛍光透視|透視検査/g, '透視'],
+  [/「?肌と肌の?」?|皮膚から皮膚まで|皮膚対皮膚/g, 'skin-to-skin'],
+  [/生理学から光学/g, '生理学から視覚'],
+  [/傾向スコアマッチング|傾向スコアと一致した/g, 'プロペンシティスコアマッチング'],
+  [/リエントリーサーキット|リエントラント回路|再入回路/gi, 'リエントリー回路'],
+  [/critical Purkinje potentials?|臨界プルキンエ電位/gi, '重要なプルキンエ電位'],
+  [/冠状静脈系の枝/g, '冠状静脈系の分枝'],
+  [/深部鎮静|深い鎮静/g, '深鎮静'],
+  [/freedom from recurrence|再発からの自由|再発からの解放/gi, '非再発'],
+  [/TEE-induced mechanical injury|TEE誘発性?機械的損傷/gi, 'TEEによる機械的損傷'],
+  [/処置時間/g, '手技時間'],
+  [/多変数/g, '多変量'],
+  [/回顧的|遡及的(?!に報告)/g, '後ろ向き'],
+  [/remote monitoring/gi, '遠隔モニタリング'],
+  [/atrial tachycardia/gi, '心房頻拍'],
+  [/\bdurability\b|耐久性/gi, 'デュラビリティ'],
+  [/\bbidirectional\b|双方向性/gi, '両方向性'],
+  [/双方向(?!(?:性|ブロック))/g, '両方向'],
+  [/false tendons?|偽腱索|偽腱|仮性腱(?!索)/gi, '仮性腱索'],
+  [/Activation mapping|活性化マップ/g, 'アクチベーションマップ'],
+  [/activation mapping|活性化マッピング|興奮マッピング|アクティベーションマッピング/gi, 'アクチベーションマッピング'],
+  [/moderat(?:e|or) band|調節帯|モデレータバンド/gi, 'モデレーターバンド'],
+  [/left atrial dilat(?:at)?ion|左心房拡張|左心房拡大|左房拡張/gi, '左房拡大'],
+  [/recurrence-free rate|無再発率|再発回避率/gi, '非再発率'],
+  [/crista terminalis|分界稜|分界陵/gi, 'クリスタ・ターミナーリス'],
+  [/Venous Vascular Closure System Versus Conventional Figure of Eight Suture Following Single Shot Device Pulmonary Vein Isolation/gi, 'シングルショットデバイスによる肺静脈隔離における静脈閉鎖システムと従来の八の字縫合の比較'],
+  [/静脈血管閉鎖システムとシングルショットデバイス肺静脈隔離後の\s*8\s*本の縫合糸による従来の図/g, 'シングルショットデバイスによる肺静脈隔離における静脈閉鎖システムと従来の八の字縫合の比較'],
+  [/(?:electrophysiology|EP)\s+laboratory|電気生理学検査室|EPラボ/gi, '電気生理検査室'],
+  [/catheterization\s+laboratory/gi, 'カテーテル検査室'],
+  [/systemic right ventricle|体循環右室|体心室右室/gi, '体循環を担う解剖学的右室'],
+  [/congenitally corrected transposition of the great arteries|先天性修正大血管転位/gi, '修正大血管転移'],
+  [/posterior wall isolation|左房後壁隔離|左心房後壁隔離/gi, '後壁隔離'],
+  [/left ventricular summit|左室サミット|左心室サミット/gi, 'LVサミット'],
+  [/ST-segment Elevation|ST部分上昇|ST\s*セグメント上昇/gi, 'ST上昇'],
+  [/manual compression|手動圧迫|手圧迫/gi, '用手圧迫'],
+  [/\breconnection\b|再接続/gi, '再伝導'],
+  [/re-?isolat(?:e|ion)|再分離/gi, '再隔離'],
+  [/Receiver operator curve|Receiver operating characteristic(?:\s+curve)?|受信者動作特性曲線(?:[（(]ROC曲線[）)])?/gi, 'ROC曲線'],
+  [/\bentrainment\b|エントレインメント（乗っ取り）/gi, 'エントレインメント'],
+  [/surgical window|外科的窓|外科窓|手術窓/gi, '外科的開窓'],
+];
+
+/**
+ * 表示・検索共通の医学用語正規化（表示語とデータ語の双方で検索一致させるための単一ソース）
+ */
+export function normalizeMedicalTerms(text) {
+  if (!text) return '';
+  let s = String(text);
+  for (const [pattern, replacement] of MEDICAL_TERM_FIXES) {
+    s = s.replace(pattern, replacement);
+  }
+  return s;
+}
+
 /**
  * サイト内検索のヒット判定（タイトル・要約・抄録・著者に加え PMID・DOI を対象に含める）
+ * - 生データと表示正規化（normalizeMedicalTerms）の両方を検索対象にし、表示語・データ語いずれでも一致させる
  * - 全角/半角正規化（NFKC）と空白区切り AND 検索に対応
  * - 「伝導解剖」のような4〜8字の漢字複合語は2字単位の近接一致（例: 「伝導系の解剖」）にも対応
  */
@@ -47,9 +131,12 @@ export function matchesPaperSearch(paper, query) {
     paper.pmid,
     paper.doi,
     paper.titleJa,
+    normalizeMedicalTerms(paper.titleJa),
     paper.title,
     paper.summaryJa,
+    normalizeMedicalTerms(paper.summaryJa),
     paper.abstractJa,
+    normalizeMedicalTerms(paper.abstractJa),
     paper.abstract,
     paper.authors,
     paper.allAuthors,
