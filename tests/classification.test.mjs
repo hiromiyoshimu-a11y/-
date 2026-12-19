@@ -2540,10 +2540,55 @@ test('Phase 59: 43078293 hospitalization units, 42159524 LEAF headings/kg/m²/To
   // 5. Dataset-wide 0 remaining for Phase 59 defects
   for (const p of papersData.papers || []) {
     const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
-    assert.equal(/kg\/m(?![²2])|手術周囲|AVNBAの?開催|手術中(?:の)?フィブリン|フィブリノイド/.test(all), false, `Phase 59 defect remains in PMID ${p.pmid}`);
+    assert.equal(/kg\/m2?(?![²2A-Za-z])|手術周囲|AVNBAの?開催|手術中(?:の)?フィブリン|フィブリノイド/.test(all), false, `Phase 59 defect remains in PMID ${p.pmid}`);
   }
 
   // 6. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 60: latestSyncInfo exact sync with papers array, 43116518 mL/kg/min & VO2peak/R², kg/m² unification, 42865637 kg/m²3=0, 41623097 26例30例=0', () => {
+  const allPapers = papersData.papers || [];
+
+  // 1. latestSyncInfo counts must strictly match live papers array
+  const liveSummarized = allPapers.filter(p => p.summaryStatus === 'ok' && String(p.summaryJa || '').trim()).length;
+  const livePendingWithAbs = allPapers.filter(p => p.summaryStatus === 'pending' && hasPaperAbstract(p)).length;
+  const livePendingNoAbs = allPapers.filter(p => p.summaryStatus === 'pending' && !hasPaperAbstract(p)).length;
+  const liveFallback = allPapers.filter(p => p.summaryStatus === 'ok' && p.summaryQuality === 'fallback').length;
+  let liveMismatch = 0;
+  for (const p of allPapers) {
+    if (hasPaperAbstract(p) && p.abstractJa && !p.abstractJa.includes('抄録なし') && !p.abstractJa.includes('抄録準備中')) {
+      if (!validateTranslationNumbers(p.abstract, p.abstractJa).ok) liveMismatch++;
+    }
+  }
+  assert.equal(papersData.latestSyncInfo?.summarizedCount, liveSummarized);
+  assert.equal(papersData.latestSyncInfo?.pendingWithAbstractCount, livePendingWithAbs);
+  assert.equal(papersData.latestSyncInfo?.pendingNoAbstractCount, livePendingNoAbs);
+  assert.equal(papersData.latestSyncInfo?.fallbackQualityCount, liveFallback);
+  assert.equal(papersData.latestSyncInfo?.abstractJaNumMismatchCount, liveMismatch);
+
+  // 2. 43116518 mL/kg/min restored & cleanSummaryArtifacts boundary-safe
+  const p4311 = getPaperOrFail('43116518');
+  assert.ok((p4311.summaryJa || '').includes('mL/kg/min'));
+  assert.ok((p4311.abstractJa || '').includes('VO2peak'));
+  assert.ok((p4311.abstractJa || '').includes('調整後R² = 0.526'));
+  assert.equal(/mL\/kg\/m²in/.test(`${p4311.summaryJa}\n${p4311.abstractJa}`), false);
+  assert.equal(cleanSummaryArtifacts('VO2peak 1.24 mL/kg/min and BMI 25 kg/m2'), 'VO2peak 1.24 mL/kg/min and BMI 25 kg/m²');
+
+  // 3. 42865637 & 41623097
+  assert.equal(/kg\/m²3/.test(getPaperOrFail('42865637').abstractJa || ''), false);
+  assert.ok((getPaperOrFail('42865637').abstractJa || '').includes('25.6 kg/m²'));
+  assert.equal(/26例30例/.test(getPaperOrFail('41623097').summaryJa || ''), false);
+  assert.ok((getPaperOrFail('41623097').summaryJa || '').includes('26例における30件のリエントラント心房頻拍'));
+
+  // 4. Dataset-wide 0 remaining for Phase 60 defects
+  for (const p of allPapers) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/²in|kg\/m2\b|m²3|\d+例\d+例/.test(all), false, `Phase 60 defect remains in PMID ${p.pmid}`);
+  }
+
+  // 5. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
