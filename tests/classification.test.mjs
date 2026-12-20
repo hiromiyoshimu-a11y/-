@@ -6,7 +6,7 @@ import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroup
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms } from '../src/paperDisplayUtils.js';
-import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks } from '../src/syncCryptoUtils.js';
+import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -2668,6 +2668,62 @@ test('Phase 61+62: 41623097/42865637/42663341, APK job npm test gate, CapacitorH
   assert.ok(webAppSrc.includes('clearTimeout(toastHideTimer)'));
 
   // 7. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 63: uncompressed enc_v2 backward compatibility, pull partial failure display, build-android without continue-on-error, sync modal state retention, syncWithCloud JSON shape fallback, KV full URL length check', async () => {
+  // 1. Pre-compression uncompressed enc_v2 (raw JSON UTF-8 bytes without 0x01 marker) decodes cleanly
+  const code = generateSyncCode();
+  const payload = {
+    v: 2,
+    r: ['42669133', '42663341'],
+    b: ['42663341'],
+    rm: { '42669133': { s: 1, t: 1700000001000 }, '42663341': { s: 1, t: 1700000002000 } },
+    bm: { '42663341': { s: 1, t: 1700000002000 } },
+    settings: { fontSize: 'normal', theme: 'dark', summaryVisibility: 'show' },
+    ts: 1700000003000
+  };
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveSyncKeyV2(code, salt);
+  const rawJsonBytes = new TextEncoder().encode(JSON.stringify(payload));
+  assert.equal(rawJsonBytes[0], 0x7b, 'Pre-compression plaintext must start with "{" (0x7B), not 0x01');
+  const cipherBuf = await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, rawJsonBytes);
+  const cipherBytes = new Uint8Array(cipherBuf);
+  const combined = new Uint8Array(salt.length + iv.length + cipherBytes.length);
+  combined.set(salt, 0);
+  combined.set(iv, salt.length);
+  combined.set(cipherBytes, salt.length + iv.length);
+  let bin = '';
+  for (let i = 0; i < combined.length; i++) bin += String.fromCharCode(combined[i]);
+  const uncompressedEncV2 = `${ENCRYPTED_PREFIX_V2}${btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+
+  const directDec = await decryptSyncPayload(uncompressedEncV2, code);
+  assert.deepEqual(directDec, payload, 'decryptSyncPayload must decrypt legacy uncompressed enc_v2');
+  const decoded = await decodeSyncPayload(uncompressedEncV2, code);
+  assert.deepEqual(decoded.data, payload, 'decodeSyncPayload must decode legacy uncompressed enc_v2');
+  assert.equal(decoded.wasLegacy, false);
+
+  // 2. build-android job must NOT have continue-on-error: true, while keeping npm test gate and deploy-pages test step
+  const yml = fs.readFileSync(new URL('../.github/workflows/build_android_apk.yml', import.meta.url), 'utf8');
+  const deployBlock = yml.slice(yml.indexOf('deploy-pages:'), yml.indexOf('build-android:'));
+  const androidBlock = yml.slice(yml.indexOf('build-android:'));
+  assert.ok(deployBlock.includes('run: npm test'), 'deploy-pages must retain npm test step');
+  assert.ok(androidBlock.includes('run: npm test'), 'build-android must run npm test');
+  assert.ok(androidBlock.indexOf('run: npm test') < androidBlock.indexOf('run: npm run build'));
+  assert.equal(/continue-on-error:\s*true/.test(androidBlock), false, 'build-android job must not have continue-on-error: true');
+
+  // 3. webApp.js checks: pull partial failure note, sync modal preserves latest status, syncWithCloud validates JSON before break, KV checks full URL length
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.ok(webAppSrc.includes('partialFailureDesc'), 'pull must propagate partialFailureDesc when one channel fails');
+  assert.ok(webAppSrc.includes('一部経路失敗'), 'pull must display partial failure note');
+  assert.ok(webAppSrc.includes('initDeviceSyncCode(false)'), 'openSyncModal must preserve latest sync status');
+  assert.ok(webAppSrc.includes('lastSyncStatusMsg'), 'latest sync status must be retained across modal opens');
+  assert.ok(webAppSrc.includes('trying next fallback URL'), 'syncWithCloud must continue to next URL on invalid JSON shape');
+  assert.ok(webAppSrc.includes('if (kvUrl.length > KV_MAX_URL_PAYLOAD_LEN)'), 'KV push must check total URL length including endpoint and key');
+
+  // 4. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
