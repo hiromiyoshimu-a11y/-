@@ -8,7 +8,7 @@ import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
 import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, normalizeMedicalTerms } from './paperDisplayUtils.js';
-import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, KV_MAX_URL_PAYLOAD_LEN } from './syncCryptoUtils.js';
+import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, KV_MAX_URL_PAYLOAD_LEN, isValidPaperDataset, buildKvUpdateUrl, isKvUrlWithinLimit, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from './syncCryptoUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -60,7 +60,7 @@ async function initApp() {
   setTimeout(async () => {
     const [paperRes, deviceRes] = await Promise.allSettled([
       syncWithCloud(false),
-      pullUserStateFromCloud(getSyncCode(), false, false)
+      pullUserStateFromCloud(getSyncCode(), false, false, { notifyOnError: true })
     ]);
     const paperOk = paperRes.status === 'fulfilled' && paperRes.value === true;
     if (!paperOk) {
@@ -71,9 +71,9 @@ async function initApp() {
     }
   }, 500);
 
-  // 別端末で操作した後に画面へ戻ってきた際にも自動同期
+  // 別端末で操作した後に画面へ戻ってきた際にも自動同期（pushデバウンス/実行中は競合回避のためスキップ）
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'visible' && !debouncedPushRunner.isBusy()) {
       pullUserStateFromCloud(getSyncCode(), false, false);
     }
   });
@@ -347,13 +347,9 @@ function updateSyncStatusUI(statusMsg, isError = false) {
   }
   const errBanner = document.getElementById('syncErrorBanner');
   if (errBanner) {
-    if (isError) {
-      errBanner.textContent = statusMsg;
-      errBanner.style.display = 'block';
-    } else {
-      errBanner.style.display = 'none';
-      errBanner.textContent = '';
-    }
+    // ステータス行（#syncStatusText）に集約表示し、モーダル内の同一文言2箇所重複を防止
+    errBanner.style.display = 'none';
+    errBanner.textContent = '';
   }
   const displayEl = document.getElementById('mySyncCodeDisplay');
   if (displayEl) {
@@ -416,12 +412,12 @@ async function pushUserStateToCloud(code = getSyncCode(), overridePayload = null
 
   // 識別子分離（v3 PBKDF2遅延導出）：同期コード自体をURL・トピックに含めず、各経路で res.ok (2xx) を厳密確認
   const kvPush = (async () => {
-    const kvUrl = `https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${KV_APP_KEY}/ep3_${channelId}/${encrypted}`;
-    if (kvUrl.length > KV_MAX_URL_PAYLOAD_LEN) {
+    const kvUrl = buildKvUpdateUrl(KV_APP_KEY, channelId, encrypted);
+    if (!isKvUrlWithinLimit(kvUrl, KV_MAX_URL_PAYLOAD_LEN)) {
       return { ok: false, channel: 'KV', reason: `URL長超過(${kvUrl.length}文字)` };
     }
     try {
-      const res = await fetchWithTimeout(kvUrl, { method: 'POST' });
+      const res = await fetchWithTimeout(kvUrl, { method: 'POST', cache: 'no-store' });
       return res.ok
         ? { ok: true, channel: 'KV', status: res.status }
         : { ok: false, channel: 'KV', status: res.status, reason: classifyHttpError(res.status) };
@@ -464,10 +460,12 @@ async function pushUserStateToCloud(code = getSyncCode(), overridePayload = null
   console.warn('[Device Sync] Cloud push failed on all channels:', { kvRes, ntfyRes });
   if (prevTs !== null) localStorage.setItem('ep_user_state_ts', prevTs);
   const reasonText = failed.join(' / ');
-  updateSyncStatusUI(`⚠️ 端末間同期に失敗しました（${reasonText}・ローカル状態は保持）`, true);
+  updateSyncStatusUI(`⚠️ ${formatAllChannelsFailedMessage(reasonText)}（ローカル状態は保持）`, true);
   showToast(`⚠️ 端末間同期に失敗しました（${reasonText}）`);
   return false;
 }
+
+const debouncedPushRunner = createDebouncedSerialRunner((code) => pushUserStateToCloud(code), 400);
 
 async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChannel) {
   const results = [];
@@ -477,7 +475,7 @@ async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChann
 
   const p1 = (async () => {
     try {
-      const res = await fetchWithTimeout(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${KV_APP_KEY}/${kvKey}?_=${Date.now()}`);
+      const res = await fetchWithTimeout(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${KV_APP_KEY}/${kvKey}?_=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const raw = (await res.text()).replace(/^"+|"+$/g, '').trim();
         if (raw && raw !== 'null') {
@@ -492,7 +490,7 @@ async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChann
         kvError = classifyHttpError(res.status);
       }
     } catch (e) {
-      if (/復号|破損|暗号化|OperationError/i.test(String(e?.message || e?.name || ''))) {
+      if (isSyncDecryptionError(e)) {
         decryptError = e;
       } else {
         kvError = classifyHttpError(null, e);
@@ -503,7 +501,7 @@ async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChann
   const p2 = (async () => {
     try {
       // since=all で24時間以上開かなかった端末でも最新候補を取りこぼさない
-      const res = await fetchWithTimeout(`https://ntfy.sh/${ntfyTopic}/json?poll=1&since=all&_=${Date.now()}`);
+      const res = await fetchWithTimeout(`https://ntfy.sh/${ntfyTopic}/json?poll=1&since=all&_=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const lines = (await res.text()).trim().split('\n').filter(Boolean);
         const rawMessages = [];
@@ -524,7 +522,7 @@ async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChann
               break;
             }
           } catch (e) {
-            if (/復号|破損|暗号化|OperationError/i.test(String(e?.message || e?.name || ''))) {
+            if (isSyncDecryptionError(e)) {
               decryptError = e;
             }
           }
@@ -547,9 +545,9 @@ async function fetchCloudPayloads(code) {
   const v3 = await fetchFromChannelEndpoints(`ep3_${channelIdV3}`, `ep_pfa_s3_${channelIdV3}`, code, false);
   let results = [...v3.results];
   let decryptError = v3.decryptError;
-  let networkFailedCount = v3.networkFailedCount;
-  let kvError = v3.kvError;
-  let ntfyError = v3.ntfyError;
+  // 現行チャネル（v3）の失敗を旧チャネル成功で上書き・隠蔽しないよう保持する
+  const v3FailedParts = [v3.kvError ? `KV:${v3.kvError}` : null, v3.ntfyError ? `ntfy:${v3.ntfyError}` : null].filter(Boolean);
+  let activeFailedParts = [...v3FailedParts];
 
   // 新識別子（v3）にデータがなく、まだ移行完了していない既存利用者のみ v2 → v1 の順で読み取って移行する
   const alreadyMigrated = localStorage.getItem(`ep_sync_migrated_v3_${code}`) === '1';
@@ -558,20 +556,18 @@ async function fetchCloudPayloads(code) {
     const v2 = await fetchFromChannelEndpoints(`ep2_${channelIdV2}`, `ep_pfa_s2_${channelIdV2}`, code, true);
     results = [...v2.results];
     if (!decryptError && v2.decryptError) decryptError = v2.decryptError;
-    networkFailedCount = Math.min(networkFailedCount, v2.networkFailedCount);
     if (results.length > 0) {
-      kvError = v2.kvError;
-      ntfyError = v2.ntfyError;
+      const v2Parts = [v2.kvError ? `KV:${v2.kvError}` : null, v2.ntfyError ? `ntfy:${v2.ntfyError}` : null].filter(Boolean);
+      activeFailedParts = Array.from(new Set([...v3FailedParts, ...v2Parts]));
     }
 
     if (results.length === 0 && !decryptError) {
       const legacy = await fetchFromChannelEndpoints(`ep_${code}`, `ep_pfa_sync_${code}`, code, true);
       results = [...legacy.results];
       if (!decryptError && legacy.decryptError) decryptError = legacy.decryptError;
-      networkFailedCount = Math.min(networkFailedCount, legacy.networkFailedCount);
       if (results.length > 0) {
-        kvError = legacy.kvError;
-        ntfyError = legacy.ntfyError;
+        const legParts = [legacy.kvError ? `KV:${legacy.kvError}` : null, legacy.ntfyError ? `ntfy:${legacy.ntfyError}` : null].filter(Boolean);
+        activeFailedParts = Array.from(new Set([...v3FailedParts, ...legParts]));
       }
     }
   }
@@ -580,26 +576,23 @@ async function fetchCloudPayloads(code) {
     if (decryptError) {
       throw new Error('同期データの復号に失敗しました（コード不一致またはデータ破損）');
     }
-    if (networkFailedCount >= 2) {
-      const reasons = [kvError ? `KV:${kvError}` : null, ntfyError ? `ntfy:${ntfyError}` : null].filter(Boolean).join(' / ');
-      throw new Error(`同期サーバーに接続できませんでした（${reasons || '通信エラー'}）`);
+    if (v3.networkFailedCount >= 2) {
+      throw new Error(formatAllChannelsFailedMessage(v3FailedParts.join(' / ')));
     }
-    if (networkFailedCount === 1) {
-      const failedDesc = kvError ? `KV:${kvError}` : `ntfy:${ntfyError}`;
-      return { emptyWithPartialFailure: true, failedDesc };
+    if (v3.networkFailedCount === 1) {
+      return { emptyWithPartialFailure: true, failedDesc: v3FailedParts.join(', ') };
     }
     return null;
   }
   // KV・ntfy双方に候補がある場合はタイムスタンプ最新（同値ならKV優先）
   results.sort((a, b) => ((b.data?.ts || 0) - (a.data?.ts || 0)) || (a.source === 'KV' ? -1 : 1));
-  const partialFailedParts = [kvError ? `KV:${kvError}` : null, ntfyError ? `ntfy:${ntfyError}` : null].filter(Boolean);
   return {
     ...results[0],
-    partialFailureDesc: partialFailedParts.length > 0 ? partialFailedParts.join(', ') : ''
+    partialFailureDesc: activeFailedParts.length > 0 ? activeFailedParts.join(', ') : ''
   };
 }
 
-async function pullUserStateFromCloud(code = getSyncCode(), mergeMode = false, showFeedback = false) {
+async function pullUserStateFromCloud(code = getSyncCode(), mergeMode = false, showFeedback = false, options = {}) {
   if (!code) return false;
   updateSyncStatusUI('🔄 端末間同期：クラウドから取得中...');
 
@@ -611,6 +604,8 @@ async function pullUserStateFromCloud(code = getSyncCode(), mergeMode = false, s
     updateSyncStatusUI(`⚠️ 端末間同期失敗：${err.message || '復号または通信エラー'}（ローカル状態は保持）`, true);
     if (showFeedback) {
       showToast(`⚠️ 端末間同期に失敗しました：${err.message || '通信エラー'}`);
+    } else if (options.notifyOnError) {
+      showToast('ℹ️ 端末間同期に接続できませんでした（同期モーダルで詳細を確認できます）');
     }
     return false;
   }
@@ -628,10 +623,13 @@ async function pullUserStateFromCloud(code = getSyncCode(), mergeMode = false, s
     } else {
       if (partialMsg) {
         updateSyncStatusUI(`⚠️ 端末間同期：クラウドデータなし${partialMsg}`, true);
+        if (options.notifyOnError) {
+          showToast(`ℹ️ 端末間同期の一部経路でエラーが発生しました${partialMsg}`);
+        }
         return false;
       }
-      localStorage.setItem('ep_last_sync_at', String(Date.now()));
-      updateSyncStatusUI('✅ 端末間同期：有効（クラウド同期済み）');
+      // 未送信・未受信の空状態では ep_last_sync_at を更新せず待機中と明示
+      updateSyncStatusUI('ℹ️ 端末間同期：待機中（送受信データなし・既読やブックマークを追加すると自動同期されます）');
       return true;
     }
   }
@@ -681,8 +679,14 @@ async function pullUserStateFromCloud(code = getSyncCode(), mergeMode = false, s
   const needPush = mergeMode || wasLegacy || fromLegacyChannel || localTs > (cloudData.ts || 0) || stateChanged;
   if (needPush) {
     const pushOk = await pushUserStateToCloud(code);
-    if (pushOk && partialFailureDesc && !lastSyncStatusMsg.includes('一部経路失敗')) {
-      updateSyncStatusUI(`${lastSyncStatusMsg}（取得時一部経路失敗: ${partialFailureDesc}）`);
+    if (pushOk && partialFailureDesc) {
+      const mergedMsg = formatPullPushStatusMessage({
+        pushMsg: lastSyncStatusMsg,
+        pullPartialFailureDesc: partialFailureDesc
+      });
+      if (mergedMsg !== lastSyncStatusMsg) {
+        updateSyncStatusUI(mergedMsg);
+      }
     }
   } else {
     localStorage.setItem('ep_last_sync_at', String(Date.now()));
@@ -808,7 +812,7 @@ async function loadPaperData() {
         clearTimeout(tid);
         if (res.ok) {
           const parsed = await res.json();
-          if (parsed && Array.isArray(parsed.papers) && parsed.papers.length > 0) {
+          if (isValidPaperDataset(parsed)) {
             data = parsed;
             break;
           }
@@ -838,14 +842,18 @@ async function loadPaperData() {
         const sep = url.includes('?') ? '&' : '?';
         const res = await fetch(`${url}${sep}_=${Date.now()}`);
         if (res.ok) {
-          data = await res.json();
-          break;
+          const parsed = await res.json();
+          if (isValidPaperDataset(parsed)) {
+            data = parsed;
+            break;
+          }
+          console.warn('[Local Load] Invalid JSON shape from', url, '— trying next local fallback URL');
         }
       } catch {}
     }
   }
 
-  if (data && data.papers) {
+  if (isValidPaperDataset(data)) {
     applyPaperData(data);
   } else {
     paperListEl.innerHTML = `
@@ -1090,7 +1098,7 @@ window.syncWithCloud = async function(isManual = false) {
       const res = await fetchWithTimeout(`${url}?_=${Date.now()}`, {}, SYNC_FETCH_TIMEOUT_MS);
       if (res.ok) {
         const parsed = await res.json();
-        if (parsed && Array.isArray(parsed.papers) && parsed.papers.length > 0) {
+        if (isValidPaperDataset(parsed)) {
           latestData = parsed;
           console.log('[Cloud Sync] Successfully fetched latest data from:', url);
           break;
@@ -2961,7 +2969,7 @@ window.toggleRead = function(pmid) {
   persistItemMaps();
   showToast(isCurrentlyRead ? '未読に戻しました' : '☑ 既読マークをつけました（一覧から非表示）');
   renderPapers();
-  pushUserStateToCloud(getSyncCode());
+  debouncedPushRunner.schedule(getSyncCode());
 };
 
 window.toggleBookmark = function(pmid) {
@@ -2971,7 +2979,7 @@ window.toggleBookmark = function(pmid) {
   persistItemMaps();
   showToast(isCurrentlyBm ? 'ブックマークから削除しました' : '❤️ ブックマークに保存しました');
   renderPapers();
-  pushUserStateToCloud(getSyncCode());
+  debouncedPushRunner.schedule(getSyncCode());
 };
 
 function syncModalFromCurrentUrl() {

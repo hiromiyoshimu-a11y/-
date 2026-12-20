@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml, mergePreservedCachedPapers } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms } from '../src/paperDisplayUtils.js';
-import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks } from '../src/syncCryptoUtils.js';
+import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, KV_MAX_URL_PAYLOAD_LEN, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, buildKvUpdateUrl, isKvUrlWithinLimit, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -1814,7 +1815,7 @@ test('Phase 45: sync channel-ID separation, enc_v2 random salt & v1/plain migrat
   // 4. Push sends ONLY to hashed v3 endpoints (never legacy ep_${code} or ep2_)
   const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
   const pushFn = webAppSrc.slice(webAppSrc.indexOf('async function pushUserStateToCloud'), webAppSrc.indexOf('async function fetchFromChannelEndpoints'));
-  assert.ok(pushFn.includes('ep3_${channelId}'));
+  assert.ok(pushFn.includes('ep3_${channelId}') || (pushFn.includes('buildKvUpdateUrl(') && buildKvUpdateUrl('app', 'cid123', 'enc').includes('/ep3_cid123/')));
   assert.ok(pushFn.includes('ep_pfa_s3_${channelId}'));
   assert.equal(pushFn.includes('ep_${code}'), false, 'pushUserStateToCloud must never write to legacy ep_${code}');
   assert.equal(pushFn.includes('ep2_${channelId}'), false, 'pushUserStateToCloud must never write to legacy ep2_${channelId}');
@@ -2721,9 +2722,162 @@ test('Phase 63: uncompressed enc_v2 backward compatibility, pull partial failure
   assert.ok(webAppSrc.includes('initDeviceSyncCode(false)'), 'openSyncModal must preserve latest sync status');
   assert.ok(webAppSrc.includes('lastSyncStatusMsg'), 'latest sync status must be retained across modal opens');
   assert.ok(webAppSrc.includes('trying next fallback URL'), 'syncWithCloud must continue to next URL on invalid JSON shape');
-  assert.ok(webAppSrc.includes('if (kvUrl.length > KV_MAX_URL_PAYLOAD_LEN)'), 'KV push must check total URL length including endpoint and key');
+  assert.ok(webAppSrc.includes('isKvUrlWithinLimit(kvUrl, KV_MAX_URL_PAYLOAD_LEN)'), 'KV push must check total URL length including endpoint and key');
 
   // 4. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 64: sw.js passthrough & non-undefined Response, pull/push partial failure merge, single status display, dataset shape & KV URL behavior tests, OperationError classification, debounced serial push, 26 verified badges & 17 subgroup badges pinned', async () => {
+  // 1. Service Worker (public/sw.js) runtime behavior test via node:vm
+  const swCode = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const listeners = {};
+  const swSelf = {
+    location: { origin: 'https://hiromiyoshimu-a11y.github.io' },
+    skipWaiting: () => {},
+    clients: { claim: () => Promise.resolve() },
+    addEventListener: (type, fn) => { listeners[type] = fn; }
+  };
+  const swSandbox = {
+    self: swSelf,
+    URL,
+    Response,
+    caches: {
+      open: async () => ({ addAll: async () => {}, put: async () => {} }),
+      keys: async () => [],
+      delete: async () => true,
+      match: async () => undefined
+    },
+    fetch: async () => { throw new TypeError('offline'); }
+  };
+  vm.runInNewContext(swCode, swSandbox);
+  assert.equal(typeof listeners.fetch, 'function', 'sw.js must register a fetch listener');
+
+  // 1a. Cross-origin sync GET (ntfy.sh / keyvalue.immanuel.co) must pass through without respondWith
+  for (const crossUrl of [
+    'https://ntfy.sh/ep_pfa_s3_abc123/json?poll=1&since=all',
+    'https://keyvalue.immanuel.co/api/KeyVal/GetValue/y3liigs4/ep3_abc123'
+  ]) {
+    let responded = false;
+    listeners.fetch({
+      request: { method: 'GET', url: crossUrl },
+      respondWith: () => { responded = true; }
+    });
+    assert.equal(responded, false, `sw.js must pass through cross-origin GET: ${crossUrl}`);
+  }
+
+  // 1b. POST requests (same-origin or cross-origin) must pass through without respondWith
+  for (const postUrl of [
+    'https://hiromiyoshimu-a11y.github.io/-/api',
+    'https://ntfy.sh/ep_pfa_s3_abc123',
+    'https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/y3liigs4/ep3_abc123/enc_v2:xyz'
+  ]) {
+    let responded = false;
+    listeners.fetch({
+      request: { method: 'POST', url: postUrl },
+      respondWith: () => { responded = true; }
+    });
+    assert.equal(responded, false, `sw.js must pass through POST: ${postUrl}`);
+  }
+
+  // 1c. Same-origin GET offline with cache miss MUST resolve to a Response (never undefined)
+  let capturedPromise = null;
+  listeners.fetch({
+    request: { method: 'GET', url: 'https://hiromiyoshimu-a11y.github.io/-/papers.json' },
+    respondWith: (p) => { capturedPromise = p; }
+  });
+  assert.ok(capturedPromise, 'sw.js must handle same-origin GET');
+  const fallbackRes = await capturedPromise;
+  assert.ok(fallbackRes instanceof Response, 'sw.js respondWith must ALWAYS resolve to a Response (never undefined)');
+  assert.equal(fallbackRes.status, 503);
+
+  // 2. Pull+push partial failure composition preserves both fetch-side and push-side failure details without duplication
+  const mergedBoth = formatPullPushStatusMessage({
+    pushMsg: '✅ 端末間同期完了（ntfy / 1,200B）（一部経路失敗: KV:HTTP 500）',
+    pullPartialFailureDesc: 'ntfy:タイムアウト'
+  });
+  assert.ok(mergedBoth.includes('KV:HTTP 500'));
+  assert.ok(mergedBoth.includes('取得時一部経路失敗: ntfy:タイムアウト'));
+  const mergedNoDup = formatPullPushStatusMessage({
+    pushMsg: '✅ 端末間同期完了（ntfy / 1,200B）（一部経路失敗: KV:HTTP 500）',
+    pullPartialFailureDesc: 'KV:HTTP 500'
+  });
+  assert.equal(mergedNoDup, '✅ 端末間同期完了（ntfy / 1,200B）（一部経路失敗: KV:HTTP 500）');
+
+  // 3. Dataset shape validation behavior (used by both loadPaperData and syncWithCloud)
+  assert.equal(isValidPaperDataset(null), false);
+  assert.equal(isValidPaperDataset({}), false);
+  assert.equal(isValidPaperDataset({ papers: [] }), false);
+  assert.equal(isValidPaperDataset({ papers: [{ pmid: '1' }] }), true);
+
+  // 4. KV full URL length boundary behavior (payload 5950B is <6000B alone, but full URL >6000 chars must be rejected)
+  const borderPayload = 'enc_v2:' + 'A'.repeat(5943); // 5950 chars
+  assert.ok(borderPayload.length < KV_MAX_URL_PAYLOAD_LEN);
+  const fullKvUrl = buildKvUpdateUrl('y3liigs4', 'a'.repeat(24), borderPayload);
+  assert.ok(fullKvUrl.length > KV_MAX_URL_PAYLOAD_LEN);
+  assert.equal(isKvUrlWithinLimit(fullKvUrl, KV_MAX_URL_PAYLOAD_LEN), false);
+  const safeKvUrl = buildKvUpdateUrl('y3liigs4', 'a'.repeat(24), 'enc_v2:' + 'A'.repeat(100));
+  assert.equal(isKvUrlWithinLimit(safeKvUrl, KV_MAX_URL_PAYLOAD_LEN), true);
+
+  // 5. Decryption error classification catches Web Crypto DOMException OperationError (even with empty message)
+  const opErr = new Error('');
+  opErr.name = 'OperationError';
+  assert.equal(isSyncDecryptionError(opErr), true);
+  assert.equal(isSyncDecryptionError(new TypeError('Failed to fetch')), false);
+
+  // 6. All-channels failure diagnostic includes Firefox Enhanced Tracking Protection guidance
+  const diagMsg = formatAllChannelsFailedMessage('KV:接続失敗 / ntfy:接続失敗');
+  assert.ok(diagMsg.includes('Firefox'));
+  assert.ok(diagMsg.includes('盾アイコン'));
+  assert.ok(diagMsg.includes('強化型トラッキング防止'));
+
+  // 7. Debounced serial push runner coalesces rapid toggles and runs one trailing pass if triggered while in-flight
+  const calls = [];
+  let releaseFirst;
+  const firstGate = new Promise((r) => { releaseFirst = r; });
+  const runner = createDebouncedSerialRunner(async (val) => {
+    calls.push(val);
+    if (calls.length === 1) await firstGate;
+  }, 20);
+  runner.schedule('first-1');
+  runner.schedule('first-2'); // coalesced into first-2
+  assert.equal(runner.isBusy(), true);
+  await new Promise((r) => setTimeout(r, 35));
+  assert.deepEqual(calls, ['first-2']);
+  runner.schedule('second-1'); // queued while first-2 is in-flight
+  runner.schedule('second-2'); // overwrites pending with latest state
+  releaseFirst();
+  await runner.waitUntilIdle();
+  assert.deepEqual(calls, ['first-2', 'second-2']);
+  assert.equal(runner.isBusy(), false);
+
+  // 8. webApp.js integration checks: single modal status, no Math.min masking, empty standby state, startup error toast, local fallback shape check
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.equal(webAppSrc.includes('Math.min(networkFailedCount'), false, 'v3 failures must not be masked by legacy Math.min');
+  assert.ok(webAppSrc.includes('debouncedPushRunner.schedule'), 'toggleRead/toggleBookmark must use debounced serial push runner');
+  assert.ok(webAppSrc.includes('送受信データなし'), 'empty state without cloud data must show standby message, not synced');
+  assert.ok(webAppSrc.includes('notifyOnError: true'), 'startup pull failure must show subtle toast');
+  assert.ok(webAppSrc.includes('trying next local fallback URL'), 'loadPaperData local fallback must validate JSON shape before break');
+
+  // 9. Pinned 26 verified sampleSize badges & 17 subgroup sample badges in papers.json
+  const verified26Badges = [
+    ['42669133', 209], ['42667231', 206], ['41206792', 200], ['43160282', 200],
+    ['43144559', 250605], ['42020833', 2], ['43144554', 53], ['41211931', 1284],
+    ['42758310', 2779], ['42467309', 100], ['43158659', 10033], ['40521807', 430],
+    ['43186714', 385], ['42418771', 3459], ['42024564', 12], ['41139402', 510],
+    ['42786895', 198], ['42041224', 310], ['42535991', 94], ['42364049', 31406],
+    ['42615921', 355], ['42860017', 293], ['42306652', 20], ['43005758', 96],
+    ['42389455', 134114], ['42369781', 47]
+  ];
+  assert.equal(verified26Badges.length, 26);
+  for (const [pmid, expectedN] of verified26Badges) {
+    assert.equal(getPaperOrFail(pmid).sampleSize, expectedN, `Verified badge PMID ${pmid} must keep N=${expectedN}`);
+  }
+  const subgroupCount = (papersData.papers || []).filter((p) => isSubgroupSampleBadge(p)).length;
+  assert.equal(subgroupCount, 17, `Expected 17 subgroup sample badges, got ${subgroupCount}`);
+
+  // 10. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

@@ -675,3 +675,126 @@ export async function attemptRegenerateSyncCode({ oldCode, localState = {}, push
     favoriteJournals: regen.favoriteJournals
   };
 }
+
+/**
+ * 論文データJSONの妥当な形状を検証する（loadPaperData / syncWithCloud 共通）
+ */
+export function isValidPaperDataset(data) {
+  return Boolean(data && Array.isArray(data.papers) && data.papers.length > 0);
+}
+
+/**
+ * KV更新エンドポイントの完全URLを構築し、URL全体長で上限内か判定する
+ */
+export function buildKvUpdateUrl(appKey, channelId, encrypted) {
+  return `https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${appKey}/ep3_${channelId}/${encrypted}`;
+}
+
+export function isKvUrlWithinLimit(url, maxLen = KV_MAX_URL_PAYLOAD_LEN) {
+  return typeof url === 'string' && url.length <= maxLen;
+}
+
+/**
+ * 復号・データ破損由来の例外かどうかを e.name と e.message の双方から判定する
+ * （Web Crypto AES-GCM の DOMException name='OperationError' を接続失敗へ誤分類しない）
+ */
+export function isSyncDecryptionError(err) {
+  if (!err) return false;
+  const name = String(err?.name || '');
+  const message = String(err?.message || '');
+  if (name === 'OperationError' || name === 'InvalidCharacterError' || name === 'DataError') {
+    return true;
+  }
+  return /OperationError|復号|破損|暗号化|Decryption|InvalidCharacterError/i.test(`${name} ${message}`);
+}
+
+/**
+ * pull後の書き戻しpush完了時、送信側と取得側の部分失敗詳細を重複なく合成する
+ */
+export function formatPullPushStatusMessage({ pushMsg, pullPartialFailureDesc }) {
+  const base = String(pushMsg || '');
+  const pullDesc = String(pullPartialFailureDesc || '').trim();
+  if (!pullDesc) return base;
+  if (base.includes(`取得時一部経路失敗: ${pullDesc}`) || base.includes(`一部経路失敗: ${pullDesc})`) || base.includes(`一部経路失敗: ${pullDesc}）`)) {
+    return base;
+  }
+  return `${base}（取得時一部経路失敗: ${pullDesc}）`;
+}
+
+/**
+ * 両経路接続失敗時の診断案内メッセージを生成する（Firefox強化型トラッキング防止の対処手順を含む）
+ */
+export function formatAllChannelsFailedMessage(reasons) {
+  const detail = String(reasons || '通信エラー').trim();
+  return `同期サーバーに接続できませんでした（${detail}）。ブラウザのトラッキング防止や拡張機能が通信をブロックしている可能性があります（Firefoxではアドレスバー左の盾アイコンから当サイトの強化型トラッキング防止をOFFにしてお試しください）`;
+}
+
+/**
+ * デバウンス＋実行中ガード付きランナー（連続トグルでの並行push・ntfy 429・pull競合を防止）
+ * 実行中に再要求が来た場合は完了後に最新状態で1回だけ再実行する
+ */
+export function createDebouncedSerialRunner(taskFn, delayMs = 400) {
+  let timer = null;
+  let inFlight = false;
+  let pendingArgs = null;
+  let hasPending = false;
+  let idleResolvers = [];
+
+  const notifyIdleIfDone = () => {
+    if (!inFlight && !timer && !hasPending) {
+      const list = idleResolvers;
+      idleResolvers = [];
+      for (const r of list) r();
+    }
+  };
+
+  const execute = async (args) => {
+    inFlight = true;
+    try {
+      await taskFn(...args);
+    } finally {
+      inFlight = false;
+      if (hasPending) {
+        const nextArgs = pendingArgs;
+        pendingArgs = null;
+        hasPending = false;
+        await execute(nextArgs);
+      } else {
+        notifyIdleIfDone();
+      }
+    }
+  };
+
+  return {
+    schedule(...args) {
+      if (inFlight) {
+        pendingArgs = args;
+        hasPending = true;
+        return;
+      }
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        execute(args);
+      }, delayMs);
+    },
+    isBusy() {
+      return Boolean(inFlight || timer || hasPending);
+    },
+    waitUntilIdle() {
+      if (!inFlight && !timer && !hasPending) return Promise.resolve();
+      return new Promise((resolve) => {
+        idleResolvers.push(resolve);
+      });
+    },
+    cancel() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      hasPending = false;
+      pendingArgs = null;
+      notifyIdleIfDone();
+    }
+  };
+}
