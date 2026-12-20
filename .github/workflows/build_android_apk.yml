@@ -90,6 +90,9 @@ jobs:
           npm install
           npm install @capacitor/android@^8.5.3 --save
 
+      - name: Run Regression Tests
+        run: npm test
+
       - name: Build Web Assets
         run: npm run build
 

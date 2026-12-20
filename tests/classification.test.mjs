@@ -6,7 +6,7 @@ import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroup
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms } from '../src/paperDisplayUtils.js';
-import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode } from '../src/syncCryptoUtils.js';
+import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -2589,6 +2589,85 @@ test('Phase 60: latestSyncInfo exact sync with papers array, 43116518 mL/kg/min 
   }
 
   // 5. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 61+62: 41623097/42865637/42663341, APK job npm test gate, CapacitorHttp, compressed enc_v2 & ntfy chunking, strict res.ok/since=all/timeout/showToast', async () => {
+  // 1. 41623097, 42865637, 42663341 fixes
+  const p4162 = getPaperOrFail('41623097');
+  assert.ok((p4162.abstractJa || '').includes('伝播したPFREVコホートと非伝播PFREVコホート'));
+  assert.equal(/増殖したPFREV|非増殖PFREV/.test(p4162.abstractJa || ''), false);
+  const p4286 = getPaperOrFail('42865637');
+  assert.ok((p4286.summaryJa || '').includes('25.6 kg/m²'));
+  assert.ok((p4286.summaryJa || '').includes('2例'));
+  assert.equal(/変換失敗/.test(`${p4286.summaryJa}\n${p4286.abstractJa}`), false);
+  const p4266 = getPaperOrFail('42663341');
+  assert.equal(p4266.studyTypeLabel, '無作為化比較試験 (RCT)');
+  assert.equal(p4266.designRank, 1);
+  assert.ok((p4266.abstractJa || '').includes('25 kg/m²超'));
+  assert.ok((p4266.abstractJa || '').includes('達成された'));
+  for (const p of papersData.papers || []) {
+    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+    assert.equal(/増殖したPFREV|非増殖PFREV|変換失敗|25\s*kg\/m²以上/.test(all), false, `Phase 61 defect remains in PMID ${p.pmid}`);
+  }
+
+  // 2. APK build job gated by npm test
+  const yml = fs.readFileSync(new URL('../.github/workflows/build_android_apk.yml', import.meta.url), 'utf8');
+  const androidBlock = yml.slice(yml.indexOf('build-android:'));
+  assert.ok(androidBlock.includes('run: npm test'), 'build-android job must run npm test before APK build/release');
+  assert.ok(androidBlock.indexOf('run: npm test') < androidBlock.indexOf('run: npm run build'));
+
+  // 3. CapacitorHttp enabled without changing iosScheme
+  const capCfg = JSON.parse(fs.readFileSync(new URL('../capacitor.config.json', import.meta.url), 'utf8'));
+  assert.equal(capCfg.plugins?.CapacitorHttp?.enabled, true);
+  assert.equal(capCfg.server?.iosScheme, undefined, 'server.iosScheme must not be changed (preserves localStorage)');
+
+  // 4. Compression shrinks large sync payload & remains backward compatible with enc_v1 & legacy plaintext
+  const code = generateSyncCode();
+  const largeState = {
+    v: 2,
+    r: Array.from({ length: 200 }, (_, i) => String(42000000 + i)),
+    b: Array.from({ length: 50 }, (_, i) => String(42100000 + i)),
+    rm: Object.fromEntries(Array.from({ length: 200 }, (_, i) => [String(42000000 + i), { s: 1, t: 1700000000000 + i }])),
+    bm: Object.fromEntries(Array.from({ length: 50 }, (_, i) => [String(42100000 + i), { s: 1, t: 1700000000000 + i }])),
+    settings: { fontSize: 'normal', theme: 'dark', summaryVisibility: 'show' },
+    ts: 1700000001000
+  };
+  const rawJsonLen = JSON.stringify(largeState).length;
+  const encCompressed = await encryptSyncPayload(largeState, code);
+  assert.ok(encCompressed.startsWith(ENCRYPTED_PREFIX_V2));
+  assert.ok(encCompressed.length < rawJsonLen * 0.5, `Compressed enc_v2 (${encCompressed.length}B) should be <50% of raw JSON (${rawJsonLen}B)`);
+  const decCompressed = await decodeSyncPayload(encCompressed, code);
+  assert.deepEqual(decCompressed.data, largeState);
+  assert.equal(decCompressed.wasLegacy, false);
+
+  // Backward compatibility: enc_v1 and legacy plaintext still decode cleanly
+  const encV1 = await encryptSyncPayloadV1({ v: 2, r: ['42041224'], b: [], ts: 1000 }, 'EP7K4M9X2R');
+  const decV1 = await decodeSyncPayload(encV1, 'EP7K4M9X2R');
+  assert.deepEqual(decV1.data.r, ['42041224']);
+  const plainB64 = utf8ToBase64Url(JSON.stringify({ v: 1, r: ['42041224'], b: [], ts: 1000 }));
+  const decPlain = await decodeSyncPayload(plainB64, 'EP7K4M9X2R');
+  assert.deepEqual(decPlain.data.r, ['42041224']);
+
+  // 5. ntfy chunking & reassembly
+  const hugeFake = 'enc_v2:' + 'A'.repeat(7500);
+  const chunks = splitEncryptedPayloadForNtfy(hugeFake, 3200);
+  assert.equal(chunks.length, 3);
+  assert.ok(chunks.every(c => c.length < 3400));
+  const reassembled = reassembleNtfyChunks(['single_old', ...chunks]);
+  assert.equal(reassembled[0], hugeFake);
+  assert.equal(reassembled[1], 'single_old');
+
+  // 6. webApp.js checks: res.ok on push, since=all on ntfy pull, AbortController timeout, no optimistic initial 有効, showToast clearTimeout
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.equal(webAppSrc.includes('since=24h'), false, 'ntfy pull must not use since=24h');
+  assert.ok(webAppSrc.includes('since=all'), 'ntfy pull must use since=all');
+  assert.ok(webAppSrc.includes('fetchWithTimeout'));
+  assert.equal(webAppSrc.includes("updateSyncStatusUI('クラウド自動同期：有効')"), false, 'Must not show optimistic 有効 before sync attempt');
+  assert.ok(webAppSrc.includes('clearTimeout(toastHideTimer)'));
+
+  // 7. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

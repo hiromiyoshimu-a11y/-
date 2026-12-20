@@ -507,7 +507,7 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
   const methodsStart = sanitizedAbs.search(/\b(?:methods|design|materials and methods|study design|patients and methods)\s*:/i);
   const absForDesign = methodsStart >= 0 ? sanitizedAbs.slice(methodsStart) : sanitizedAbs;
   const hasExplicitRandomizationInAbstract =
-    /\b(?:randomi[sz]ed\s+(?:clinical|controlled|comparative|crossover|open-label|double-blind|single-blind|multicenter|parallel-group)?\s*trial)\b/i.test(absForDesign) ||
+    /\b(?:randomi[sz]ed(?:,\s*|\s+)(?:(?:clinical|controlled|comparative|crossover|open-label|double-blind|single-blind|multicenter|parallel-group)\s*,?\s*){0,3}trial)\b/i.test(absForDesign) ||
     /\b(?:1\s*:\s*1\s+parallel-group\s+randomi[sz]ed|1\s*:\s*1\s+randomi[sz]ation|randomly\s+assigned\s*\(\s*1\s*:\s*1\s*\))\b/i.test(absForDesign) ||
     /\b(?:patients|participants|subjects)\s+were\s+(?:randomi[sz]ed|randomly\s+(?:assigned|allocated|divided))\b/i.test(absForDesign) ||
     /\brandomly\s+(?:assigned|allocated|divided)\s+(?:1\s*:\s*1|in\s+a\s+1\s*:\s*1|to\s+receive)\b/i.test(absForDesign) ||

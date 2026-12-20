@@ -8,7 +8,7 @@ import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
 import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, normalizeMedicalTerms } from './paperDisplayUtils.js';
-import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode } from './syncCryptoUtils.js';
+import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, KV_MAX_URL_PAYLOAD_LEN } from './syncCryptoUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -56,11 +56,20 @@ async function initApp() {
     console.log('SplashScreen hide skipped:', e);
   }
 
-  // 起動完了後、バックグラウンドでクラウド最新データ＆既読・ブックマークを自動同期
-  setTimeout(() => {
-    syncWithCloud(false);
-    pullUserStateFromCloud(getSyncCode(), false, false);
-  }, 800);
+  // 起動完了後、論文データ同期と端末間同期を並行実行し、結果確定後にそれぞれの状態を明示
+  setTimeout(async () => {
+    const [paperRes, deviceRes] = await Promise.allSettled([
+      syncWithCloud(false),
+      pullUserStateFromCloud(getSyncCode(), false, false)
+    ]);
+    const paperOk = paperRes.status === 'fulfilled' && paperRes.value === true;
+    if (!paperOk) {
+      console.warn('[Startup Sync] Paper data sync failed; showing current local dataset.');
+    }
+    if (deviceRes.status === 'rejected') {
+      console.warn('[Startup Sync] Device sync rejected:', deviceRes.reason);
+    }
+  }, 500);
 
   // 別端末で操作した後に画面へ戻ってきた際にも自動同期
   document.addEventListener('visibilitychange', () => {
@@ -274,11 +283,36 @@ function getSyncCode() {
   return code;
 }
 
+let lastSyncPayloadBytes = Number(localStorage.getItem('ep_last_sync_bytes') || 0);
+const SYNC_FETCH_TIMEOUT_MS = 6000;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = SYNC_FETCH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
+function classifyHttpError(status, err) {
+  if (typeof status === 'number') {
+    if (status === 400 || status === 413 || status === 414) return `HTTP ${status}（サイズ超過の疑い）`;
+    if (status === 429) return 'HTTP 429（レート制限）';
+    return `HTTP ${status}`;
+  }
+  const msg = String(err?.name || err?.message || '');
+  if (/AbortError|timeout/i.test(msg)) return 'タイムアウト';
+  return '接続失敗';
+}
+
 function initDeviceSyncCode() {
   const code = getSyncCode();
   const displayEl = document.getElementById('mySyncCodeDisplay');
   if (displayEl) displayEl.textContent = code;
-  updateSyncStatusUI('クラウド自動同期：有効');
+  // 試行前は楽観的に「有効」とせず「同期中」とする
+  updateSyncStatusUI('🔄 端末間同期：同期中...');
 }
 
 function formatLastSyncTime(ts) {
@@ -293,12 +327,13 @@ function formatLastSyncTime(ts) {
 function updateSyncStatusUI(statusMsg, isError = false) {
   const statusEl = document.getElementById('syncStatusText');
   const lastSyncTs = Number(localStorage.getItem('ep_last_sync_at') || 0);
+  const sizeLabel = lastSyncPayloadBytes > 0 ? ` ｜ ペイロード ${lastSyncPayloadBytes.toLocaleString()}B` : '';
   if (statusEl) {
     statusEl.style.color = isError ? '#EF4444' : 'var(--text-muted)';
     statusEl.innerHTML = `
       <div>${escapeHtml(statusMsg)}</div>
       <div style="margin-top:4px; font-size:11px; color: var(--text-secondary);">
-        🔒 AES-GCM暗号化：有効 ｜ 最終同期：${escapeHtml(formatLastSyncTime(lastSyncTs))} ｜ 既読 ${readPapers.length}件 / ブックマーク ${bookmarks.length}件
+        🔒 AES-GCM暗号化：有効 ｜ 最終同期：${escapeHtml(formatLastSyncTime(lastSyncTs))}${sizeLabel} ｜ 既読 ${readPapers.length}件 / ブックマーク ${bookmarks.length}件
       </div>
     `;
   }
@@ -367,75 +402,120 @@ async function pushUserStateToCloud(code = getSyncCode(), overridePayload = null
     return false;
   }
 
-  updateSyncStatusUI('☁️ 暗号化してクラウドへ保存中...');
+  lastSyncPayloadBytes = new TextEncoder().encode(encrypted).length;
+  try { localStorage.setItem('ep_last_sync_bytes', String(lastSyncPayloadBytes)); } catch (_) {}
+  updateSyncStatusUI(`☁️ 端末間同期：暗号化してクラウドへ保存中（${lastSyncPayloadBytes.toLocaleString()}B）...`);
 
-  try {
-    // 識別子分離（v3 PBKDF2遅延導出）：同期コード自体をURL・トピックに含めず、旧識別子（ep_ / ep2_）へは送信しない
-    await Promise.any([
-      fetch(`https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${KV_APP_KEY}/ep3_${channelId}/${encrypted}`, {
-        method: 'POST'
-      }),
-      fetch(`https://ntfy.sh/ep_pfa_s3_${channelId}`, {
-        method: 'POST',
-        body: encrypted
-      })
-    ]);
+  // 識別子分離（v3 PBKDF2遅延導出）：同期コード自体をURL・トピックに含めず、各経路で res.ok (2xx) を厳密確認
+  const kvPush = (async () => {
+    if (encrypted.length > KV_MAX_URL_PAYLOAD_LEN) {
+      return { ok: false, channel: 'KV', reason: `URL長超過(${encrypted.length}B)` };
+    }
+    try {
+      const res = await fetchWithTimeout(
+        `https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${KV_APP_KEY}/ep3_${channelId}/${encrypted}`,
+        { method: 'POST' }
+      );
+      return res.ok
+        ? { ok: true, channel: 'KV', status: res.status }
+        : { ok: false, channel: 'KV', status: res.status, reason: classifyHttpError(res.status) };
+    } catch (err) {
+      return { ok: false, channel: 'KV', reason: classifyHttpError(null, err) };
+    }
+  })();
+
+  const ntfyPush = (async () => {
+    const chunks = splitEncryptedPayloadForNtfy(encrypted);
+    try {
+      for (const chunk of chunks) {
+        const res = await fetchWithTimeout(
+          `https://ntfy.sh/ep_pfa_s3_${channelId}`,
+          { method: 'POST', body: chunk }
+        );
+        if (!res.ok) {
+          return { ok: false, channel: 'ntfy', status: res.status, reason: classifyHttpError(res.status) };
+        }
+      }
+      return { ok: true, channel: 'ntfy', chunks: chunks.length };
+    } catch (err) {
+      return { ok: false, channel: 'ntfy', reason: classifyHttpError(null, err) };
+    }
+  })();
+
+  const [kvRes, ntfyRes] = await Promise.all([kvPush, ntfyPush]);
+  const succeeded = [kvRes, ntfyRes].filter(r => r.ok).map(r => r.channel);
+  const failed = [kvRes, ntfyRes].filter(r => !r.ok).map(r => `${r.channel}:${r.reason}`);
+
+  if (succeeded.length > 0) {
     localStorage.setItem('ep_user_state_ts', String(ts));
     localStorage.setItem('ep_last_sync_at', String(Date.now()));
     try { localStorage.setItem(`ep_sync_migrated_v3_${code}`, '1'); } catch (_) {}
-    updateSyncStatusUI('✅ クラウド同期完了（暗号化・識別子分離済み）');
+    const partialNote = failed.length > 0 ? `（一部経路失敗: ${failed.join(', ')}）` : '';
+    updateSyncStatusUI(`✅ 端末間同期完了（${succeeded.join('+')} / ${lastSyncPayloadBytes.toLocaleString()}B）${partialNote}`);
     return true;
-  } catch (e) {
-    console.warn('[Device Sync] Cloud push failed:', e);
-    if (prevTs !== null) localStorage.setItem('ep_user_state_ts', prevTs);
-    updateSyncStatusUI('⚠️ クラウドへの同期に失敗しました（オフラインまたは通信エラー）', true);
-    showToast('⚠️ 同期に失敗しました（通信環境をご確認ください）');
-    return false;
   }
+
+  console.warn('[Device Sync] Cloud push failed on all channels:', { kvRes, ntfyRes });
+  if (prevTs !== null) localStorage.setItem('ep_user_state_ts', prevTs);
+  const reasonText = failed.join(' / ');
+  updateSyncStatusUI(`⚠️ 端末間同期に失敗しました（${reasonText}・ローカル状態は保持）`, true);
+  showToast(`⚠️ 端末間同期に失敗しました（${reasonText}）`);
+  return false;
 }
 
 async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChannel) {
   const results = [];
   let decryptError = null;
-  let networkFailedCount = 0;
+  let kvError = null;
+  let ntfyError = null;
 
   const p1 = (async () => {
     try {
-      const res = await fetch(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${KV_APP_KEY}/${kvKey}?_=${Date.now()}`);
+      const res = await fetchWithTimeout(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${KV_APP_KEY}/${kvKey}?_=${Date.now()}`);
       if (res.ok) {
         const raw = (await res.text()).replace(/^"+|"+$/g, '').trim();
         if (raw && raw !== 'null') {
+          lastSyncPayloadBytes = new TextEncoder().encode(raw).length;
+          try { localStorage.setItem('ep_last_sync_bytes', String(lastSyncPayloadBytes)); } catch (_) {}
           const decoded = await decodeSyncPayload(raw, code);
           if (decoded?.data && (Array.isArray(decoded.data.b) || decoded.data.bm)) {
-            results.push({ ...decoded, fromLegacyChannel });
+            results.push({ ...decoded, fromLegacyChannel, source: 'KV' });
           }
         }
       } else {
-        networkFailedCount++;
+        kvError = classifyHttpError(res.status);
       }
     } catch (e) {
       if (/復号|破損|暗号化|OperationError/i.test(String(e?.message || e?.name || ''))) {
         decryptError = e;
       } else {
-        networkFailedCount++;
+        kvError = classifyHttpError(null, e);
       }
     }
   })();
 
   const p2 = (async () => {
     try {
-      const res = await fetch(`https://ntfy.sh/${ntfyTopic}/json?poll=1&since=24h&_=${Date.now()}`);
+      // since=all で24時間以上開かなかった端末でも最新候補を取りこぼさない
+      const res = await fetchWithTimeout(`https://ntfy.sh/${ntfyTopic}/json?poll=1&since=all&_=${Date.now()}`);
       if (res.ok) {
         const lines = (await res.text()).trim().split('\n').filter(Boolean);
-        for (let i = lines.length - 1; i >= 0; i--) {
+        const rawMessages = [];
+        for (const line of lines) {
           try {
-            const evt = JSON.parse(lines[i]);
-            if (evt && evt.message) {
-              const decoded = await decodeSyncPayload(evt.message, code);
-              if (decoded?.data && (Array.isArray(decoded.data.b) || decoded.data.bm)) {
-                results.push({ ...decoded, fromLegacyChannel });
-                break;
-              }
+            const evt = JSON.parse(line);
+            if (evt && evt.message) rawMessages.push(evt.message);
+          } catch (_) {}
+        }
+        const candidates = reassembleNtfyChunks(rawMessages);
+        for (const candidate of candidates) {
+          try {
+            const decoded = await decodeSyncPayload(candidate, code);
+            if (decoded?.data && (Array.isArray(decoded.data.b) || decoded.data.bm)) {
+              lastSyncPayloadBytes = new TextEncoder().encode(candidate).length;
+              try { localStorage.setItem('ep_last_sync_bytes', String(lastSyncPayloadBytes)); } catch (_) {}
+              results.push({ ...decoded, fromLegacyChannel, source: 'ntfy' });
+              break;
             }
           } catch (e) {
             if (/復号|破損|暗号化|OperationError/i.test(String(e?.message || e?.name || ''))) {
@@ -444,15 +524,16 @@ async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChann
           }
         }
       } else {
-        networkFailedCount++;
+        ntfyError = classifyHttpError(res.status);
       }
     } catch (e) {
-      networkFailedCount++;
+      ntfyError = classifyHttpError(null, e);
     }
   })();
 
   await Promise.allSettled([p1, p2]);
-  return { results, decryptError, networkFailedCount };
+  const networkFailedCount = (kvError ? 1 : 0) + (ntfyError ? 1 : 0);
+  return { results, decryptError, networkFailedCount, kvError, ntfyError };
 }
 
 async function fetchCloudPayloads(code) {
@@ -461,6 +542,8 @@ async function fetchCloudPayloads(code) {
   let results = [...v3.results];
   let decryptError = v3.decryptError;
   let networkFailedCount = v3.networkFailedCount;
+  let kvError = v3.kvError;
+  let ntfyError = v3.ntfyError;
 
   // 新識別子（v3）にデータがなく、まだ移行完了していない既存利用者のみ v2 → v1 の順で読み取って移行する
   const alreadyMigrated = localStorage.getItem(`ep_sync_migrated_v3_${code}`) === '1';
@@ -484,43 +567,55 @@ async function fetchCloudPayloads(code) {
       throw new Error('同期データの復号に失敗しました（コード不一致またはデータ破損）');
     }
     if (networkFailedCount >= 2) {
-      throw new Error('同期サーバーに接続できませんでした');
+      const reasons = [kvError ? `KV:${kvError}` : null, ntfyError ? `ntfy:${ntfyError}` : null].filter(Boolean).join(' / ');
+      throw new Error(`同期サーバーに接続できませんでした（${reasons || '通信エラー'}）`);
+    }
+    if (networkFailedCount === 1) {
+      const failedDesc = kvError ? `KV:${kvError}` : `ntfy:${ntfyError}`;
+      return { emptyWithPartialFailure: true, failedDesc };
     }
     return null;
   }
-  results.sort((a, b) => (b.data?.ts || 0) - (a.data?.ts || 0));
+  // KV・ntfy双方に候補がある場合はタイムスタンプ最新（同値ならKV優先）
+  results.sort((a, b) => ((b.data?.ts || 0) - (a.data?.ts || 0)) || (a.source === 'KV' ? -1 : 1));
   return results[0];
 }
 
 async function pullUserStateFromCloud(code = getSyncCode(), mergeMode = false, showFeedback = false) {
-  if (!code) return;
-  if (showFeedback) updateSyncStatusUI('🔄 クラウドから同期中...');
+  if (!code) return false;
+  updateSyncStatusUI('🔄 端末間同期：クラウドから取得中...');
 
   let fetched = null;
   try {
     fetched = await fetchCloudPayloads(code);
   } catch (err) {
     console.warn('[Device Sync] Cloud pull/decrypt failed:', err);
-    updateSyncStatusUI(`⚠️ 同期失敗：${err.message || '復号または通信エラー'}（ローカル状態は保持）`, true);
+    updateSyncStatusUI(`⚠️ 端末間同期失敗：${err.message || '復号または通信エラー'}（ローカル状態は保持）`, true);
     if (showFeedback) {
-      showToast(`⚠️ 同期に失敗しました：${err.message || '通信エラー'}`);
+      showToast(`⚠️ 端末間同期に失敗しました：${err.message || '通信エラー'}`);
     }
-    return;
+    return false;
   }
 
   const localTs = Number(localStorage.getItem('ep_user_state_ts') || 0);
 
-  if (!fetched) {
+  if (!fetched || fetched.emptyWithPartialFailure) {
+    const partialMsg = fetched?.emptyWithPartialFailure ? `（一部経路失敗: ${fetched.failedDesc}）` : '';
     if (bookmarks.length > 0 || readPapers.length > 0 || showFeedback) {
-      await pushUserStateToCloud(code);
+      const ok = await pushUserStateToCloud(code);
+      if (ok && showFeedback) {
+        showToast(`✅ 同期コード「${code}」のデータを暗号化してクラウドに保存しました`);
+      }
+      return ok;
     } else {
+      if (partialMsg) {
+        updateSyncStatusUI(`⚠️ 端末間同期：クラウドデータなし${partialMsg}`, true);
+        return false;
+      }
       localStorage.setItem('ep_last_sync_at', String(Date.now()));
-      updateSyncStatusUI('✅ クラウド同期済み');
+      updateSyncStatusUI('✅ 端末間同期：有効（クラウド同期済み）');
+      return true;
     }
-    if (showFeedback) {
-      showToast(`✅ 同期コード「${code}」のデータを暗号化してクラウドに保存しました`);
-    }
-    return;
   }
 
   const { data: cloudData, wasLegacy, fromLegacyChannel } = fetched;
@@ -987,21 +1082,26 @@ window.syncWithCloud = async function(isManual = false) {
   if (syncIcon) {
     setTimeout(() => { syncIcon.style.transform = 'rotate(0deg)'; }, 600);
   }
-  if (syncText) syncText.textContent = '最新同期';
 
-  if (latestData && Array.isArray(latestData.papers)) {
+  if (latestData && Array.isArray(latestData.papers) && latestData.papers.length > 0) {
+    if (syncText) syncText.textContent = '最新同期';
     const prevCount = allPapers.length;
     applyPaperData(latestData, isManual);
 
     if (isManual) {
-      showToast(`✅ クラウド最新データ (${latestData.papers.length}件) を同期しました！`);
+      showToast(`✅ 論文データ最新同期完了 (${latestData.papers.length}件)`);
     } else if (latestData.papers.length !== prevCount) {
       showToast(`✨ 最新論文データが更新されました (${latestData.papers.length}件)`);
     }
+    return true;
   } else {
+    if (syncText) syncText.textContent = '再同期';
     if (isManual) {
-      showToast('⚠️ クラウドと通信できませんでした。現在のデータを表示します。');
+      showToast('⚠️ 論文データの取得に失敗しました。現在のデータを表示します。');
+    } else if (allPapers.length > 0) {
+      showToast('ℹ️ 論文データの自動更新に失敗しました（現在のデータを表示中）');
     }
+    return false;
   }
 };
 
@@ -3269,12 +3369,16 @@ window.copyCitation = function(pmid) {
   }
 };
 
+let toastHideTimer = null;
 function showToast(msg) {
   const toast = document.getElementById('toast');
+  if (!toast) return;
+  if (toastHideTimer) clearTimeout(toastHideTimer);
   toast.textContent = msg;
   toast.style.display = 'block';
-  setTimeout(() => {
+  toastHideTimer = setTimeout(() => {
     toast.style.display = 'none';
+    toastHideTimer = null;
   }, 2500);
 }
 

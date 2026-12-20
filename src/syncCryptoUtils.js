@@ -7,6 +7,10 @@
 export const ENCRYPTED_PREFIX_V1 = 'enc_v1:';
 export const ENCRYPTED_PREFIX_V2 = 'enc_v2:';
 export const ENCRYPTED_PREFIX = ENCRYPTED_PREFIX_V2;
+export const NTFY_CHUNK_PREFIX = 'ep_chk:';
+export const NTFY_MAX_CHUNK_LEN = 3200; // ntfy.sh 4KB上限に対して安全マージンを確保
+export const KV_MAX_URL_PAYLOAD_LEN = 6000; // keyvalue URLパス長制限の安全上限
+const COMPRESSED_MARKER_BYTE = 0x01; // 非JSON先頭バイト（旧非圧縮JSONは '{' = 0x7B）
 export const SYNC_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 32文字 (256 % 32 === 0: モジュロバイアスなし)
 export const SYNC_CODE_RANDOM_LEN = 12; // EP + 12文字 = 14文字 (32^12 = 2^60 通り: 60bit)
 export const DEFAULT_TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90日
@@ -206,16 +210,51 @@ export async function deriveSyncKey(syncCode) {
   );
 }
 
+async function compressUtf8Bytes(rawBytes) {
+  if (typeof globalThis.CompressionStream !== 'function') return null;
+  try {
+    const cs = new globalThis.CompressionStream('deflate-raw');
+    const writer = cs.writable.getWriter();
+    writer.write(rawBytes);
+    writer.close();
+    const out = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+async function decompressUtf8Bytes(compressedBytes) {
+  if (typeof globalThis.DecompressionStream !== 'function') {
+    throw new Error('DecompressionStream が利用できません');
+  }
+  const ds = new globalThis.DecompressionStream('deflate-raw');
+  const writer = ds.writable.getWriter();
+  writer.write(compressedBytes);
+  writer.close();
+  return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+}
+
 /**
- * ペイロードオブジェクトをランダム16バイトsalt + ランダム12バイトIVの AES-GCM で暗号化し
- * `enc_v2:<base64url(salt16 || iv12 || ciphertext)>` を返す
+ * ペイロードオブジェクトを（利用可能なら deflate-raw 圧縮したうえで）
+ * ランダム16バイトsalt + ランダム12バイトIVの AES-GCM で暗号化し
+ * `enc_v2:<base64url(salt16 || iv12 || ciphertext)>` を返す。
+ * 旧非圧縮 enc_v2（先頭バイト '{' = 0x7B）と完全後方互換。
  */
 export async function encryptSyncPayload(payloadObj, syncCode) {
   const c = getCryptoSubtle();
   const salt = c.getRandomValues(new Uint8Array(16));
   const iv = c.getRandomValues(new Uint8Array(12));
   const key = await deriveSyncKeyV2(syncCode, salt);
-  const plaintext = new TextEncoder().encode(JSON.stringify(payloadObj));
+  const rawBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+  let plaintext = rawBytes;
+  const compressed = await compressUtf8Bytes(rawBytes);
+  if (compressed && compressed.length + 1 < rawBytes.length) {
+    const flagged = new Uint8Array(compressed.length + 1);
+    flagged[0] = COMPRESSED_MARKER_BYTE;
+    flagged.set(compressed, 1);
+    plaintext = flagged;
+  }
   const cipherBuf = await c.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
   const cipherBytes = new Uint8Array(cipherBuf);
   const combined = new Uint8Array(salt.length + iv.length + cipherBytes.length);
@@ -258,7 +297,12 @@ export async function decryptSyncPayload(rawStr, syncCode) {
     const ciphertext = combined.slice(28);
     const key = await deriveSyncKeyV2(syncCode, salt);
     const plainBuf = await c.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
-    return JSON.parse(new TextDecoder().decode(plainBuf));
+    const plainBytes = new Uint8Array(plainBuf);
+    if (plainBytes.length > 1 && plainBytes[0] === COMPRESSED_MARKER_BYTE) {
+      const decompressed = await decompressUtf8Bytes(plainBytes.slice(1));
+      return JSON.parse(new TextDecoder().decode(decompressed));
+    }
+    return JSON.parse(new TextDecoder().decode(plainBytes));
   }
 
   if (s.startsWith(ENCRYPTED_PREFIX_V1)) {
@@ -270,7 +314,12 @@ export async function decryptSyncPayload(rawStr, syncCode) {
     const ciphertext = combined.slice(12);
     const key = await deriveSyncKey(syncCode);
     const plainBuf = await c.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
-    return JSON.parse(new TextDecoder().decode(plainBuf));
+    const plainBytes = new Uint8Array(plainBuf);
+    if (plainBytes.length > 1 && plainBytes[0] === COMPRESSED_MARKER_BYTE) {
+      const decompressed = await decompressUtf8Bytes(plainBytes.slice(1));
+      return JSON.parse(new TextDecoder().decode(decompressed));
+    }
+    return JSON.parse(new TextDecoder().decode(plainBytes));
   }
 
   throw new Error('暗号化ペイロード形式ではありません');
@@ -307,6 +356,62 @@ export async function decodeSyncPayload(rawStr, syncCode) {
   } catch (err) {
     throw new Error(`同期データの復号・解析に失敗しました: ${err?.message || err}`);
   }
+}
+
+/**
+ * 暗号化済みペイロードが ntfy のサイズ上限（既定4KB）を超える場合に分割する。
+ * 上限以内であれば単一要素配列 `[encrypted]` をそのまま返す（後方互換）。
+ */
+export function splitEncryptedPayloadForNtfy(encrypted, maxChunkLen = NTFY_MAX_CHUNK_LEN) {
+  const s = String(encrypted || '');
+  if (!s) return [];
+  if (s.length <= maxChunkLen) return [s];
+  const randBytes = getCryptoSubtle().getRandomValues(new Uint8Array(3));
+  const batchId = `${Date.now().toString(36)}${bytesToHex(randBytes)}`;
+  const total = Math.ceil(s.length / maxChunkLen);
+  const chunks = [];
+  for (let i = 0; i < total; i++) {
+    const part = s.slice(i * maxChunkLen, (i + 1) * maxChunkLen);
+    chunks.push(`${NTFY_CHUNK_PREFIX}${batchId}:${i + 1}/${total}:${part}`);
+  }
+  return chunks;
+}
+
+/**
+ * ntfy から受信したメッセージ配列（古い順または新しい順）から、
+ * 単一メッセージおよび分割チャンク（ep_chk:batchId:i/total:part）を再結合して
+ * 新しい順の完全ペイロード文字列配列を返す。
+ */
+export function reassembleNtfyChunks(messages = []) {
+  const complete = [];
+  const batches = new Map();
+  for (const raw of messages) {
+    const msg = String(raw || '').trim();
+    if (!msg) continue;
+    if (msg.startsWith(NTFY_CHUNK_PREFIX)) {
+      const m = msg.slice(NTFY_CHUNK_PREFIX.length).match(/^([a-z0-9]+):(\d+)\/(\d+):([\s\S]+)$/i);
+      if (!m) continue;
+      const batchId = m[1];
+      const idx = parseInt(m[2], 10);
+      const total = parseInt(m[3], 10);
+      const part = m[4];
+      if (!idx || !total || idx < 1 || idx > total) continue;
+      if (!batches.has(batchId)) {
+        batches.set(batchId, { total, parts: new Map(), lastOrder: complete.length });
+      }
+      const entry = batches.get(batchId);
+      entry.parts.set(idx, part);
+      if (entry.parts.size === entry.total) {
+        let joined = '';
+        for (let i = 1; i <= entry.total; i++) joined += entry.parts.get(i) || '';
+        complete.push(joined);
+        batches.delete(batchId);
+      }
+    } else {
+      complete.push(msg);
+    }
+  }
+  return complete.reverse();
 }
 
 /**
