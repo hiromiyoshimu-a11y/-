@@ -9,7 +9,11 @@ export const ENCRYPTED_PREFIX_V2 = 'enc_v2:';
 export const ENCRYPTED_PREFIX = ENCRYPTED_PREFIX_V2;
 export const NTFY_CHUNK_PREFIX = 'ep_chk:';
 export const NTFY_MAX_CHUNK_LEN = 3200; // ntfy.sh 4KB上限に対して安全マージンを確保
-export const KV_MAX_URL_PAYLOAD_LEN = 6000; // keyvalue URLパス長制限の安全上限
+export const KV_MAX_VALUE_LEN = 1024; // keyvalue.immanuel.co 公式の値上限（1024文字）
+export const KV_CHUNK_DATA_LEN = 900; // チャンクヘッダ込みで1024文字以内に収めるデータ長
+export const KV_MAX_URL_PAYLOAD_LEN = 2048; // KV更新URL全体長の安全上限（旧6000から公式仕様へ厳格化）
+export const KV_CHUNK_META_PREFIX = 'kvchk_';
+export const KV_MAX_CHUNKS = 20; // 最大20チャンク（約18KB圧縮暗号文まで対応）
 const COMPRESSED_MARKER_BYTE = 0x01; // 非JSON先頭バイト（旧非圧縮JSONは '{' = 0x7B）
 export const SYNC_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 32文字 (256 % 32 === 0: モジュロバイアスなし)
 export const SYNC_CODE_RANDOM_LEN = 12; // EP + 12文字 = 14文字 (32^12 = 2^60 通り: 60bit)
@@ -684,14 +688,126 @@ export function isValidPaperDataset(data) {
 }
 
 /**
- * KV更新エンドポイントの完全URLを構築し、URL全体長で上限内か判定する
+ * KV更新エンドポイントの完全URLを構築し、URL全体長・値長・URLパス安全文字を送信前に検証する
+ * （keyvalue.immanuel.co は URLパス経由のため ':' や '.' を含むと HTTP 400 になる）
  */
-export function buildKvUpdateUrl(appKey, channelId, encrypted) {
-  return `https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${appKey}/ep3_${channelId}/${encrypted}`;
+export function isValidKvAppKey(appKey) {
+  return /^[a-z0-9]{8}$/i.test(String(appKey || '').trim());
+}
+
+export function encodeKvPathSafeValue(raw) {
+  const s = String(raw || '');
+  if (s.startsWith(ENCRYPTED_PREFIX_V2)) return `enc_v2_${s.slice(ENCRYPTED_PREFIX_V2.length)}`;
+  if (s.startsWith(ENCRYPTED_PREFIX_V1)) return `enc_v1_${s.slice(ENCRYPTED_PREFIX_V1.length)}`;
+  return s;
+}
+
+export function decodeKvPathSafeValue(stored) {
+  const s = String(stored || '').trim();
+  if (s.startsWith('enc_v2_')) return `${ENCRYPTED_PREFIX_V2}${s.slice('enc_v2_'.length)}`;
+  if (s.startsWith('enc_v1_')) return `${ENCRYPTED_PREFIX_V1}${s.slice('enc_v1_'.length)}`;
+  return s;
+}
+
+export function buildKvUpdateUrl(appKey, keyOrChannelId, value, isRawKey = false) {
+  const kvKey = isRawKey ? String(keyOrChannelId) : `ep3_${keyOrChannelId}`;
+  return `https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${appKey}/${kvKey}/${value}`;
 }
 
 export function isKvUrlWithinLimit(url, maxLen = KV_MAX_URL_PAYLOAD_LEN) {
   return typeof url === 'string' && url.length <= maxLen;
+}
+
+export function validateKvValueForSend(value, fullUrl = '') {
+  const v = String(value || '');
+  if (!v) return { ok: false, reason: '空データ' };
+  if (v.length > KV_MAX_VALUE_LEN) {
+    return { ok: false, reason: `値長超過(${v.length}文字 > 上限${KV_MAX_VALUE_LEN}文字)` };
+  }
+  if (/[:./?#%\s]/.test(v)) {
+    return { ok: false, reason: 'URLパス不安定文字を含む' };
+  }
+  if (fullUrl && fullUrl.length > KV_MAX_URL_PAYLOAD_LEN) {
+    return { ok: false, reason: `URL長超過(${fullUrl.length}文字 > 上限${KV_MAX_URL_PAYLOAD_LEN}文字)` };
+  }
+  return { ok: true, reason: '' };
+}
+
+/**
+ * KV保存用に1024文字上限に合わせて分割する（':' を '_' へ変換しURLパス安全化）
+ * 1024文字以内なら単一保存（chunked: false）、超過時はメタ＋チャンク配列を返す。
+ */
+export function splitEncryptedPayloadForKv(encryptedStr, maxValLen = KV_MAX_VALUE_LEN, chunkDataLen = KV_CHUNK_DATA_LEN) {
+  const safeVal = encodeKvPathSafeValue(encryptedStr);
+  if (safeVal.length <= maxValLen) {
+    return { chunked: false, metaValue: safeVal, chunks: [] };
+  }
+  const c = getCryptoSubtle();
+  const batchBytes = c.getRandomValues(new Uint8Array(3));
+  const batchId = bytesToHex(batchBytes);
+  const parts = [];
+  for (let i = 0; i < safeVal.length; i += chunkDataLen) {
+    parts.push(safeVal.slice(i, i + chunkDataLen));
+  }
+  const total = parts.length;
+  const metaValue = `${KV_CHUNK_META_PREFIX}${batchId}_${total}`;
+  const chunks = parts.map((part, idx) => ({
+    index: idx,
+    value: `c${idx}_${batchId}_${part}`
+  }));
+  return { chunked: true, batchId, total, metaValue, chunks };
+}
+
+/**
+ * KVのメタ値を解析し、分割保存かどうかを判定する
+ */
+export function parseKvChunkMeta(raw) {
+  const m = String(raw || '').trim().match(/^kvchk_([a-f0-9]{4,16})_(\d{1,3})$/i);
+  if (!m) return null;
+  const total = Number(m[2]);
+  if (!Number.isInteger(total) || total < 1 || total > KV_MAX_CHUNKS) return null;
+  return { batchId: m[1], total };
+}
+
+/**
+ * KVチャンク配列（順序・batchId・欠落を厳格検証）を再結合し、元の暗号文へ戻す
+ */
+export function reassembleKvChunks(batchId, total, rawChunkValues = []) {
+  if (!Array.isArray(rawChunkValues) || rawChunkValues.length !== total) {
+    return { ok: false, reason: `チャンク数不足(${rawChunkValues?.length || 0}/${total})` };
+  }
+  const assembled = [];
+  for (let i = 0; i < total; i++) {
+    const val = String(rawChunkValues[i] || '').trim();
+    const prefix = `c${i}_${batchId}_`;
+    if (!val.startsWith(prefix)) {
+      return { ok: false, reason: `チャンク${i}欠落または不整合` };
+    }
+    assembled.push(val.slice(prefix.length));
+  }
+  return { ok: true, value: decodeKvPathSafeValue(assembled.join('')) };
+}
+
+/**
+ * HTTPステータスおよび例外から詳細なエラー分類文言を生成する
+ * （400/403/429を接続失敗に丸めず、推定原因・対処案内を明示）
+ */
+export function classifySyncHttpError(status, err) {
+  if (typeof status === 'number') {
+    if (status === 400 || status === 413 || status === 414) {
+      return `HTTP ${status}（サイズ超過またはURL形式エラーの疑い）`;
+    }
+    if (status === 403) {
+      return 'HTTP 403（アクセス拒否：トラッキング防止・拡張機能またはサーバー制限を確認）';
+    }
+    if (status === 429) {
+      return 'HTTP 429（レート制限：しばらく時間をおいて再試行してください）';
+    }
+    return `HTTP ${status}`;
+  }
+  const msg = String(err?.name || err?.message || '');
+  if (/AbortError|timeout/i.test(msg)) return 'タイムアウト';
+  return '接続失敗（CORS拒否または通信遮断）';
 }
 
 /**

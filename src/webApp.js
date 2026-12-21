@@ -8,7 +8,7 @@ import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
 import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, normalizeMedicalTerms } from './paperDisplayUtils.js';
-import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, KV_MAX_URL_PAYLOAD_LEN, isValidPaperDataset, buildKvUpdateUrl, isKvUrlWithinLimit, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from './syncCryptoUtils.js';
+import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, KV_MAX_URL_PAYLOAD_LEN, KV_MAX_CHUNKS, isValidPaperDataset, isValidKvAppKey, decodeKvPathSafeValue, buildKvUpdateUrl, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from './syncCryptoUtils.js';
 
 let allPapers = [];
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
@@ -299,14 +299,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = SYNC_FETCH_TIMEOU
 }
 
 function classifyHttpError(status, err) {
-  if (typeof status === 'number') {
-    if (status === 400 || status === 413 || status === 414) return `HTTP ${status}（サイズ超過の疑い）`;
-    if (status === 429) return 'HTTP 429（レート制限）';
-    return `HTTP ${status}`;
-  }
-  const msg = String(err?.name || err?.message || '');
-  if (/AbortError|timeout/i.test(msg)) return 'タイムアウト';
-  return '接続失敗';
+  return classifySyncHttpError(status, err);
 }
 
 function initDeviceSyncCode(resetToPending = false) {
@@ -410,17 +403,43 @@ async function pushUserStateToCloud(code = getSyncCode(), overridePayload = null
   try { localStorage.setItem('ep_last_sync_bytes', String(lastSyncPayloadBytes)); } catch (_) {}
   updateSyncStatusUI(`☁️ 端末間同期：暗号化してクラウドへ保存中（${lastSyncPayloadBytes.toLocaleString()}B）...`);
 
-  // 識別子分離（v3 PBKDF2遅延導出）：同期コード自体をURL・トピックに含めず、各経路で res.ok (2xx) を厳密確認
+  // 識別子分離（v3 PBKDF2遅延導出）：同期コード自体をURL・トピックに含めず、
+  // KV公式上限1024文字＋URLパス安全文字種に合わせて分割保存し、プリフライト不要な単純リクエストで送信
   const kvPush = (async () => {
-    const kvUrl = buildKvUpdateUrl(KV_APP_KEY, channelId, encrypted);
-    if (!isKvUrlWithinLimit(kvUrl, KV_MAX_URL_PAYLOAD_LEN)) {
-      return { ok: false, channel: 'KV', reason: `URL長超過(${kvUrl.length}文字)` };
+    if (!isValidKvAppKey(KV_APP_KEY)) {
+      return { ok: false, channel: 'KV', reason: 'AppKey形式エラー（8桁英数字が必要）' };
     }
+    const kvPlan = splitEncryptedPayloadForKv(encrypted);
+    if (kvPlan.chunked && kvPlan.total > KV_MAX_CHUNKS) {
+      return { ok: false, channel: 'KV', reason: `サイズ超過（チャンク数${kvPlan.total} > 上限${KV_MAX_CHUNKS}）` };
+    }
+    const baseKey = `ep3_${channelId}`;
+    const writes = kvPlan.chunked
+      ? [
+          ...kvPlan.chunks.map(c => ({ key: `${baseKey}_c${c.index}`, value: c.value })),
+          { key: baseKey, value: kvPlan.metaValue }
+        ]
+      : [{ key: baseKey, value: kvPlan.metaValue }];
+
+    // 送信前チェック（値長<=1024・URL長<=2048・URLパス不安定文字なし）
+    for (const w of writes) {
+      const kvUrl = buildKvUpdateUrl(KV_APP_KEY, w.key, w.value, true);
+      const check = validateKvValueForSend(w.value, kvUrl);
+      if (!check.ok || !isKvUrlWithinLimit(kvUrl, KV_MAX_URL_PAYLOAD_LEN)) {
+        return { ok: false, channel: 'KV', reason: check.reason || `URL長超過(${kvUrl.length}文字)` };
+      }
+    }
+
     try {
-      const res = await fetchWithTimeout(kvUrl, { method: 'POST', cache: 'no-store' });
-      return res.ok
-        ? { ok: true, channel: 'KV', status: res.status }
-        : { ok: false, channel: 'KV', status: res.status, reason: classifyHttpError(res.status) };
+      for (const w of writes) {
+        const kvUrl = buildKvUpdateUrl(KV_APP_KEY, w.key, w.value, true);
+        // カスタムヘッダ・cache指定を付けず単純リクエストとして送信（プリフライト回避）
+        const res = await fetchWithTimeout(kvUrl, { method: 'POST' });
+        if (!res.ok) {
+          return { ok: false, channel: 'KV', status: res.status, reason: classifyHttpError(res.status) };
+        }
+      }
+      return { ok: true, channel: 'KV', chunks: kvPlan.chunked ? kvPlan.total : 1 };
     } catch (err) {
       return { ok: false, channel: 'KV', reason: classifyHttpError(null, err) };
     }
@@ -430,6 +449,7 @@ async function pushUserStateToCloud(code = getSyncCode(), overridePayload = null
     const chunks = splitEncryptedPayloadForNtfy(encrypted);
     try {
       for (const chunk of chunks) {
+        // 文字列body＋カスタムヘッダなしの単純リクエスト（text/plain）でプリフライトを回避
         const res = await fetchWithTimeout(
           `https://ntfy.sh/ep_pfa_s3_${channelId}`,
           { method: 'POST', body: chunk }
@@ -475,13 +495,37 @@ async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChann
 
   const p1 = (async () => {
     try {
-      const res = await fetchWithTimeout(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${KV_APP_KEY}/${kvKey}?_=${Date.now()}`, { cache: 'no-store' });
+      // キャッシュバスター付き単純GET（cache:'no-store'によるFirefoxプリフライト発動を回避）
+      const res = await fetchWithTimeout(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${KV_APP_KEY}/${kvKey}?_=${Date.now()}`);
       if (res.ok) {
         const raw = (await res.text()).replace(/^"+|"+$/g, '').trim();
         if (raw && raw !== 'null') {
-          lastSyncPayloadBytes = new TextEncoder().encode(raw).length;
+          let payloadStr = '';
+          const chunkMeta = parseKvChunkMeta(raw);
+          if (chunkMeta) {
+            const chunkValues = [];
+            for (let i = 0; i < chunkMeta.total; i++) {
+              const cRes = await fetchWithTimeout(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${KV_APP_KEY}/${kvKey}_c${i}?_=${Date.now()}`);
+              if (!cRes.ok) {
+                kvError = classifyHttpError(cRes.status);
+                return;
+              }
+              const cRaw = (await cRes.text()).replace(/^"+|"+$/g, '').trim();
+              chunkValues.push(cRaw === 'null' ? '' : cRaw);
+            }
+            const reassembled = reassembleKvChunks(chunkMeta.batchId, chunkMeta.total, chunkValues);
+            if (!reassembled.ok) {
+              kvError = `KVチャンク不整合（${reassembled.reason}）`;
+              return;
+            }
+            payloadStr = reassembled.value;
+          } else {
+            // 単一保存（新パス安全形式 enc_v2_ および旧形式 enc_v2: / enc_v1: / 平文）後方互換
+            payloadStr = decodeKvPathSafeValue(raw);
+          }
+          lastSyncPayloadBytes = new TextEncoder().encode(payloadStr).length;
           try { localStorage.setItem('ep_last_sync_bytes', String(lastSyncPayloadBytes)); } catch (_) {}
-          const decoded = await decodeSyncPayload(raw, code);
+          const decoded = await decodeSyncPayload(payloadStr, code);
           if (decoded?.data && (Array.isArray(decoded.data.b) || decoded.data.bm)) {
             results.push({ ...decoded, fromLegacyChannel, source: 'KV' });
           }
@@ -500,8 +544,8 @@ async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChann
 
   const p2 = (async () => {
     try {
-      // since=all で24時間以上開かなかった端末でも最新候補を取りこぼさない
-      const res = await fetchWithTimeout(`https://ntfy.sh/${ntfyTopic}/json?poll=1&since=all&_=${Date.now()}`, { cache: 'no-store' });
+      // since=all ＋キャッシュバスター付き単純GET（プリフライト回避）
+      const res = await fetchWithTimeout(`https://ntfy.sh/${ntfyTopic}/json?poll=1&since=all&_=${Date.now()}`);
       if (res.ok) {
         const lines = (await res.text()).trim().split('\n').filter(Boolean);
         const rawMessages = [];
