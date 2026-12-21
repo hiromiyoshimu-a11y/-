@@ -2,7 +2,7 @@ import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { fetchCrossrefPreprints } from './crossrefFetcher.js';
 import { normalizeDoi, buildVancouverCitation, extractTrialAndGroupMetadata } from './doiUtils.js';
-import { EXCLUDED_PUBMED_PUBTYPES, NON_ARTICLE_TITLE_PATTERNS, getNonArticleReason, isNonArticleRecord } from './nonArticleFilter.js';
+import { EXCLUDED_PUBMED_PUBTYPES, NON_ARTICLE_TITLE_PATTERNS, getNonArticleReason, isNonArticleRecord, getEditorialExclusionReason, isEditorialForFutureExclusion } from './nonArticleFilter.js';
 
 /**
  * カンマ・スペース区切りを含む数値文字列を整数へ変換 (例: "250 605" -> 250605, "7,004" -> 7004)
@@ -929,8 +929,16 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       const hasCommentIn = ccArr.some(cc => String(cc?.RefType || '').toLowerCase() === 'commentin');
       const hasCommentOn = ccArr.some(cc => String(cc?.RefType || '').toLowerCase() === 'commenton');
 
-      if (isLetterOrComment) {
-        console.log(`[PubMed Fetcher] 🚫 書簡/手紙/回答/コメント論文を除外しました: PMID ${pmid} - ${title.slice(0, 50)}...`);
+      const editorialReason = getEditorialExclusionReason({
+        title,
+        abstract: '',
+        publicationTypes: pubTypeNames,
+        hasCommentIn,
+        hasCommentOn
+      });
+
+      if (isLetterOrComment || editorialReason) {
+        console.log(`[PubMed Fetcher] 🚫 論説/書簡/コメント論文を除外しました (${editorialReason || 'letter-or-comment'}): PMID ${pmid} - ${title.slice(0, 50)}...`);
         continue;
       }
 
@@ -1221,13 +1229,13 @@ export function mergePreservedCachedPapers(fetchedPapers = [], cachedPapers = []
 
   const fetchedPmids = new Set();
   const fetchedDois = new Set();
+  const excludedEditorialPmids = [];
 
-  const normalizedFetched = (fetchedPapers || []).map((raw) => {
-    if (!raw) return raw;
+  const normalizedFetched = [];
+  for (const raw of fetchedPapers || []) {
+    if (!raw) continue;
     const pmidStr = String(raw.pmid || '');
     const normDoi = normalizeDoi(raw.doi).toLowerCase();
-    fetchedPmids.add(pmidStr);
-    if (normDoi) fetchedDois.add(normDoi);
 
     const cached = cachedByPmid.get(pmidStr) || (normDoi ? cachedByDoi.get(normDoi) : null);
     const cleanTitle = normalizeFetchedTitle(raw.title);
@@ -1239,13 +1247,24 @@ export function mergePreservedCachedPapers(fetchedPapers = [], cachedPapers = []
       || '';
 
     if (!cached) {
-      return {
+      // 今後の新規収集分のみ論説・コメントを除外（既存収録済みキャッシュは保持する）
+      if (isEditorialForFutureExclusion({ ...raw, title: cleanTitle, abstract: cleanAbstract })) {
+        excludedEditorialPmids.push(pmidStr);
+        continue;
+      }
+      fetchedPmids.add(pmidStr);
+      if (normDoi) fetchedDois.add(normDoi);
+      normalizedFetched.push({
         ...raw,
         title: cleanTitle,
         abstract: cleanAbstract,
         allAuthors: mergedAllAuthors
-      };
+      });
+      continue;
     }
+
+    fetchedPmids.add(pmidStr);
+    if (normDoi) fetchedDois.add(normDoi);
 
     // 既存キャッシュの修正済みタイトルを優先（生の再取得値に "et al." 等の汚染が戻らないよう保護）
     const cachedTitle = normalizeFetchedTitle(cached.title);
@@ -1259,7 +1278,7 @@ export function mergePreservedCachedPapers(fetchedPapers = [], cachedPapers = []
       : (normalizeFetchedAbstract(cached.abstract) || cleanAbstract);
     const abstractChangedToReal = cachedIsPlaceholder && freshHasRealAbs;
 
-    return {
+    normalizedFetched.push({
       ...raw,
       title: finalTitle,
       abstract: finalAbstract,
@@ -1281,8 +1300,8 @@ export function mergePreservedCachedPapers(fetchedPapers = [], cachedPapers = []
       abstractJa: cached.abstractJa || raw.abstractJa,
       summaryStatus: cached.summaryStatus || raw.summaryStatus,
       summaryQuality: cached.summaryQuality || raw.summaryQuality
-    };
-  });
+    });
+  }
 
   const preserved = [];
   for (const cached of cachedPapers || []) {
@@ -1302,7 +1321,9 @@ export function mergePreservedCachedPapers(fetchedPapers = [], cachedPapers = []
   return {
     merged: [...normalizedFetched, ...preserved],
     preservedCount: preserved.length,
-    preservedPmids: preserved.map(p => String(p.pmid))
+    preservedPmids: preserved.map(p => String(p.pmid)),
+    excludedEditorialCount: excludedEditorialPmids.length,
+    excludedEditorialPmids
   };
 }
 

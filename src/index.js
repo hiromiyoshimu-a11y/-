@@ -26,17 +26,20 @@ async function main() {
       throw new Error(`取得論文数が異常に少ないため中断します (${fetchedPapers.length}件)。既存データの消失を防止しました。`);
     }
 
-    // 1.5 既存キャッシュから一時的な取得脱落・期間窓スライド分を保持して消失を防止
+    // 1.5 既存キャッシュから一時的な取得脱落・期間窓スライド分を保持して消失を防止（新規論説は除外）
     let rawPapers = fetchedPapers;
+    let excludedEditorialCount = 0;
     if (fs.existsSync('public/papers.json')) {
       try {
         const prevData = JSON.parse(fs.readFileSync('public/papers.json', 'utf-8'));
         if (prevData && Array.isArray(prevData.papers)) {
-          const { merged, preservedCount, preservedPmids } = mergePreservedCachedPapers(fetchedPapers, prevData.papers);
+          const { merged, preservedCount, preservedPmids, excludedEditorialCount: exEdCount = 0, excludedEditorialPmids = [] } = mergePreservedCachedPapers(fetchedPapers, prevData.papers);
           rawPapers = merged;
+          excludedEditorialCount = exEdCount;
           if (preservedCount > 0) {
             console.log(`[Main] 既存キャッシュから取得脱落分 ${preservedCount}件を保持しました: ${preservedPmids.slice(0, 10).join(', ')}`);
           }
+          console.log(`[Main] 論説・コメント新規除外件数: ${excludedEditorialCount}件${excludedEditorialPmids.length > 0 ? ` (${excludedEditorialPmids.slice(0, 10).join(', ')})` : ''}`);
         }
       } catch (e) {
         console.warn('[Main] キャッシュ保持チェックをスキップ:', e.message);
@@ -50,8 +53,8 @@ async function main() {
     const verifiedPapers = await recheckRecentPapersMetadata(summarizedPapers, 90);
 
     // 3. Webアプリ用 JSON データファイル出力
-    generateJsonReport(verifiedPapers, 'public/papers.json');
-    generateJsonReport(verifiedPapers, 'outputs/papers.json');
+    generateJsonReport(verifiedPapers, 'public/papers.json', { excludedEditorialCount });
+    generateJsonReport(verifiedPapers, 'outputs/papers.json', { excludedEditorialCount });
 
     // 3. Excelファイル出力
     const todayStr = new Date().toISOString().split('T')[0];

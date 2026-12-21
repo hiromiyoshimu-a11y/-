@@ -9,8 +9,12 @@ export const ENCRYPTED_PREFIX_V2 = 'enc_v2:';
 export const ENCRYPTED_PREFIX = ENCRYPTED_PREFIX_V2;
 export const NTFY_CHUNK_PREFIX = 'ep_chk:';
 export const NTFY_MAX_CHUNK_LEN = 3200; // ntfy.sh 4KB上限に対して安全マージンを確保
-export const NTFY_PRIMARY_BASE_URL = 'https://ntfy.envs.net'; // ntfy.sh(ntlb 40399遮断)回避。解除時はここを戻すだけで切替可能
-export const NTFY_LEGACY_BASE_URLS = ['https://ntfy.sh']; // 移行期は旧ntfy.shからもGET poll併用（二重pull）
+export const NTFY_BASE_URLS = [
+  'https://ntfy.envs.net',
+  'https://ntfy.adminforge.de'
+]; // 冗長送信先リスト（候補の追加・変更・ntfy.sh復帰はこの1か所で完結）
+export const NTFY_PRIMARY_BASE_URL = NTFY_BASE_URLS[0];
+export const NTFY_LEGACY_BASE_URLS = ['https://ntfy.sh']; // 移行期は旧ntfy.shからもGET poll併用（並列pull）
 export const KV_MAX_URL_PATH_LEN = 250; // IIS/ASP.NET maxUrlLength(実上限260字: 257成功/261失敗)に対する安全上限
 export const KV_IIS_HARD_PATH_LIMIT = 260; // IIS実測上限
 export const KV_MAX_VALUE_LEN = 180; // 単一値上限（パス62字 + 180字 = 242字 <= 250字）

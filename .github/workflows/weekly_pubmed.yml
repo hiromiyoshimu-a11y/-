@@ -14,6 +14,7 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  issues: write
 
 # 同時実行の制御（Pagesデプロイ競合を防ぐため順番待ち）
 concurrency:
@@ -57,7 +58,10 @@ jobs:
         run: node src/index.js
 
       - name: Run Post-Summarizer Dataset Verification
-        run: npm test
+        id: post_verify
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee /tmp/post_verify.log
 
       - name: Build Web App Static Site
         run: npm run build
@@ -118,14 +122,44 @@ jobs:
       - name: Notify on workflow failure
         if: failure()
         env:
+          GH_TOKEN: ${{ github.token }}
           NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+          POST_VERIFY_OUTCOME: ${{ steps.post_verify.outcome }}
         run: |
           echo "::error::Weekly PubMed workflow failed! Check ${RUN_URL}"
+          FAIL_SUMMARY=$(node -e '
+            const fs = require("fs");
+            const logPath = "/tmp/post_verify.log";
+            if (!fs.existsSync(logPath)) {
+              console.log("Post-Summarizer検証ログなし（前段ステップまたはデプロイで失敗）");
+              process.exit(0);
+            }
+            const raw = fs.readFileSync(logPath, "utf8");
+            const failedTests = raw.split("\n").filter(l => /✖\s/.test(l)).slice(0, 15);
+            const pmids = Array.from(new Set(raw.match(/(?:PMID\s+[\w.-]+|\b4\d{7}\b|doi_[\w.-]+)/g) || [])).slice(0, 20);
+            console.log("### 失敗テスト抜粋\n" + (failedTests.length ? failedTests.map(s => "- " + s.trim()).join("\n") : "- (該当なし)"));
+            console.log("\n### 検出された対象PMID\n" + (pmids.length ? pmids.join(", ") : "(なし)"));
+          ')
+          {
+            echo "## ❌ Weekly PubMed Summarizer 失敗レポート (Run #${RUN_NUMBER})"
+            echo "- Run URL: ${RUN_URL}"
+            echo "- Post-Summarizer Verification: \`${POST_VERIFY_OUTCOME:-unknown}\`"
+            echo ""
+            echo "${FAIL_SUMMARY}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # 成功時は実行されず、失敗時のみGitHub Issueを作成して確実に通知
+          gh issue create \
+            --title "⚠️ Weekly PubMed Run #${RUN_NUMBER} 失敗通知" \
+            --body "$(printf '定期Run #%s が失敗しました。\n\n- Run URL: %s\n- Post-Summarizer Verification: `%s`\n\n%s\n' "${RUN_NUMBER}" "${RUN_URL}" "${POST_VERIFY_OUTCOME:-unknown}" "${FAIL_SUMMARY}")" \
+            || echo "::warning::Failed to create GitHub Issue for failure notification"
+
           if [ -n "${SMTP_HOST}" ] && [ -n "${SMTP_USER}" ] && [ -n "${SMTP_PASS}" ] && [ -n "${NOTIFICATION_EMAIL}" ]; then
             node -e "
               import('nodemailer').then(async ({ default: nm }) => {

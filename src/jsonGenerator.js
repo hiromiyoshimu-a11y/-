@@ -9,7 +9,7 @@ import path from 'path';
  * @param {Array} papers 論文データ
  * @param {string} outputPath 保存先パス
  */
-export function generateJsonReport(papers, outputPath = 'public/papers.json') {
+export function generateJsonReport(papers, outputPath = 'public/papers.json', options = {}) {
   const dir = path.dirname(outputPath);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -102,6 +102,7 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json') {
       pendingNoAbstractCount,
       fallbackQualityCount,
       abstractJaNumMismatchCount,
+      excludedEditorialCount: Number(options?.excludedEditorialCount || 0),
       journalCounts: journalNewCounts,
       message: syncSummaryMessage
     },

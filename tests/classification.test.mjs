@@ -5,9 +5,9 @@ import vm from 'node:vm';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml, mergePreservedCachedPapers, normalizeFetchedTitle, normalizeFetchedAbstract } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, selectBestAbstractJa } from '../src/summarizer.js';
-import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms } from '../src/paperDisplayUtils.js';
-import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_IIS_HARD_PATH_LIMIT, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_CHUNK_DATA_LEN, KV_MAX_CHUNKS_LEGACY, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, getUrlPathLength, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
+import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats } from '../src/paperDisplayUtils.js';
+import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_IIS_HARD_PATH_LIMIT, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_CHUNK_DATA_LEN, KV_MAX_CHUNKS_LEGACY, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, getUrlPathLength, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -3123,7 +3123,7 @@ test('Phase 67: KV IIS 260-char path boundary (257 ok / 261 fail, safe limit 250
   assert.equal(NTFY_PRIMARY_BASE_URL, 'https://ntfy.envs.net');
   assert.ok(NTFY_LEGACY_BASE_URLS.includes('https://ntfy.sh'));
   const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
-  assert.ok(webAppSrc.includes('${NTFY_PRIMARY_BASE_URL}/ep_pfa_s3_${channelId}'));
+  assert.ok(webAppSrc.includes('NTFY_BASE_URLS'));
   assert.ok(webAppSrc.includes('NTFY_LEGACY_BASE_URLS'));
 
   // 4. Fetch exception copy acknowledges server rejection (IIS 400 / ntlb 403) when CORS hides HTTP status
@@ -3133,6 +3133,78 @@ test('Phase 67: KV IIS 260-char path boundary (257 ok / 261 fail, safe limit 250
   assert.ok(netErrMsg.includes('ntlb 403'));
 
   // 5. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 68: future-only editorial exclusion, ntfy multi-host failover, weekly failure Issue/summary notice, quality dashboard array truth, 発行7日以内 copy, setup-java@v5', () => {
+  // 1. Future-only editorial exclusion: excludes editorials/comments without false positives on RCT/meta/original
+  assert.equal(isEditorialForFutureExclusion({ title: 'Editorial: New era of PFA', publicationTypes: ['Editorial'] }), true);
+  assert.equal(isEditorialForFutureExclusion({ title: 'Invited Commentary: Ablation outcomes', publicationTypes: ['Journal Article'] }), true);
+  assert.equal(isEditorialForFutureExclusion({ title: 'Comment on recent PFA trial', publicationTypes: ['Comment'] }), true);
+  assert.equal(isEditorialForFutureExclusion({ title: 'Pulsed field ablation vs RF in AF', publicationTypes: ['Journal Article', 'Randomized Controlled Trial'] }), false);
+  assert.equal(isEditorialForFutureExclusion({ title: 'Meta-analysis of pulsed field ablation', publicationTypes: ['Journal Article', 'Meta-Analysis'] }), false);
+  assert.equal(isEditorialForFutureExclusion({ title: 'Editorial: Randomized controlled trial of PFA', publicationTypes: ['Randomized Controlled Trial', 'Editorial'] }), false, 'RCT pubtype must never be falsely excluded');
+
+  // Existing cached editorial is preserved (future-only policy), while brand-new editorial is excluded with count
+  const { merged, excludedEditorialCount, excludedEditorialPmids } = mergePreservedCachedPapers(
+    [
+      { pmid: '90000001', title: 'Editorial: Future comment', publicationTypes: ['Editorial'], authors: 'Ed A', abstract: '' },
+      { pmid: '90000002', title: 'Original PFA trial', publicationTypes: ['Journal Article'], authors: 'Auth B', abstract: 'A'.repeat(120) },
+      { pmid: '90000003', title: 'Editorial: Already archived', publicationTypes: ['Editorial'], authors: 'Old C', abstract: '' }
+    ],
+    [
+      { pmid: '90000003', title: 'Editorial: Already archived', publicationTypes: ['Editorial'], authors: 'Old C', abstract: '' }
+    ]
+  );
+  assert.equal(excludedEditorialCount, 1);
+  assert.deepEqual(excludedEditorialPmids, ['90000001']);
+  assert.ok(merged.some(p => p.pmid === '90000002'), 'New original article must be kept');
+  assert.ok(merged.some(p => p.pmid === '90000003'), 'Already-cached editorial must NOT be removed');
+  assert.equal(merged.some(p => p.pmid === '90000001'), false, 'Brand-new editorial must be excluded');
+
+  // 2. ntfy multi-host failover configuration
+  assert.ok(Array.isArray(NTFY_BASE_URLS) && NTFY_BASE_URLS.length >= 2);
+  assert.equal(NTFY_BASE_URLS[0], 'https://ntfy.envs.net');
+  assert.ok(NTFY_BASE_URLS.includes('https://ntfy.adminforge.de'));
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.ok(webAppSrc.includes('ntfy(代替:'), 'ntfy failover must surface failover host in status');
+
+  // 3. Weekly workflow failure notification (Issue + Step Summary on failure() only)
+  const weeklyYml = fs.readFileSync(new URL('../.github/workflows/weekly_pubmed.yml', import.meta.url), 'utf8');
+  assert.ok(weeklyYml.includes('issues: write'));
+  assert.ok(weeklyYml.includes('GITHUB_STEP_SUMMARY'));
+  assert.ok(weeklyYml.includes('gh issue create'));
+
+  // 4. Quality dashboard computes from live papers array and detects stale latestSyncInfo
+  const liveStats = computeDatasetQualityStats(papersData.papers, papersData.latestSyncInfo);
+  assert.equal(liveStats.total, 1319);
+  assert.equal(liveStats.ok, 848);
+  assert.equal(liveStats.primary, 605);
+  assert.equal(liveStats.fallback, 243);
+  assert.equal(liveStats.pendingWithAbstract, 173);
+  assert.equal(liveStats.pendingNoAbstract, 298);
+  assert.equal(liveStats.failed, 0);
+  assert.equal(liveStats.abstractJaNumMismatch, 33);
+  assert.equal(liveStats.hasSyncInfoDiff, false);
+  const staleCheck = computeDatasetQualityStats(papersData.papers, { ...papersData.latestSyncInfo, summarizedCount: 999 });
+  assert.equal(staleCheck.ok, 848, 'Array count must override stale latestSyncInfo');
+  assert.equal(staleCheck.hasSyncInfoDiff, true);
+
+  // 5. Copy updated from 新着7日以内 to 発行7日以内
+  const htmlSrc = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(htmlSrc.includes('発行7日以内'));
+  assert.equal(htmlSrc.includes('新着7日以内'), false);
+  assert.ok(webAppSrc.includes('発行7日以内'));
+  assert.equal(webAppSrc.includes('新着7日以内'), false);
+  assert.ok(htmlSrc.includes('id="qualityDashboardBox"'));
+
+  // 6. Run #135 setup-java v4 deprecation resolved to v5
+  const apkYml = fs.readFileSync(new URL('../.github/workflows/build_android_apk.yml', import.meta.url), 'utf8');
+  assert.ok(apkYml.includes('actions/setup-java@v5'));
+  assert.equal(apkYml.includes('actions/setup-java@v4'), false);
+
+  // 7. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

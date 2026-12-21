@@ -157,7 +157,7 @@
           <button type="button" class="domain-pill-btn" data-domain="ep_v">⚡ 心室性</button>
           <button type="button" class="domain-pill-btn" data-domain="device">🔋 デバイス</button>
           <button type="button" class="domain-pill-btn" data-domain="basic">🧪 基礎・その他</button>
-          <button type="button" id="new7dToggleBtn" class="domain-pill-btn" aria-pressed="false" title="掲載日が直近7日以内の新着論文のみ表示（他フィルタと併用可）">✨ 新着7日以内</button>
+          <button type="button" id="new7dToggleBtn" class="domain-pill-btn" aria-pressed="false" title="発行日が直近7日以内の論文のみ表示（他フィルタと併用可）">✨ 発行7日以内</button>
           <button type="button" id="clinicalOnlyToggleBtn" class="domain-pill-btn" aria-pressed="false" title="動物・基礎研究を除外して臨床研究のみ表示">🏥 臨床研究のみ</button>
           <button type="button" id="hideCrossrefNoAbsToggleBtn" class="domain-pill-btn" aria-pressed="false" title="Crossref先行公開の抄録待ち論文のみを非表示にする">📄 Crossref先行公開を隠す</button>
         </div>
@@ -598,6 +598,14 @@
                 </div>
                 <span class="settings-action-arrow">➔</span>
               </button>
+            </div>
+          </div>
+
+          <!-- セクションD: データ品質ダッシュボード（配列実数ベース） -->
+          <div class="settings-group">
+            <div class="settings-group-title">📊 データ品質ダッシュボード</div>
+            <div id="qualityDashboardBox" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; font-size: 12px; line-height: 1.7; color: var(--text-secondary);">
+              読み込み中...
             </div>
           </div>
 

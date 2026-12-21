@@ -155,3 +155,74 @@ export function getNonArticleReason(paper) {
 export function isNonArticleRecord(paper) {
   return getNonArticleReason(paper) !== null;
 }
+
+/**
+ * 原著・臨床試験・メタ解析など確実に残すべき Publication Type かを判定（論説誤除外防止ガード）
+ */
+const ORIGINAL_RESEARCH_PUBTYPES = [
+  'randomized controlled trial',
+  'meta-analysis',
+  'systematic review',
+  'clinical trial',
+  'multicenter study',
+  'comparative study',
+  'observational study',
+  'controlled clinical trial',
+  'pragmatic clinical trial',
+  'evaluation study',
+  'validation study'
+];
+
+const EDITORIAL_PUBTYPES = [
+  'editorial',
+  'comment',
+  'letter',
+  'introductory journal article',
+  'published erratum',
+  'reply',
+  'correspondence',
+  'news',
+  'interview',
+  'personal narrative'
+];
+
+const EDITORIAL_TITLE_PREFIX_RE = /^(?:editorial(?:\s+comment(?:ary)?)?|invited\s+commentary|commentary|viewpoint|perspective|point\s+of\s+view|editors?'?\s+page|in\s+this\s+issue)\s*[:：\-–—]/i;
+const ORIGINAL_TITLE_GUARD_RE = /\b(?:randomized|randomised|clinical\s+trial|meta-analysis|systematic\s+review|multicenter|cohort|registry|prospective)\b/i;
+
+/**
+ * 今後の新規収集対象から除外すべき論説・コメントかを判定し、理由を返す（通常論文なら null）。
+ * 既存収録済みの記事には適用せず、新規収集・新規マージ時のみ使用する。
+ */
+export function getEditorialExclusionReason(paper) {
+  if (!paper) return null;
+  const pts = Array.isArray(paper.publicationTypes)
+    ? paper.publicationTypes.map((pt) => String(pt || '').toLowerCase().trim()).filter(Boolean)
+    : [];
+
+  // 原著・RCT・メタ解析等のPublication Typeが明示されている場合は誤除外しない
+  if (pts.some((pt) => ORIGINAL_RESEARCH_PUBTYPES.some((orig) => pt.includes(orig)))) {
+    return null;
+  }
+
+  if (pts.some((pt) => EDITORIAL_PUBTYPES.some((ed) => pt === ed || pt.includes(ed)))) {
+    return 'editorial-pubtype';
+  }
+
+  if (paper.hasCommentOn) {
+    return 'editorial-comment-on';
+  }
+  if (paper.hasCommentIn && !hasPaperAbstract(paper)) {
+    return 'editorial-comment-in-no-abstract';
+  }
+
+  const title = String(paper.title || '').trim();
+  if (title && EDITORIAL_TITLE_PREFIX_RE.test(title) && !ORIGINAL_TITLE_GUARD_RE.test(title)) {
+    return 'editorial-title-prefix';
+  }
+
+  return null;
+}
+
+export function isEditorialForFutureExclusion(paper) {
+  return getEditorialExclusionReason(paper) !== null;
+}

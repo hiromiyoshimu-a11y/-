@@ -7,10 +7,11 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
-import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, normalizeMedicalTerms } from './paperDisplayUtils.js';
-import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_MAX_CHUNKS, isValidPaperDataset, isValidKvAppKey, decodeKvPathSafeValue, buildKvUpdateUrl, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from './syncCryptoUtils.js';
+import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, normalizeMedicalTerms, computeDatasetQualityStats } from './paperDisplayUtils.js';
+import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_MAX_CHUNKS, isValidPaperDataset, isValidKvAppKey, decodeKvPathSafeValue, buildKvUpdateUrl, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from './syncCryptoUtils.js';
 
 let allPapers = [];
+let latestDatasetMeta = null;
 let bookmarks = JSON.parse(localStorage.getItem('ep_paper_bookmarks') || '[]');
 let readPapers = JSON.parse(localStorage.getItem('ep_paper_read') || '[]');
 let readItemMap = normalizeItemMap(
@@ -455,21 +456,33 @@ async function pushUserStateToCloud(code = getSyncCode(), overridePayload = null
 
   const ntfyPush = (async () => {
     const chunks = splitEncryptedPayloadForNtfy(encrypted);
-    try {
-      for (const chunk of chunks) {
-        // ntfy.sh(ntlb 40399遮断)を回避し NTFY_PRIMARY_BASE_URL へ単純POST（text/plain・プリフライト不要）
-        const res = await fetchWithTimeout(
-          `${NTFY_PRIMARY_BASE_URL}/ep_pfa_s3_${channelId}`,
-          { method: 'POST', body: chunk }
-        );
-        if (!res.ok) {
-          return { ok: false, channel: 'ntfy', status: res.status, reason: classifyHttpError(res.status) };
+    const errors = [];
+    for (let idx = 0; idx < NTFY_BASE_URLS.length; idx++) {
+      const baseUrl = NTFY_BASE_URLS[idx];
+      const hostLabel = baseUrl.replace(/^https?:\/\//, '');
+      let hostFailedReason = '';
+      try {
+        for (const chunk of chunks) {
+          // 単純POST（text/plain・プリフライト不要）。主送信先失敗時は次候補へ自動フェイルオーバー
+          const res = await fetchWithTimeout(
+            `${baseUrl}/ep_pfa_s3_${channelId}`,
+            { method: 'POST', body: chunk }
+          );
+          if (!res.ok) {
+            hostFailedReason = classifyHttpError(res.status);
+            break;
+          }
         }
+      } catch (err) {
+        hostFailedReason = classifyHttpError(null, err);
       }
-      return { ok: true, channel: 'ntfy', chunks: chunks.length };
-    } catch (err) {
-      return { ok: false, channel: 'ntfy', reason: classifyHttpError(null, err) };
+      if (!hostFailedReason) {
+        const failoverLabel = idx > 0 ? `ntfy(代替:${hostLabel})` : 'ntfy';
+        return { ok: true, channel: failoverLabel, chunks: chunks.length, failover: idx > 0, host: hostLabel };
+      }
+      errors.push(`${hostLabel}:${hostFailedReason}`);
     }
+    return { ok: false, channel: 'ntfy', reason: errors.join(' / ') };
   })();
 
   const [kvRes, ntfyRes] = await Promise.all([kvPush, ntfyPush]);
@@ -601,14 +614,15 @@ async function fetchFromChannelEndpoints(kvKey, ntfyTopic, code, fromLegacyChann
       }
     };
 
+    // 全冗長候補（NTFY_BASE_URLS）＋移行期の旧ntfy.shへ並列pollし、どれか1つでも成功すれば取得
     const hosts = [
-      { baseUrl: NTFY_PRIMARY_BASE_URL, isLegacyHost: false },
-      ...NTFY_LEGACY_BASE_URLS.filter(u => u !== NTFY_PRIMARY_BASE_URL).map(u => ({ baseUrl: u, isLegacyHost: true }))
+      ...NTFY_BASE_URLS.map((u, idx) => ({ baseUrl: u, isLegacyHost: false, isFailover: idx > 0 })),
+      ...NTFY_LEGACY_BASE_URLS.filter(u => !NTFY_BASE_URLS.includes(u)).map(u => ({ baseUrl: u, isLegacyHost: true, isFailover: false }))
     ];
     const outcomes = await Promise.all(hosts.map(h => pollOneNtfyHost(h.baseUrl, h.isLegacyHost)));
-    const primaryOutcome = outcomes.find(o => !o.isLegacyHost);
-    if (primaryOutcome && !primaryOutcome.ok) {
-      ntfyError = primaryOutcome.error;
+    const activeOutcomes = outcomes.filter(o => !o.isLegacyHost);
+    if (activeOutcomes.length > 0 && activeOutcomes.every(o => !o.ok)) {
+      ntfyError = activeOutcomes.map(o => o.error).filter(Boolean).join(' / ') || '接続失敗';
     }
   })();
 
@@ -1027,15 +1041,40 @@ function updateDomainChipCounts() {
   }
 }
 
+function renderQualityDashboard() {
+  const box = document.getElementById('qualityDashboardBox');
+  if (!box) return;
+  const stats = computeDatasetQualityStats(allPapers, latestDatasetMeta);
+  const mismatchLabel = stats.abstractJaNumMismatch !== null ? `${stats.abstractJaNumMismatch}件` : '計測中';
+  const diffNote = stats.hasSyncInfoDiff
+    ? '<div style="margin-top:4px; color:#F59E0B;">※メタ情報と配列実数に差があるため、配列実数を表示しています</div>'
+    : '';
+  box.innerHTML = `
+    <div style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 12px;">
+      <div><strong>総数</strong>：${stats.total.toLocaleString()}件</div>
+      <div><strong>要約済み (ok)</strong>：${stats.ok.toLocaleString()}件</div>
+      <div>・primary：${stats.primary.toLocaleString()}件</div>
+      <div>・fallback：${stats.fallback.toLocaleString()}件</div>
+      <div><strong>未生成 (抄録あり)</strong>：${stats.pendingWithAbstract.toLocaleString()}件</div>
+      <div><strong>抄録なし</strong>：${stats.pendingNoAbstract.toLocaleString()}件</div>
+      <div><strong>failed</strong>：${stats.failed.toLocaleString()}件</div>
+      <div><strong>全訳数値欠落</strong>：${escapeHtml(mismatchLabel)}</div>
+    </div>
+    ${diffNote}
+  `;
+}
+
 /**
  * 取得したデータをUIへ反映
  */
 function applyPaperData(data, skipPopup = false) {
   allPapers = (data.papers || []).filter(p => !isNonArticleRecord(p));
+  latestDatasetMeta = data.latestSyncInfo || null;
   allPapers.forEach(classifyPaperDomain);
   updateDomainChipCounts();
   updateJournalOptions();
   populatePeriodSelect();
+  renderQualityDashboard();
   if (!skipPopup) {
     renderSyncNotificationBar(data);
   }
@@ -1091,7 +1130,7 @@ function applyPaperData(data, skipPopup = false) {
   }
   const new7dBtn = document.getElementById('new7dToggleBtn');
   if (new7dBtn) {
-    new7dBtn.textContent = `✨ 新着7日以内 (${newCount})`;
+    new7dBtn.textContent = `✨ 発行7日以内 (${newCount})`;
   }
 
   renderPapers();
@@ -1939,6 +1978,7 @@ function setupEventListeners() {
 
   if (openSettingsBtn && settingsModal) {
     openSettingsBtn.addEventListener('click', () => {
+      renderQualityDashboard();
       settingsModal.style.display = 'flex';
       const body = settingsModal.querySelector('.modal-body');
       if (body) body.scrollTop = 0;

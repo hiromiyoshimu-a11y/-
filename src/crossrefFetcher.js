@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata } from './doiUtils.js';
-import { getNonArticleReason, NON_ARTICLE_TITLE_PATTERNS } from './nonArticleFilter.js';
+import { getNonArticleReason, NON_ARTICLE_TITLE_PATTERNS, isEditorialForFutureExclusion } from './nonArticleFilter.js';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -158,7 +158,7 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
         volumeIssuePage,
         page
       });
-      if (nonArticleReason) continue;
+      if (nonArticleReason || isEditorialForFutureExclusion({ title, abstract: abstractText })) continue;
 
       const titleKey = normalizeTitleKey(title);
       if (seenDois.has(doi) || seenTitles.has(titleKey)) continue;

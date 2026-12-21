@@ -571,3 +571,57 @@ export function normalizeDisplayJotai(text) {
   s = s.replace(/されたされた/g, 'された');
   return s;
 }
+
+/**
+ * papers.json の配列実数から品質ダッシュボード用の統計値を算出する。
+ * latestSyncInfo と食い違う場合は配列実数を正とする。
+ */
+export function computeDatasetQualityStats(papers = [], latestSyncInfo = null) {
+  const arr = Array.isArray(papers) ? papers : [];
+  let ok = 0;
+  let primary = 0;
+  let fallback = 0;
+  let pendingWithAbstract = 0;
+  let pendingNoAbstract = 0;
+  let failed = 0;
+
+  for (const p of arr) {
+    const hasSum = Boolean(String(p?.summaryJa || '').trim());
+    if (p?.summaryStatus === 'ok' && hasSum) {
+      ok++;
+      if (p.summaryQuality === 'fallback') fallback++;
+      else primary++;
+    } else if (p?.summaryStatus === 'failed') {
+      failed++;
+    } else if (hasPaperAbstract(p)) {
+      pendingWithAbstract++;
+    } else {
+      pendingNoAbstract++;
+    }
+  }
+
+  const abstractJaNumMismatch = typeof latestSyncInfo?.abstractJaNumMismatchCount === 'number'
+    ? latestSyncInfo.abstractJaNumMismatchCount
+    : null;
+
+  const hasSyncInfoDiff = Boolean(
+    latestSyncInfo && (
+      (typeof latestSyncInfo.summarizedCount === 'number' && latestSyncInfo.summarizedCount !== ok) ||
+      (typeof latestSyncInfo.pendingWithAbstractCount === 'number' && latestSyncInfo.pendingWithAbstractCount !== pendingWithAbstract) ||
+      (typeof latestSyncInfo.pendingNoAbstractCount === 'number' && latestSyncInfo.pendingNoAbstractCount !== pendingNoAbstract) ||
+      (typeof latestSyncInfo.fallbackQualityCount === 'number' && latestSyncInfo.fallbackQualityCount !== fallback)
+    )
+  );
+
+  return {
+    total: arr.length,
+    ok,
+    primary,
+    fallback,
+    pendingWithAbstract,
+    pendingNoAbstract,
+    failed,
+    abstractJaNumMismatch,
+    hasSyncInfoDiff
+  };
+}
