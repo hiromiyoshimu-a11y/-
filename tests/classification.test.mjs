@@ -7,7 +7,7 @@ import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroup
 import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, selectBestAbstractJa } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms } from '../src/paperDisplayUtils.js';
-import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
+import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_IIS_HARD_PATH_LIMIT, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_CHUNK_DATA_LEN, KV_MAX_CHUNKS_LEGACY, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, getUrlPathLength, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
 const paperByPmid = new Map((papersData.papers || []).map((p) => [String(p.pmid), p]));
@@ -2205,6 +2205,8 @@ test('Phase 51: allAuthors backfill, 42945477 Posterior Inter-Antral & display/s
 });
 
 
+
+
 test('Phase 52: display/search sync (MEDICAL_TERM_FIXES), linear/CTI/dyssynchrony/borderline/IVF/isolation unification, 42860017/42003501/42639461', () => {
   // 1. MEDICAL_TERM_FIXES shared between display & search (both displayed & raw terms hit), buggy entries fixed
   assert.ok(MEDICAL_TERM_FIXES.length >= 60);
@@ -2508,6 +2510,7 @@ test('Phase 58: vs. duplicate corruption fix, 42690164/41849741/42322511/4254147
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
 
+
 test('Phase 59: 43078293 hospitalization units, 42159524 LEAF headings/kg/m²/Total EAT, 42418822/42920836/42418734, Crossref toggle label clarity', () => {
   // 1. 43078293 hospitalization unit consistency
   const p4307 = getPaperOrFail('43078293');
@@ -2549,6 +2552,8 @@ test('Phase 59: 43078293 hospitalization units, 42159524 LEAF headings/kg/m²/To
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
+
+
 
 
 test('Phase 60: latestSyncInfo exact sync with papers array, 43116518 mL/kg/min & VO2peak/R², kg/m² unification, 42865637 kg/m²3=0, 41623097 26例30例=0', () => {
@@ -2675,6 +2680,7 @@ test('Phase 61+62: 41623097/42865637/42663341, APK job npm test gate, CapacitorH
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
 
+
 test('Phase 63: uncompressed enc_v2 backward compatibility, pull partial failure display, build-android without continue-on-error, sync modal state retention, syncWithCloud JSON shape fallback, KV full URL length check', async () => {
   // 1. Pre-compression uncompressed enc_v2 (raw JSON UTF-8 bytes without 0x01 marker) decodes cleanly
   const code = generateSyncCode();
@@ -2724,7 +2730,7 @@ test('Phase 63: uncompressed enc_v2 backward compatibility, pull partial failure
   assert.ok(webAppSrc.includes('initDeviceSyncCode(false)'), 'openSyncModal must preserve latest sync status');
   assert.ok(webAppSrc.includes('lastSyncStatusMsg'), 'latest sync status must be retained across modal opens');
   assert.ok(webAppSrc.includes('trying next fallback URL'), 'syncWithCloud must continue to next URL on invalid JSON shape');
-  assert.ok(webAppSrc.includes('isKvUrlWithinLimit(kvUrl, KV_MAX_URL_PAYLOAD_LEN)'), 'KV push must check total URL length including endpoint and key');
+  assert.ok(webAppSrc.includes('isKvUrlWithinLimit(kvUrl, KV_MAX_URL_PATH_LEN)'), 'KV push must check total URL path length including endpoint and key');
 
   // 4. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
@@ -3001,35 +3007,36 @@ test('Phase 66: KV 1024-char chunking & path-safe encoding, ntfy/KV simple reque
   assert.ok(validateKvValueForSend('enc_v2:abc').reason.includes('URLパス不安定文字'));
   assert.equal(validateKvValueForSend('enc_v2_abc', buildKvUpdateUrl('y3liigs4', 'ep3_test', 'enc_v2_abc', true)).ok, true);
 
-  // 3. KV 1024-char chunking, round-trip reassembly, and missing/corrupt chunk rejection
+  // 3. KV path-length chunking, round-trip reassembly, and missing/corrupt chunk rejection
   const largeEnc = 'enc_v2:' + 'B'.repeat(2400);
   const plan = splitEncryptedPayloadForKv(largeEnc);
   assert.equal(plan.chunked, true);
-  assert.equal(plan.total, 3);
+  assert.equal(plan.total, Math.ceil((largeEnc.length) / KV_CHUNK_DATA_LEN));
   assert.ok(plan.metaValue.length <= KV_MAX_VALUE_LEN);
-  assert.equal(validateKvValueForSend(plan.metaValue, buildKvUpdateUrl('y3liigs4', 'ep3_cid', plan.metaValue, true)).ok, true);
+  assert.equal(validateKvValueForSend(plan.metaValue, buildKvUpdateUrl('y3liigs4', 'ep3_' + 'a'.repeat(24), plan.metaValue, true)).ok, true);
   for (const c of plan.chunks) {
     assert.ok(c.value.length <= KV_MAX_VALUE_LEN, `KV chunk ${c.index} must be <= ${KV_MAX_VALUE_LEN} chars`);
-    assert.equal(validateKvValueForSend(c.value, buildKvUpdateUrl('y3liigs4', `ep3_cid_c${c.index}`, c.value, true)).ok, true);
+    assert.equal(validateKvValueForSend(c.value, buildKvUpdateUrl('y3liigs4', `ep3_${'a'.repeat(24)}_c${c.index}`, c.value, true)).ok, true);
   }
   const meta = parseKvChunkMeta(plan.metaValue);
-  assert.ok(meta && meta.total === 3 && meta.batchId === plan.batchId);
+  assert.ok(meta && meta.total === plan.total && meta.batchId === plan.batchId);
   const okReassembled = reassembleKvChunks(meta.batchId, meta.total, plan.chunks.map(c => c.value));
   assert.equal(okReassembled.ok, true);
   assert.equal(okReassembled.value, largeEnc);
   // Missing chunk detection
-  const missingChunk = reassembleKvChunks(meta.batchId, meta.total, [plan.chunks[0].value, '', plan.chunks[2].value]);
+  const missingVals = plan.chunks.map((c, idx) => (idx === 1 ? '' : c.value));
+  const missingChunk = reassembleKvChunks(meta.batchId, meta.total, missingVals);
   assert.equal(missingChunk.ok, false);
 
-  // Small payload fits in single KV entry without chunking
-  const smallEnc = 'enc_v2:' + 'C'.repeat(300);
+  // Small payload fits in single KV entry without chunking (<= 180 chars)
+  const smallEnc = 'enc_v2:' + 'C'.repeat(120);
   const smallPlan = splitEncryptedPayloadForKv(smallEnc);
   assert.equal(smallPlan.chunked, false);
   assert.equal(decodeKvPathSafeValue(smallPlan.metaValue), smallEnc);
 
   // 4. HTTP error classification distinguishes 400, 403, 429, timeout, and CORS/network failure
   assert.ok(classifySyncHttpError(400).includes('HTTP 400'));
-  assert.ok(classifySyncHttpError(400).includes('サイズ超過'));
+  assert.ok(classifySyncHttpError(400).includes('パス長超過'));
   assert.ok(classifySyncHttpError(403).includes('HTTP 403'));
   assert.ok(classifySyncHttpError(403).includes('トラッキング防止'));
   assert.ok(classifySyncHttpError(429).includes('HTTP 429'));
@@ -3065,6 +3072,67 @@ test('Phase 66: KV 1024-char chunking & path-safe encoding, ntfy/KV simple reque
   }
 
   // 7. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 67: KV IIS 260-char path boundary (257 ok / 261 fail, safe limit 250), chunk path <= 250 & kvchk2 >20 chunks, ntfy.envs.net push + ntfy.sh dual-pull, server-reject fetch error copy', () => {
+  // 1. IIS 260-char URL path boundary verification (28-char key ep3_<24hex>: prefix path = 62 chars)
+  const key28 = 'ep3_' + 'a'.repeat(24);
+  const url257 = buildKvUpdateUrl('y3liigs4', key28, 'V'.repeat(195), true); // 62 + 195 = 257 (IIS ok)
+  const url261 = buildKvUpdateUrl('y3liigs4', key28, 'V'.repeat(199), true); // 62 + 199 = 261 (IIS 400)
+  assert.equal(getUrlPathLength(url257), 257);
+  assert.equal(getUrlPathLength(url261), 261);
+  assert.ok(getUrlPathLength(url257) <= KV_IIS_HARD_PATH_LIMIT);
+  assert.ok(getUrlPathLength(url261) > KV_IIS_HARD_PATH_LIMIT);
+  // Pre-send safety check enforces <= 250 chars (180-char single value -> 242 chars <= 250)
+  const url242 = buildKvUpdateUrl('y3liigs4', key28, 'V'.repeat(180), true);
+  assert.equal(getUrlPathLength(url242), 242);
+  assert.equal(validateKvValueForSend('V'.repeat(180), url242).ok, true);
+  assert.equal(validateKvValueForSend('V'.repeat(195), url257).ok, false);
+  assert.ok(validateKvValueForSend('V'.repeat(195), url257).reason.includes('URLパス長超過'));
+
+  // 2. Every KV chunk URL path stays well under 250 chars (<= 237 chars even at chunk index 59)
+  const hugeEnc = 'enc_v2:' + 'X'.repeat(4000); // 4007 chars -> 26 chunks -> kvchk2_
+  const hugePlan = splitEncryptedPayloadForKv(hugeEnc);
+  assert.equal(hugePlan.chunked, true);
+  assert.ok(hugePlan.total > KV_MAX_CHUNKS_LEGACY, `Expected >20 chunks for 4007 chars, got ${hugePlan.total}`);
+  assert.ok(hugePlan.metaValue.startsWith('kvchk2_'), 'Chunks >20 must use kvchk2_ meta prefix');
+  const metaPath = getUrlPathLength(buildKvUpdateUrl('y3liigs4', key28, hugePlan.metaValue, true));
+  assert.ok(metaPath <= KV_MAX_URL_PATH_LEN, `Meta path (${metaPath}) must be <= ${KV_MAX_URL_PATH_LEN}`);
+  for (const c of hugePlan.chunks) {
+    const chunkUrl = buildKvUpdateUrl('y3liigs4', `${key28}_c${c.index}`, c.value, true);
+    const pLen = getUrlPathLength(chunkUrl);
+    assert.ok(pLen <= 237, `Chunk ${c.index} path length (${pLen}) must be <= 237 (<= 250 safe limit)`);
+    assert.equal(validateKvValueForSend(c.value, chunkUrl).ok, true);
+  }
+  const parsedV2 = parseKvChunkMeta(hugePlan.metaValue);
+  assert.equal(parsedV2.version, 2);
+  assert.equal(parsedV2.total, hugePlan.total);
+  const reassembledV2 = reassembleKvChunks(parsedV2.batchId, parsedV2.total, hugePlan.chunks.map(c => c.value));
+  assert.equal(reassembledV2.ok, true);
+  assert.equal(reassembledV2.value, hugeEnc);
+
+  // Legacy <=20 chunks still emits kvchk_ (v1 meta) for old-client compatibility
+  const medPlan = splitEncryptedPayloadForKv('enc_v2:' + 'Y'.repeat(1600));
+  assert.ok(medPlan.total <= KV_MAX_CHUNKS_LEGACY);
+  assert.ok(medPlan.metaValue.startsWith('kvchk_'));
+  assert.equal(parseKvChunkMeta(medPlan.metaValue).version, 1);
+
+  // 3. ntfy primary switched to ntfy.envs.net with ntfy.sh dual-pull retained
+  assert.equal(NTFY_PRIMARY_BASE_URL, 'https://ntfy.envs.net');
+  assert.ok(NTFY_LEGACY_BASE_URLS.includes('https://ntfy.sh'));
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  assert.ok(webAppSrc.includes('${NTFY_PRIMARY_BASE_URL}/ep_pfa_s3_${channelId}'));
+  assert.ok(webAppSrc.includes('NTFY_LEGACY_BASE_URLS'));
+
+  // 4. Fetch exception copy acknowledges server rejection (IIS 400 / ntlb 403) when CORS hides HTTP status
+  const netErrMsg = classifySyncHttpError(null, new TypeError('Failed to fetch'));
+  assert.ok(netErrMsg.includes('サーバ拒否'));
+  assert.ok(netErrMsg.includes('IIS 400'));
+  assert.ok(netErrMsg.includes('ntlb 403'));
+
+  // 5. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

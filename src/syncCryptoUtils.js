@@ -9,11 +9,17 @@ export const ENCRYPTED_PREFIX_V2 = 'enc_v2:';
 export const ENCRYPTED_PREFIX = ENCRYPTED_PREFIX_V2;
 export const NTFY_CHUNK_PREFIX = 'ep_chk:';
 export const NTFY_MAX_CHUNK_LEN = 3200; // ntfy.sh 4KB上限に対して安全マージンを確保
-export const KV_MAX_VALUE_LEN = 1024; // keyvalue.immanuel.co 公式の値上限（1024文字）
-export const KV_CHUNK_DATA_LEN = 900; // チャンクヘッダ込みで1024文字以内に収めるデータ長
-export const KV_MAX_URL_PAYLOAD_LEN = 2048; // KV更新URL全体長の安全上限（旧6000から公式仕様へ厳格化）
-export const KV_CHUNK_META_PREFIX = 'kvchk_';
-export const KV_MAX_CHUNKS = 20; // 最大20チャンク（約18KB圧縮暗号文まで対応）
+export const NTFY_PRIMARY_BASE_URL = 'https://ntfy.envs.net'; // ntfy.sh(ntlb 40399遮断)回避。解除時はここを戻すだけで切替可能
+export const NTFY_LEGACY_BASE_URLS = ['https://ntfy.sh']; // 移行期は旧ntfy.shからもGET poll併用（二重pull）
+export const KV_MAX_URL_PATH_LEN = 250; // IIS/ASP.NET maxUrlLength(実上限260字: 257成功/261失敗)に対する安全上限
+export const KV_IIS_HARD_PATH_LIMIT = 260; // IIS実測上限
+export const KV_MAX_VALUE_LEN = 180; // 単一値上限（パス62字 + 180字 = 242字 <= 250字）
+export const KV_CHUNK_DATA_LEN = 160; // チャンクデータ長（prefix最大11字込み171字、パス66+171=237字 <= 250字）
+export const KV_MAX_URL_PAYLOAD_LEN = 250; // 後方互換エイリアス（パス長上限250字）
+export const KV_CHUNK_META_PREFIX = 'kvchk_'; // 旧クライアント互換（total <= 20）
+export const KV_CHUNK_META_PREFIX_V2 = 'kvchk2_'; // 拡張版（21 <= total <= 60）
+export const KV_MAX_CHUNKS_LEGACY = 20;
+export const KV_MAX_CHUNKS = 60; // 最大60チャンク（約9.6KB圧縮暗号文まで対応）
 const COMPRESSED_MARKER_BYTE = 0x01; // 非JSON先頭バイト（旧非圧縮JSONは '{' = 0x7B）
 export const SYNC_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 32文字 (256 % 32 === 0: モジュロバイアスなし)
 export const SYNC_CODE_RANDOM_LEN = 12; // EP + 12文字 = 14文字 (32^12 = 2^60 通り: 60bit)
@@ -714,28 +720,41 @@ export function buildKvUpdateUrl(appKey, keyOrChannelId, value, isRawKey = false
   return `https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${appKey}/${kvKey}/${value}`;
 }
 
-export function isKvUrlWithinLimit(url, maxLen = KV_MAX_URL_PAYLOAD_LEN) {
-  return typeof url === 'string' && url.length <= maxLen;
+export function getUrlPathLength(url) {
+  try {
+    return new URL(String(url || '')).pathname.length;
+  } catch {
+    return String(url || '').length;
+  }
+}
+
+export function isKvUrlWithinLimit(url, maxPathLen = KV_MAX_URL_PATH_LEN) {
+  if (typeof url !== 'string' || !url) return false;
+  return getUrlPathLength(url) <= maxPathLen;
 }
 
 export function validateKvValueForSend(value, fullUrl = '') {
   const v = String(value || '');
   if (!v) return { ok: false, reason: '空データ' };
-  if (v.length > KV_MAX_VALUE_LEN) {
-    return { ok: false, reason: `値長超過(${v.length}文字 > 上限${KV_MAX_VALUE_LEN}文字)` };
-  }
   if (/[:./?#%\s]/.test(v)) {
     return { ok: false, reason: 'URLパス不安定文字を含む' };
   }
-  if (fullUrl && fullUrl.length > KV_MAX_URL_PAYLOAD_LEN) {
-    return { ok: false, reason: `URL長超過(${fullUrl.length}文字 > 上限${KV_MAX_URL_PAYLOAD_LEN}文字)` };
+  if (fullUrl) {
+    const pathLen = getUrlPathLength(fullUrl);
+    if (pathLen > KV_MAX_URL_PATH_LEN) {
+      return { ok: false, reason: `URLパス長超過(${pathLen}字 > 安全上限${KV_MAX_URL_PATH_LEN}字 / IIS上限${KV_IIS_HARD_PATH_LIMIT}字)` };
+    }
+  }
+  if (v.length > KV_MAX_VALUE_LEN) {
+    return { ok: false, reason: `値長超過(${v.length}字 > 上限${KV_MAX_VALUE_LEN}字)` };
   }
   return { ok: true, reason: '' };
 }
 
 /**
- * KV保存用に1024文字上限に合わせて分割する（':' を '_' へ変換しURLパス安全化）
- * 1024文字以内なら単一保存（chunked: false）、超過時はメタ＋チャンク配列を返す。
+ * KV保存用にURLパス長≦250字基準で分割する（':' を '_' へ変換しURLパス安全化）
+ * 180字以内なら単一保存（chunked: false）、超過時は160字データ片に分割。
+ * total <= 20 は旧互換メタ（kvchk_）、21 <= total <= 60 は拡張メタ（kvchk2_）を使用。
  */
 export function splitEncryptedPayloadForKv(encryptedStr, maxValLen = KV_MAX_VALUE_LEN, chunkDataLen = KV_CHUNK_DATA_LEN) {
   const safeVal = encodeKvPathSafeValue(encryptedStr);
@@ -750,7 +769,8 @@ export function splitEncryptedPayloadForKv(encryptedStr, maxValLen = KV_MAX_VALU
     parts.push(safeVal.slice(i, i + chunkDataLen));
   }
   const total = parts.length;
-  const metaValue = `${KV_CHUNK_META_PREFIX}${batchId}_${total}`;
+  const metaPrefix = total <= KV_MAX_CHUNKS_LEGACY ? KV_CHUNK_META_PREFIX : KV_CHUNK_META_PREFIX_V2;
+  const metaValue = `${metaPrefix}${batchId}_${total}`;
   const chunks = parts.map((part, idx) => ({
     index: idx,
     value: `c${idx}_${batchId}_${part}`
@@ -759,14 +779,16 @@ export function splitEncryptedPayloadForKv(encryptedStr, maxValLen = KV_MAX_VALU
 }
 
 /**
- * KVのメタ値を解析し、分割保存かどうかを判定する
+ * KVのメタ値を解析し、分割保存かどうかを判定する（kvchk_: 1..20 旧互換 / kvchk2_: 1..60 拡張版）
  */
 export function parseKvChunkMeta(raw) {
-  const m = String(raw || '').trim().match(/^kvchk_([a-f0-9]{4,16})_(\d{1,3})$/i);
+  const m = String(raw || '').trim().match(/^(kvchk2?)_([a-f0-9]{4,16})_(\d{1,3})$/i);
   if (!m) return null;
-  const total = Number(m[2]);
-  if (!Number.isInteger(total) || total < 1 || total > KV_MAX_CHUNKS) return null;
-  return { batchId: m[1], total };
+  const prefix = m[1].toLowerCase();
+  const total = Number(m[3]);
+  const maxAllowed = prefix === 'kvchk2' ? KV_MAX_CHUNKS : KV_MAX_CHUNKS_LEGACY;
+  if (!Number.isInteger(total) || total < 1 || total > maxAllowed) return null;
+  return { batchId: m[2], total, version: prefix === 'kvchk2' ? 2 : 1 };
 }
 
 /**
@@ -790,15 +812,15 @@ export function reassembleKvChunks(batchId, total, rawChunkValues = []) {
 
 /**
  * HTTPステータスおよび例外から詳細なエラー分類文言を生成する
- * （400/403/429を接続失敗に丸めず、推定原因・対処案内を明示）
+ * （CORS非許可応答ではfetch例外となりHTTP別メッセージが読めない前提でサーバ拒否の可能性を明示）
  */
 export function classifySyncHttpError(status, err) {
   if (typeof status === 'number') {
     if (status === 400 || status === 413 || status === 414) {
-      return `HTTP ${status}（サイズ超過またはURL形式エラーの疑い）`;
+      return `HTTP ${status}（パス長超過またはURL形式エラーの疑い）`;
     }
     if (status === 403) {
-      return 'HTTP 403（アクセス拒否：トラッキング防止・拡張機能またはサーバー制限を確認）';
+      return 'HTTP 403（サーバ拒否またはトラッキング防止・拡張機能による遮断）';
     }
     if (status === 429) {
       return 'HTTP 429（レート制限：しばらく時間をおいて再試行してください）';
@@ -807,7 +829,7 @@ export function classifySyncHttpError(status, err) {
   }
   const msg = String(err?.name || err?.message || '');
   if (/AbortError|timeout/i.test(msg)) return 'タイムアウト';
-  return '接続失敗（CORS拒否または通信遮断）';
+  return '接続失敗（サーバ拒否〔IIS 400 / ntlb 403等〕・CORS非許可または通信遮断の可能性）';
 }
 
 /**
@@ -842,7 +864,7 @@ export function formatPullPushStatusMessage({ pushMsg, pullPartialFailureDesc })
  */
 export function formatAllChannelsFailedMessage(reasons) {
   const detail = String(reasons || '通信エラー').trim();
-  return `同期サーバーに接続できませんでした（${detail}）。ブラウザのトラッキング防止や拡張機能が通信をブロックしている可能性があります（Firefoxではアドレスバー左の盾アイコンから当サイトの強化型トラッキング防止をOFFにしてお試しください）`;
+  return `同期サーバーに接続できませんでした（${detail}）。サーバ側拒否（IIS 400 / ntlb 403等）またはブラウザのトラッキング防止・拡張機能で通信が遮断されている可能性があります（Firefoxではアドレスバー左の盾アイコンから当サイトの強化型トラッキング防止をOFFにしてお試しください）`;
 }
 
 /**
