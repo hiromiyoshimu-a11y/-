@@ -1,6 +1,6 @@
 import fs from 'fs';
 import { hasPaperAbstract } from './nonArticleFilter.js';
-import { validateTranslationNumbers } from './summarizer.js';
+import { validateTranslationNumbers, cleanSummaryArtifacts, sanitizeTranslatedTitle } from './summarizer.js';
 import path from 'path';
 
 /**
@@ -46,8 +46,19 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json') {
     const isNew = isBrandNew || (existingPmids.size === 0) || (firstSeen === todayStr);
     if (isNew) newCount++;
 
+    const prev = existingPaperMap.get(pmidStr);
+    const ensuredAllAuthors = (paper.allAuthors && String(paper.allAuthors).trim())
+      || (prev?.allAuthors && String(prev.allAuthors).trim())
+      || (paper.authors && String(paper.authors).trim())
+      || (prev?.authors && String(prev.authors).trim())
+      || '';
+
     return {
       ...paper,
+      allAuthors: ensuredAllAuthors,
+      titleJa: paper.titleJa ? sanitizeTranslatedTitle(paper.titleJa) : paper.titleJa,
+      summaryJa: paper.summaryJa ? cleanSummaryArtifacts(paper.summaryJa) : paper.summaryJa,
+      abstractJa: paper.abstractJa ? cleanSummaryArtifacts(paper.abstractJa) : paper.abstractJa,
       isNew,
       firstSeen
     };

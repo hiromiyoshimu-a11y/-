@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml, mergePreservedCachedPapers } from '../src/pubmedFetcher.js';
+import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml, mergePreservedCachedPapers, normalizeFetchedTitle, normalizeFetchedAbstract } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, selectBestAbstractJa } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms } from '../src/paperDisplayUtils.js';
 import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, KV_MAX_URL_PAYLOAD_LEN, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, buildKvUpdateUrl, isKvUrlWithinLimit, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
@@ -2878,6 +2878,103 @@ test('Phase 64: sw.js passthrough & non-undefined Response, pull/push partial fa
   assert.equal(subgroupCount, 17, `Expected 17 subgroup sample badges, got ${subgroupCount}`);
 
   // 10. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 65: Run #162 merge regression prevention (title/abstract/allAuthors preservation, Crossref allAuthors, Phase 55/56 space & term cleanup, selectBestAbstractJa phrase protection, fallback-upgrade retention)', () => {
+  // 1. mergePreservedCachedPapers protects 42615914 abstract, 42430079 title, and Crossref allAuthors against raw re-fetch overwrite
+  const rawRefetch = [
+    {
+      pmid: '42615914',
+      doi: '10.1000/map-pfa',
+      title: 'Incremental value of electroanatomical mapping',
+      abstract: 'gov registration: NCT07014423.',
+      authors: 'Smith A',
+      allAuthors: 'Smith A'
+    },
+    {
+      pmid: '42430079',
+      doi: '10.1000/mb-vt',
+      title: 'Zhang et al.: Catheter ablation of ventricular arrhythmias',
+      abstract: 'BACKGROUND: Ventricular arrhythmias.',
+      authors: 'Zhang Y',
+      allAuthors: 'Zhang Y'
+    },
+    {
+      pmid: 'doi_10.1016_j.hroo.2026.12.015',
+      doi: '10.1016/j.hroo.2026.12.015',
+      title: 'New Crossref EP Paper on Pulsed Field Ablation',
+      abstract: '抄録準備中 (Crossref先行公開)',
+      authors: 'Tanaka T, Suzuki S'
+      // allAuthors intentionally omitted to simulate legacy fetcher input
+    }
+  ];
+  const cached = [
+    {
+      pmid: '42615914',
+      doi: '10.1000/map-pfa',
+      title: 'Incremental value of electroanatomical mapping',
+      abstract: 'ClinicalTrials.gov registration: NCT07014423.',
+      authors: 'Smith A',
+      allAuthors: 'Smith A, Doe J'
+    },
+    {
+      pmid: '42430079',
+      doi: '10.1000/mb-vt',
+      title: 'Catheter ablation of ventricular arrhythmias',
+      abstract: 'BACKGROUND: Ventricular arrhythmias.',
+      authors: 'Zhang Y',
+      allAuthors: 'Zhang Y, Li M'
+    }
+  ];
+  const { merged } = mergePreservedCachedPapers(rawRefetch, cached);
+  const m4261 = merged.find(p => p.pmid === '42615914');
+  const m4243 = merged.find(p => p.pmid === '42430079');
+  const mCrossref = merged.find(p => p.pmid === 'doi_10.1016_j.hroo.2026.12.015');
+  assert.ok(m4261.abstract.startsWith('ClinicalTrials.gov registration:'), 'Cached ClinicalTrials.gov registration prefix must not be overwritten');
+  assert.equal(m4243.title.includes('Zhang et al.'), false, 'Cached cleaned title must not be overwritten with Zhang et al.');
+  assert.equal(mCrossref.allAuthors, 'Tanaka T, Suzuki S', 'Crossref paper without allAuthors must be backfilled from authors');
+  assert.equal(normalizeFetchedTitle('Zhang et al. Catheter ablation'), 'Catheter ablation');
+  assert.equal(normalizeFetchedAbstract('gov registration: NCT07014423.'), 'ClinicalTrials.gov registration: NCT07014423.');
+
+  // 2. Crossref fetcher sets allAuthors
+  const crossrefSrc = fs.readFileSync(new URL('../src/crossrefFetcher.js', import.meta.url), 'utf8');
+  assert.ok(crossrefSrc.includes('allAuthors: allAuthorsStr'), 'crossrefFetcher must populate allAuthors');
+
+  // 3. cleanSummaryArtifacts eliminates Phase 55 defects and Phase 56 full-width/half-width spaces (reproducing 43209255 & doi_10.1016_j.hroo.2026.12.015)
+  const SPACE_RE = /(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[A-Za-z0-9(（])|(?<=[A-Za-z0-9)）]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/;
+  const dirty4320 = '心房性頻脈性不整脈および局所 AT に対する 10 件の手術と心嚢穿刺。';
+  const clean4320 = cleanSummaryArtifacts(dirty4320);
+  assert.equal(/心房性頻脈性不整脈|心房頻拍性不整脈|局所\s*AT|件の手術|心嚢穿刺/.test(clean4320), false, `Phase 55 defect remained: ${clean4320}`);
+  assert.equal(SPACE_RE.test(clean4320), false, `Space remained: ${clean4320}`);
+
+  const dirtyCrossrefAbs = 'パルスフィールド　アブレーション により 肺静脈隔離 を達成した。';
+  const cleanCrossrefAbs = cleanSummaryArtifacts(dirtyCrossrefAbs);
+  assert.equal(/\u3000/.test(cleanCrossrefAbs), false, 'Full-width space must be removed');
+  assert.equal(SPACE_RE.test(cleanCrossrefAbs), false, `Space remained in Crossref abstractJa: ${cleanCrossrefAbs}`);
+
+  // 4. selectBestAbstractJa preserves 42690164 (6.7%対16.3%) and 42663341 (25 kg/m²超) when retranslation drops protected phrases or loses numbers
+  const kept4269 = selectBestAbstractJa(
+    'Consistent results were observed (6.7% vs. 16.3%; HR 0.39; P=0.01).',
+    '一貫した結果が観察された（6.7%対16.3%、HR 0.39、P = 0.01）。',
+    '一貫した結果が観察された（6.7%、16.3%、HR 0.39、P = 0.01）。'
+  );
+  assert.ok(kept4269.includes('6.7%対16.3%'), 'selectBestAbstractJa must keep old abstractJa if 6.7%対16.3% is dropped');
+
+  const kept4266 = selectBestAbstractJa(
+    'Adults with BMI >25 kg/m2 were randomized.',
+    'BMI 25 kg/m²超の成人を無作為化した。',
+    'BMI 25 kg/m²以上の成人を無作為化した。'
+  );
+  assert.ok(kept4266.includes('25 kg/m²超'), 'selectBestAbstractJa must keep old abstractJa if 25 kg/m²超 is degraded');
+
+  // 5. Existing cached ok summary (like 42836743) is not wiped to empty on guard mismatch
+  const summarizerSrc = fs.readFileSync(new URL('../src/summarizer.js', import.meta.url), 'utf8');
+  assert.ok(summarizerSrc.includes('if (paper.summaryQuality === \'fallback\' || !passesCurrentGuard)'), 'Existing ok summary failing new guard must be routed to fallbackUpgradeCandidates while retaining summaryJa');
+  assert.ok(summarizerSrc.includes('selectBestAbstractJa('), 'summarizePapers must guard abstractJa retranslation with selectBestAbstractJa');
+
+  // 6. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

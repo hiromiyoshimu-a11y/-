@@ -55,6 +55,20 @@ function formatAuthors(authorList) {
   return authorList.length > 6 ? `${formatted.join(', ')}, et al.` : formatted.join(', ');
 }
 
+function formatAllAuthors(authorList) {
+  if (!Array.isArray(authorList) || authorList.length === 0) return '';
+  return authorList.map(a => {
+    const family = a.family || '';
+    const given = a.given || '';
+    const initials = given
+      .split(/[\s-]+/)
+      .filter(Boolean)
+      .map(s => s[0].toUpperCase())
+      .join('');
+    return `${family} ${initials}`.trim();
+  }).filter(Boolean).join(', ');
+}
+
 function normalizeTitleKey(title) {
   return String(title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -129,6 +143,7 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
 
       const abstractText = stripJatsXml(item.abstract);
       const authorsStr = formatAuthors(item.author);
+      const allAuthorsStr = formatAllAuthors(item.author) || authorsStr;
       const volume = item.volume || '';
       const issue = item.issue || '';
       const page = item.page || '';
@@ -181,6 +196,7 @@ export async function fetchCrossrefPreprints(pubmedPapers, helpersOrClassifyFn) 
         journalAbbr: j.journalAbbr,
         volumeIssuePage,
         authors: authorsStr,
+        allAuthors: allAuthorsStr,
         citation,
         doi,
         url: buildDoiUrl(doi),

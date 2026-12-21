@@ -1183,13 +1183,107 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
  * PubMed/Crossref取得時に一時的なesearch脱落や365日窓スライドで欠落した既存の有効論文を
  * キャッシュから保持・補完する（非論文フィルタに該当するものは除外）
  */
+/**
+ * 取得タイトルに混入した著者引用（例: "Zhang et al."）等の汚染を除去する
+ */
+export function normalizeFetchedTitle(title) {
+  let s = String(title || '').replace(/\s+/g, ' ').trim();
+  if (!s) return s;
+  // 先頭・末尾の "Author et al." 引用汚染や余分な区切りを除去
+  s = s.replace(/^[A-Z][A-Za-z'-]+\s+et\s+al\.?\s*[:：\-–—]?\s*/i, '');
+  s = s.replace(/\s*[:：\-–—(（]?\s*[A-Z][A-Za-z'-]+\s+et\s+al\.?\s*[)）]?\s*$/i, '');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * 取得抄録の軽微な欠損（"gov registration:" 等）を正規化する
+ */
+export function normalizeFetchedAbstract(abstract) {
+  const s = String(abstract || '').trim();
+  if (!s) return s;
+  return s.replace(/^gov\s+registration:/i, 'ClinicalTrials.gov registration:');
+}
+
+/**
+ * PubMed/Crossref取得時に一時的なesearch脱落や365日窓スライドで欠落した既存の有効論文を
+ * キャッシュから保持・補完するとともに、再取得された既存論文についても修正済みフィールド
+ * （title、abstract、allAuthors、分類・症例数、日本語訳）を生の再取得値で退行させない。
+ */
 export function mergePreservedCachedPapers(fetchedPapers = [], cachedPapers = []) {
-  const fetchedPmids = new Set(fetchedPapers.map(p => String(p?.pmid || '')));
-  const fetchedDois = new Set(
-    fetchedPapers
-      .map(p => normalizeDoi(p?.doi).toLowerCase())
-      .filter(Boolean)
-  );
+  const cachedByPmid = new Map();
+  const cachedByDoi = new Map();
+  for (const c of cachedPapers || []) {
+    if (!c || !c.pmid) continue;
+    cachedByPmid.set(String(c.pmid), c);
+    const normDoi = normalizeDoi(c.doi).toLowerCase();
+    if (normDoi) cachedByDoi.set(normDoi, c);
+  }
+
+  const fetchedPmids = new Set();
+  const fetchedDois = new Set();
+
+  const normalizedFetched = (fetchedPapers || []).map((raw) => {
+    if (!raw) return raw;
+    const pmidStr = String(raw.pmid || '');
+    const normDoi = normalizeDoi(raw.doi).toLowerCase();
+    fetchedPmids.add(pmidStr);
+    if (normDoi) fetchedDois.add(normDoi);
+
+    const cached = cachedByPmid.get(pmidStr) || (normDoi ? cachedByDoi.get(normDoi) : null);
+    const cleanTitle = normalizeFetchedTitle(raw.title);
+    const cleanAbstract = normalizeFetchedAbstract(raw.abstract);
+    const mergedAllAuthors = (raw.allAuthors && String(raw.allAuthors).trim())
+      || (cached?.allAuthors && String(cached.allAuthors).trim())
+      || (raw.authors && String(raw.authors).trim())
+      || (cached?.authors && String(cached.authors).trim())
+      || '';
+
+    if (!cached) {
+      return {
+        ...raw,
+        title: cleanTitle,
+        abstract: cleanAbstract,
+        allAuthors: mergedAllAuthors
+      };
+    }
+
+    // 既存キャッシュの修正済みタイトルを優先（生の再取得値に "et al." 等の汚染が戻らないよう保護）
+    const cachedTitle = normalizeFetchedTitle(cached.title);
+    const finalTitle = cachedTitle || cleanTitle;
+
+    // 既存キャッシュが「抄録準備中」で今回本物の抄録が来た場合のみ新抄録を採用。それ以外は既存修正済み抄録を保護
+    const cachedIsPlaceholder = !cached.abstract || /抄録準備中/.test(cached.abstract);
+    const freshHasRealAbs = Boolean(cleanAbstract && !/抄録準備中/.test(cleanAbstract) && cleanAbstract.length >= 80);
+    const finalAbstract = (cachedIsPlaceholder && freshHasRealAbs)
+      ? cleanAbstract
+      : (normalizeFetchedAbstract(cached.abstract) || cleanAbstract);
+    const abstractChangedToReal = cachedIsPlaceholder && freshHasRealAbs;
+
+    return {
+      ...raw,
+      title: finalTitle,
+      abstract: finalAbstract,
+      allAuthors: mergedAllAuthors,
+      // 抄録が新規到着していない既存論文は検証済みの研究デザイン・症例数を保持
+      ...(abstractChangedToReal ? {} : {
+        designRank: cached.designRank ?? raw.designRank,
+        studyTypeLabel: cached.studyTypeLabel || raw.studyTypeLabel,
+        designBasis: cached.designBasis || raw.designBasis,
+        sampleSize: cached.sampleSize ?? raw.sampleSize,
+        sampleUnit: cached.sampleUnit || raw.sampleUnit,
+        sampleSizeConfidence: cached.sampleSizeConfidence || raw.sampleSizeConfidence,
+        sampleSizeBasis: cached.sampleSizeBasis || raw.sampleSizeBasis,
+        isBasicStudy: cached.isBasicStudy ?? raw.isBasicStudy
+      }),
+      // 日本語訳・ステータスも引き継ぐ（summarizer側でキャッシュ照合に利用）
+      titleJa: cached.titleJa || raw.titleJa,
+      summaryJa: cached.summaryJa || raw.summaryJa,
+      abstractJa: cached.abstractJa || raw.abstractJa,
+      summaryStatus: cached.summaryStatus || raw.summaryStatus,
+      summaryQuality: cached.summaryQuality || raw.summaryQuality
+    };
+  });
+
   const preserved = [];
   for (const cached of cachedPapers || []) {
     if (!cached || !cached.pmid) continue;
@@ -1197,10 +1291,16 @@ export function mergePreservedCachedPapers(fetchedPapers = [], cachedPapers = []
     const normDoi = normalizeDoi(cached.doi).toLowerCase();
     if (fetchedPmids.has(pmidStr) || (normDoi && fetchedDois.has(normDoi))) continue;
     if (isNonArticleRecord(cached)) continue;
-    preserved.push({ ...cached, isNew: false });
+    preserved.push({
+      ...cached,
+      title: normalizeFetchedTitle(cached.title),
+      abstract: normalizeFetchedAbstract(cached.abstract),
+      allAuthors: (cached.allAuthors && String(cached.allAuthors).trim()) || cached.authors || '',
+      isNew: false
+    });
   }
   return {
-    merged: [...fetchedPapers, ...preserved],
+    merged: [...normalizedFetched, ...preserved],
     preservedCount: preserved.length,
     preservedPmids: preserved.map(p => String(p.pmid))
   };

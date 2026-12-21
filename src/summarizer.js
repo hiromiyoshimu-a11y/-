@@ -879,7 +879,21 @@ export function cleanSummaryArtifacts(text) {
        .replace(/クリスタ大静脈ライン/g, 'Crista Caval Line')
        .replace(/心臓内心エコー(?:検査)?|心腔内心エコー(?:検査)?|心内心エコー(?:検査)?/g, '心腔内超音波')
        .replace(/僧帽弁周囲輪状心房粗動/g, '僧帽弁輪周囲性心房粗動')
+       .replace(/心房性頻脈性不整脈|心房頻拍性不整脈/g, '心房性頻拍性不整脈')
+       .replace(/心房内リエントリー性頻脈/g, '心房内リエントリー性頻拍')
+       .replace(/タキ不整脈|タキアリズム/g, '頻拍性不整脈')
+       .replace(/心房性頻脈/g, '心房性頻拍')
+       .replace(/両房性頻脈/g, '両房性頻拍')
+       .replace(/大再入性頻脈/g, 'マクロリエントリー性頻拍')
+       .replace(/冠状情報/g, '冠静脈洞')
+       .replace(/局所\s*AT/g, '限局性心房頻拍')
+       .replace(/頻すう/g, '頻拍')
+       .replace(/心房静脈モデル/g, '両心房モデル')
+       .replace(/大静脈三尖峡/g, '下大静脈三尖弁輪間峡部')
+       .replace(/調律帯|中程度バンド/g, '調節帯')
+       .replace(/件の手術/g, '件の手技')
        .replace(/心房頻脈/g, '心房頻拍')
+       .replace(/心房頻拍性不整脈/g, '心房性頻拍性不整脈')
        .replace(/局所性心房頻拍/g, '限局性心房頻拍')
        .replace(/可決的心筋/g, '生存心筋')
        .replace(/可決的/g, '生存可能な')
@@ -934,6 +948,9 @@ export function cleanSummaryArtifacts(text) {
        .replace(/戻りる(?=[。、.,\s\n]|$)/g, '戻る')
        .replace(/決まりる(?=[。、.,\s\n]|$)/g, '決まる')
        .replace(/([ぁ-んァ-ヶ一-龥])りる(?=[。、.,\s\n]|$)/g, '$1る');
+  // 全角スペースを半角へ正規化したうえで、日本語と句読点・括弧・英数字・日本語間の不要スペースを最終除去（Phase 55/56）
+  s = s.replace(/\u3000/g, ' ');
+  s = s.replace(/(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[A-Za-z0-9(（%％\[])|(?<=[A-Za-z0-9)）%％\]]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=\d) +(?=\[)|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/g, '');
   s = s.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   return ensureSummaryEndingPeriod(s);
 }
@@ -1363,6 +1380,35 @@ export function shouldInvalidateAbstractJa(cachedPaper, currentAbstract) {
 /**
  * 論文リストに対してタイトル翻訳・要約・抄録全訳を一括適用 (キャッシュで爆速化)
  */
+/**
+ * abstractJa再翻訳結果が既存訳より劣化していないか検証し、
+ * 数値欠落の悪化や比較・閾値フレーズ（例: 6.7%対16.3%, 25 kg/m²超）の欠落がある場合は既存訳を保持する。
+ */
+export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstractJa) {
+  const cleanedOld = cleanSummaryArtifacts(oldAbstractJa || '');
+  const cleanedNew = cleanSummaryArtifacts(newAbstractJa || '');
+  if (!cleanedOld || /抄録なし|抄録準備中/.test(cleanedOld)) return cleanedNew;
+  if (!cleanedNew) return cleanedOld;
+
+  const oldCheck = validateTranslationNumbers(englishAbstract, cleanedOld);
+  const newCheck = validateTranslationNumbers(englishAbstract, cleanedNew);
+  if (newCheck.missing.length > oldCheck.missing.length) {
+    return cleanedOld;
+  }
+
+  // 旧訳に含まれる比較表記（X%対Y%）や閾値単位表記（N kg/m²超）が新訳で欠落した場合は旧訳を保持
+  const protectedPhrases = [
+    ...(cleanedOld.match(/\d+(?:\.\d+)?%対\d+(?:\.\d+)?%/g) || []),
+    ...(cleanedOld.match(/\d+(?:\.\d+)?\s*kg\/m²超/g) || [])
+  ];
+  for (const phrase of protectedPhrases) {
+    if (!cleanedNew.includes(phrase)) {
+      return cleanedOld;
+    }
+  }
+  return cleanedNew;
+}
+
 export async function summarizePapers(papers, existingJsonPath = 'public/papers.json') {
   console.log(`[Summarizer] ${papers.length}件の論文の日本語タイトル翻訳・4行要約・抄録全訳を開始します...`);
 
@@ -1398,16 +1444,17 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     const prevRetry = cached?.summaryRetryCount || 0;
     const needRetranslateAbs = hasPaperAbstract(paper) && shouldInvalidateAbstractJa(cached, paper.abstract);
 
-    // キャッシュに完全な要約がある場合は再利用（ただし英語抄録が変更またはabstractJa欠陥ならabstractJaのみ再翻訳）
+    // キャッシュに既存の要約がある場合（テンプレダミー以外）は再利用し、ガード未達でも既存summaryJaを消さずにアップグレード候補へ回す
     if (cached && cached.titleJa && cached.summaryJa && cached.abstractJa) {
       const cleanedCached = cleanSummaryArtifacts(cached.summaryJa);
-      const isDummySummary = !isSummaryComplete(cleanedCached, paper.abstract) || (
+      const isTemplateDummy = (
         cleanedCached.includes('PubMed抄録未掲載') ||
         cleanedCached.includes('詳細数値はPubMed原文を参照') ||
         cleanedCached.includes('検証結果は原文を参照') ||
         cleanedCached.includes('関連プロトコル')
       );
-      if (!isDummySummary) {
+      if (!isTemplateDummy && cleanedCached.trim().length > 0) {
+        const passesCurrentGuard = isSummaryComplete(cleanedCached, paper.abstract);
         paper.titleJa = isTitleComplete(cached.titleJa)
           ? sanitizeTranslatedTitle(cached.titleJa)
           : sanitizeTranslatedTitle(await translateTitle(paper.title));
@@ -1415,13 +1462,14 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
         paper.summaryStatus = 'ok';
         paper.summaryQuality = cached.summaryQuality || 'primary';
         if (needRetranslateAbs) {
-          paper.abstractJa = cleanSummaryArtifacts(await translateAbstractFull(paper.abstract));
+          const freshAbs = await translateAbstractFull(paper.abstract);
+          paper.abstractJa = selectBestAbstractJa(paper.abstract, cached.abstractJa, freshAbs);
           retranslatedAbstractCount++;
         } else {
           paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa);
         }
-        // フォールバック品質フラグ付き要約は優先アップグレード対象として記録
-        if (paper.summaryQuality === 'fallback') {
+        // フォールバック品質または現行ガード未達の既存要約は、既存summaryJaを保持したままアップグレード対象へ
+        if (paper.summaryQuality === 'fallback' || !passesCurrentGuard) {
           fallbackUpgradeCandidates.push(paper);
         }
         continue;
@@ -1443,7 +1491,8 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     }
 
     if (needRetranslateAbs) {
-      paper.abstractJa = cleanSummaryArtifacts(await translateAbstractFull(paper.abstract));
+      const freshAbs = await translateAbstractFull(paper.abstract);
+      paper.abstractJa = selectBestAbstractJa(paper.abstract, cached?.abstractJa, freshAbs);
       retranslatedAbstractCount++;
     } else {
       paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa);
@@ -1511,6 +1560,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
 
     processedCount++;
     const prevFallbackSummary = isFallbackUpgrade ? paper.summaryJa : '';
+    const prevFallbackQuality = isFallbackUpgrade ? (paper.summaryQuality || 'fallback') : 'fallback';
     tierStats[tier] = (tierStats[tier] || 0) + 1;
     console.log(`[Summarizer] (${processedCount}/${batchQueue.length}) [${tier}] 🤖 要約生成: PMID ${paper.pmid} (${paper.pubDate}) - ${paper.title.slice(0, 40)}...`);
 
@@ -1523,7 +1573,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       if (isFallbackUpgrade && prevFallbackSummary) {
         paper.summaryJa = prevFallbackSummary;
         paper.summaryStatus = 'ok';
-        paper.summaryQuality = 'fallback';
+        paper.summaryQuality = prevFallbackQuality;
       } else {
         paper.summaryJa = '';
         paper.summaryStatus = 'pending';
@@ -1539,10 +1589,10 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     const guardFailReason = getSummaryGuardFailureReason(cleanedSummary, paper.abstract);
     if (!guardFailReason) {
       if (isFallbackUpgrade && lastSummarizeHadApiError) {
-        // 429フォールバック時は既存のfallback要約を維持し、primary成功時のみ昇格する
+        // 429フォールバック時は既存の要約を維持し、primary成功時のみ昇格する
         paper.summaryJa = prevFallbackSummary || cleanedSummary;
         paper.summaryStatus = 'ok';
-        paper.summaryQuality = 'fallback';
+        paper.summaryQuality = prevFallbackQuality;
       } else {
         paper.summaryJa = cleanedSummary;
         paper.summaryStatus = 'ok';
@@ -1559,7 +1609,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       if (isFallbackUpgrade && prevFallbackSummary) {
         paper.summaryJa = prevFallbackSummary;
         paper.summaryStatus = 'ok';
-        paper.summaryQuality = 'fallback';
+        paper.summaryQuality = prevFallbackQuality;
       } else {
         paper.summaryJa = '';
         paper.summaryStatus = 'pending';
@@ -1567,12 +1617,12 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       }
       console.warn(`[Summarizer] ⚠️ 429/503劣化フォールバックにより保留（retry未消費・次回再試行）: PMID ${paper.pmid} (${guardFailReason})`);
     } else if (isFallbackUpgrade && prevFallbackSummary) {
-      // アップグレード試行でガード不合格でも既存fallback要約は維持
+      // アップグレード試行でガード不合格でも既存要約は維持
       guardFailCount++;
       paper.summaryJa = prevFallbackSummary;
       paper.summaryStatus = 'ok';
-      paper.summaryQuality = 'fallback';
-      console.warn(`[Summarizer] ⚠️ fallbackアップグレード不合格（既存fallback維持）: PMID ${paper.pmid} (${guardFailReason})`);
+      paper.summaryQuality = prevFallbackQuality;
+      console.warn(`[Summarizer] ⚠️ fallbackアップグレード不合格（既存要約維持）: PMID ${paper.pmid} (${guardFailReason})`);
     } else {
       guardFailCount++;
       paper.summaryRetryCount = (paper.summaryRetryCount || 0) + 1;
