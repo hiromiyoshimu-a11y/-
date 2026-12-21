@@ -84,6 +84,43 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Cache Gradle packages and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            gradle-android-${{ runner.os }}-
+
+      - name: Configure Gradle Google Maven Central mirror (429 mitigation)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat <<'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          allprojects {
+            buildscript {
+              repositories {
+                maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                google()
+              }
+            }
+            repositories {
+              maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+              google()
+            }
+          }
+          settingsEvaluated { settings ->
+            settings.pluginManagement {
+              repositories {
+                maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                google()
+                gradlePluginPortal()
+              }
+            }
+          }
+          EOF
+
       - name: Install dependencies & Capacitor Android
         run: |
           npm install
@@ -118,13 +155,13 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          for attempt in 1 2 3; do
-            echo "[APK Build] Attempt ${attempt}/3..."
+          for attempt in 1 2 3 4 5; do
+            echo "[APK Build] Attempt ${attempt}/5..."
             if ./gradlew assembleDebug --no-daemon; then
               exit 0
             fi
-            if [ "$attempt" -lt 3 ]; then
-              WAIT_SEC=$((attempt * 30))
+            if [ "$attempt" -lt 5 ]; then
+              WAIT_SEC=$((attempt * 45))
               echo "[APK Build] Gradle failed (e.g. Maven 429). Retrying in ${WAIT_SEC}s..."
               sleep "$WAIT_SEC"
             fi

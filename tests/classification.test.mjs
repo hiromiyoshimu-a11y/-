@@ -2108,7 +2108,7 @@ test('Phase 50: decoupled Pages deploy, network-first initial load & modal refre
   assert.ok(yml.includes('deploy-pages:'), 'deploy-pages must be a separate job');
   assert.ok(yml.includes('build-android:'), 'build-android must be a separate job');
   assert.equal(/needs:\s*build-android/.test(yml), false, 'deploy-pages must NOT depend on build-android');
-  assert.ok(yml.includes('for attempt in 1 2 3;'), 'APK build must retry on Maven 429');
+  assert.ok(/for attempt in 1 2 3(?:\s+4(?:\s+5)?)?;/.test(yml), 'APK build must retry on Maven 429');
 
   // 2. Network-first loadPaperData & open modal re-render on applyPaperData
   const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
@@ -3205,6 +3205,50 @@ test('Phase 68: future-only editorial exclusion, ntfy multi-host failover, weekl
   assert.equal(apkYml.includes('actions/setup-java@v4'), false);
 
   // 7. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 69: zero 新着(7日以内) variants, hasCommentIn+abstract original preservation, APK Gradle cache & Google Maven mirror (fail-closed preserved)', () => {
+  // 1. No 新着7日以内 or 新着(7日以内) / 新着（7日以内） anywhere in index.html or src/webApp.js
+  const htmlSrc = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+  const legacyNew7dRe = /新着\s*[（(]?\s*7日以内\s*[）)]?/;
+  assert.equal(legacyNew7dRe.test(htmlSrc), false, 'index.html must not contain 新着(7日以内) or 新着7日以内');
+  assert.equal(legacyNew7dRe.test(webAppSrc), false, 'src/webApp.js must not contain 新着(7日以内) or 新着7日以内');
+  assert.ok(htmlSrc.includes('✨ 発行7日以内'));
+  assert.ok(webAppSrc.includes('✨ 発行7日以内:'));
+
+  // 2. hasCommentIn + real abstract original article is preserved; hasCommentIn without abstract and hasCommentOn are excluded
+  const realAbs = 'BACKGROUND: We evaluated pulsed field ablation in 250 consecutive patients with persistent atrial fibrillation across 5 centers. RESULTS: Freedom from arrhythmia at 12 months was 78.4%.';
+  assert.equal(
+    isEditorialForFutureExclusion({ title: 'Long-term outcomes of pulsed field ablation in AF', abstract: realAbs, publicationTypes: ['Journal Article'], hasCommentIn: true, hasCommentOn: false }),
+    false,
+    'Original article with real abstract and hasCommentIn must NOT be excluded'
+  );
+  assert.equal(
+    isEditorialForFutureExclusion({ title: 'Short editorial note', abstract: '', publicationTypes: ['Journal Article'], hasCommentIn: true, hasCommentOn: false }),
+    true,
+    'hasCommentIn without real abstract must be excluded'
+  );
+  assert.equal(
+    isEditorialForFutureExclusion({ title: 'Response regarding PFA study', abstract: realAbs, publicationTypes: ['Journal Article'], hasCommentIn: false, hasCommentOn: true }),
+    true,
+    'hasCommentOn (comment on another article) must always be excluded'
+  );
+  const fetcherSrc = fs.readFileSync(new URL('../src/pubmedFetcher.js', import.meta.url), 'utf8');
+  assert.ok(fetcherSrc.includes('abstract: abstractText'), 'pubmedFetcher must pass real extracted abstractText to getEditorialExclusionReason');
+
+  // 3. APK workflow has Gradle cache + Google Maven Central mirror + 5-attempt backoff, while preserving fail-closed npm test gate
+  const apkYml = fs.readFileSync(new URL('../.github/workflows/build_android_apk.yml', import.meta.url), 'utf8');
+  const androidBlock = apkYml.slice(apkYml.indexOf('build-android:'));
+  assert.ok(androidBlock.includes('actions/cache@v4'));
+  assert.ok(androidBlock.includes('maven-central.storage-download.googleapis.com/maven2/'));
+  assert.ok(androidBlock.includes('for attempt in 1 2 3 4 5'));
+  assert.ok(androidBlock.includes('run: npm test'));
+  assert.equal(/continue-on-error:\s*true/.test(androidBlock), false);
+
+  // 4. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });

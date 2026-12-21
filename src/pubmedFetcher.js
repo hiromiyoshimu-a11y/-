@@ -929,9 +929,15 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
       const hasCommentIn = ccArr.some(cc => String(cc?.RefType || '').toLowerCase() === 'commentin');
       const hasCommentOn = ccArr.some(cc => String(cc?.RefType || '').toLowerCase() === 'commenton');
 
+      // 抄録 (Abstract) - 論説除外判定（hasCommentIn＋抄録あり原著の保持）でも実抄録を使うため先に抽出
+      let abstractText = inlineEntry?.rawAbstract || '';
+      if (!abstractText && article.Abstract?.AbstractText) {
+        abstractText = formatAbstractStructured(article.Abstract.AbstractText);
+      }
+
       const editorialReason = getEditorialExclusionReason({
         title,
-        abstract: '',
+        abstract: abstractText,
         publicationTypes: pubTypeNames,
         hasCommentIn,
         hasCommentOn
@@ -1015,11 +1021,7 @@ export async function fetchCatheterAblationPapers(daysPast = 365, maxResults = 1
         doi = normalizeDoi(cleanTextContent(doiObj));
       }
 
-      // 抄録 (Abstract) - 生XMLインライン順優先（<i>P</i> = 0.01 等を完全保持）
-      let abstractText = inlineEntry?.rawAbstract || '';
-      if (!abstractText && article.Abstract?.AbstractText) {
-        abstractText = formatAbstractStructured(article.Abstract.AbstractText);
-      }
+      // 抄録 (abstractText) は論説除外判定前に抽出済み
 
       // 出典フォーマット (Vancouver)
       const citation = buildVancouverCitation({

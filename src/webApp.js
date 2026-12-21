@@ -1123,7 +1123,7 @@ function applyPaperData(data, skipPopup = false) {
 
   const newBadgeEl = document.getElementById('newCountBadge');
   if (newCount > 0) {
-    newBadgeEl.textContent = `✨ 新着(7日以内): ${newCount}件`;
+    newBadgeEl.textContent = `✨ 発行7日以内: ${newCount}件`;
     newBadgeEl.style.display = 'inline-block';
   } else {
     newBadgeEl.style.display = 'none';
@@ -2675,11 +2675,11 @@ function renderActiveFilterBar(searchText, periodVal, filteredCount, groupCount)
     chips.push({ key: 'search', label: `🔍 「${searchText}」: ${filteredCount}件` });
   }
   if (currentFilterTab !== 'all') {
-    const tabLabels = { new: '✨ 新着(7日以内)', rct: '🟢 RCT', meta: '📊 メタ解析', prospective: '🔵 前向き', case: '🔴 症例', bookmarks: '❤️ ブックマーク', read: '☑ 既読', show_all: '📋 全件' };
+    const tabLabels = { new: '✨ 発行7日以内', rct: '🟢 RCT', meta: '📊 メタ解析', prospective: '🔵 前向き', case: '🔴 症例', bookmarks: '❤️ ブックマーク', read: '☑ 既読', show_all: '📋 全件' };
     chips.push({ key: 'tab', label: tabLabels[currentFilterTab] || currentFilterTab });
   }
   if (newOnlyFilter) {
-    chips.push({ key: 'new7d', label: '✨ 新着(7日以内)' });
+    chips.push({ key: 'new7d', label: '✨ 発行7日以内' });
   }
   if (periodVal && periodVal !== '1y') {
     const pLabels = { '1m': '過去1ヶ月', '2m': '過去2ヶ月', '3m': '過去3ヶ月', '4m': '過去4ヶ月', '5m': '過去5ヶ月', '6m': '過去6ヶ月' };
