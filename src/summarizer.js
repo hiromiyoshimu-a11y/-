@@ -4,6 +4,14 @@ import dotenv from 'dotenv';
 import { fetchFreeArticleFullText, summarizeFromFullText } from './freeArticleFetcher.js';
 import { jhrsPromptInstructions, normalizeJhrsTerms } from './jhrsTermsHelper.js';
 import { hasPaperAbstract } from './nonArticleFilter.js';
+import {
+  PRIMARY_GEMINI_MODELS,
+  LITE_GEMINI_MODELS,
+  ALL_GEMINI_MODELS,
+  GeminiBudgetManager,
+  estimatePromptTokens,
+  computeEffectiveBatchCap
+} from './geminiModelPool.js';
 dotenv.config();
 
 let genAI = null;
@@ -217,7 +225,120 @@ export function removeDesuMasuStrict(text) {
   return normalizeJhrsTerms(s);
 }
 
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const GEMINI_MODELS = ALL_GEMINI_MODELS.map(m => m.id);
+let sharedBudgetManager = new GeminiBudgetManager({ persist: true });
+let lastSummarizeMeta = { modelId: '', tier: '' };
+
+export function getLastSummarizeMeta() {
+  return { ...lastSummarizeMeta };
+}
+
+export function getSharedBudgetManager() {
+  return sharedBudgetManager;
+}
+
+/**
+ * 起動時に Gemini API の /v1beta/models を参照し、候補モデルIDの有効性を確認する。
+ * 404等の無効IDは即座にプールから除外してログ出力する。
+ */
+export async function verifyGeminiModelPoolIds(budgetManager = sharedBudgetManager) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return { checked: false, validIds: [], invalidIds: [] };
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (!res.ok) {
+      console.warn(`[ModelPool] モデル一覧取得スキップ (HTTP ${res.status}) — 実行時404検出へフォールバック`);
+      return { checked: false, validIds: [], invalidIds: [] };
+    }
+    const json = await res.json();
+    const available = new Set((json.models || []).map(m => String(m.name || '').replace(/^models\//, '')));
+    const validIds = [];
+    const invalidIds = [];
+    for (const spec of ALL_GEMINI_MODELS) {
+      if (available.has(spec.id)) {
+        validIds.push(spec.id);
+      } else {
+        invalidIds.push(spec.id);
+        budgetManager.markInvalidModel(spec.id, 'model-not-in-api-list');
+        console.warn(`[ModelPool] ❌ 無効モデルIDをプールから除外: ${spec.id}`);
+      }
+    }
+    console.log(`[ModelPool] 有効モデル確認完了: valid=[${validIds.join(', ')}], invalid=[${invalidIds.join(', ')}]`);
+    return { checked: true, validIds, invalidIds };
+  } catch (err) {
+    console.warn(`[ModelPool] モデル一覧確認失敗 (${err.message}) — 実行時404検出へフォールバック`);
+    return { checked: false, validIds: [], invalidIds: [] };
+  }
+}
+
+/**
+ * モデルプール＋日次予算＋RPM/TPMペーシング経由でテキスト生成を実行する共通ヘルパー
+ */
+export async function generateWithModelPool({
+  prompt,
+  allowPrimary = true,
+  allowLite = true,
+  budgetManager = sharedBudgetManager,
+  generateFn = null
+}) {
+  const estTokens = estimatePromptTokens(prompt);
+  const triedIds = [];
+
+  while (true) {
+    const spec = budgetManager.pickNextAvailableModel({ allowPrimary, allowLite, excludeIds: triedIds });
+    if (!spec) {
+      return { ok: false, text: '', modelId: '', tier: '', hadApiError: true };
+    }
+    triedIds.push(spec.id);
+
+    const delayMs = budgetManager.computePacingDelayMs(spec.id, estTokens);
+    if (delayMs > 0) {
+      await new Promise(r => setTimeout(r, delayMs));
+    }
+
+    let transientRetried = false;
+    while (true) {
+      budgetManager.recordAttempt(spec.id, estTokens);
+      try {
+        let text = '';
+        if (typeof generateFn === 'function') {
+          text = String(await generateFn(spec.id, prompt) || '').trim();
+        } else if (genAI) {
+          const model = genAI.getGenerativeModel({ model: spec.id });
+          const result = await model.generateContent(prompt);
+          text = result.response.text().trim();
+        } else {
+          return { ok: false, text: '', modelId: '', tier: '', hadApiError: true };
+        }
+        if (text) {
+          budgetManager.recordSuccess(spec.id, estTokens);
+          return { ok: true, text, modelId: spec.id, tier: spec.tier, hadApiError: spec.tier === 'lite' && allowPrimary };
+        }
+        break;
+      } catch (err) {
+        const msg = String(err?.message || '');
+        if (/404|not\s+found|is\s+not\s+found/i.test(msg)) {
+          console.warn(`[ModelPool] ❌ モデルID無効(404): ${spec.id} — プールから除外 (${msg})`);
+          budgetManager.markInvalidModel(spec.id, '404-not-found');
+          break;
+        }
+        if (/429|quota|rate\s*limit|resource\s*exhausted/i.test(msg)) {
+          console.warn(`[ModelPool] ⚠️ 429/クォータ枯渇: ${spec.id} — 本日枯渇マーク＆即時次モデルへ切替`);
+          budgetManager.markExhausted(spec.id, '429-quota-exhausted');
+          break;
+        }
+        if (/503|unavailable|overloaded|timeout/i.test(msg) && !transientRetried) {
+          transientRetried = true;
+          console.warn(`[ModelPool] ⏳ 一過性503/タイムアウト (${spec.id}): 4秒後に1回のみ再試行`);
+          await new Promise(r => setTimeout(r, 4000));
+          continue;
+        }
+        console.warn(`[ModelPool] ⚠️ モデル失敗 (${spec.id}): ${msg}`);
+        break;
+      }
+    }
+  }
+}
 
 /**
  * 論文タイトルの日本語訳を生成 (です・ます完全排除)
@@ -324,8 +445,9 @@ export function didLastSummarizeHaveApiError() {
   return lastSummarizeHadApiError;
 }
 
-export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sampleSize = 0, lastFailReason = '') {
+export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sampleSize = 0, lastFailReason = '', options = {}) {
   lastSummarizeHadApiError = false;
+  lastSummarizeMeta = { modelId: '', tier: '' };
   const nText = sampleSize > 0 ? `N = ${sampleSize.toLocaleString()}例` : '症例数: 不明';
 
   if (!abstract || abstract.includes('抄録なし') || abstract.includes('抄録準備中') || abstract.includes('Abstract not available')) {
@@ -336,12 +458,9 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
     ? `\n- 【前回却下理由の修正指示】前回生成は「${lastFailReason}」で品質チェック不合格となった。今回はこの欠陥を必ず解消し、原文抄録に明記された数値のみを正確に記載すること。`
     : '';
 
-  // 1. Gemini APIによる「です・ます」完全禁止プロンプト
-  if (genAI) {
-    for (const modelName of GEMINI_MODELS) {
-      try {
-        const model = genAI.getGenerativeModel({ model: modelName });
-        const prompt = `あなたは循環器内科・不整脈の専門医です。
+  // 1. Gemini APIモデルプール（primaryプール→liteプール）による「です・ます」完全禁止プロンプト
+  if (genAI || typeof options.generateFn === 'function') {
+    const prompt = `あなたは循環器内科・不整脈の専門医です。
 以下の英語抄録（Abstract）を熟読し、超多忙な臨床医がパッと見で10秒で内容を理解できるよう、**全体の長さを合計10行以内（およそ250〜350文字程度）にまとめたコンパクトで簡潔な日本語臨床要約（4項目）**を作成してください。
 
 【文字数・長さの厳格ルール】
@@ -362,32 +481,32 @@ export async function summarizeAbstract(title, abstract, studyTypeLabel = '', sa
 【タイトル】: ${title}
 【抄録】: ${abstract}`;
 
-      const result = await model.generateContent(prompt);
-      let text = result.response.text().trim();
-      if (text && /[\u3040-\u30ff\u4e00-\u9faf]/.test(text)) {
-        text = text.split('\n').map(line => {
-          const colonIdx = line.indexOf('】');
-          if (colonIdx !== -1) {
-            const prefix = line.slice(0, colonIdx + 1);
-            const content = line.slice(colonIdx + 1);
-            return prefix + removeDesuMasuStrict(content);
-          }
-          return removeDesuMasuStrict(line);
-        }).join('\n');
-        return cleanSummaryArtifacts(text);
-      }
-      } catch (err) {
-        const msg = String(err?.message || '');
-        console.warn(`[Summarizer] Gemini API要約失敗 (${modelName}):`, msg);
-        if (/429|503|quota|rate|resource exhausted/i.test(msg)) {
-          lastSummarizeHadApiError = true;
-          await new Promise(r => setTimeout(r, 8000));
+    const genRes = await generateWithModelPool({
+      prompt,
+      allowPrimary: options.allowPrimary !== false,
+      allowLite: options.allowLite !== false,
+      budgetManager: options.budgetManager || sharedBudgetManager,
+      generateFn: options.generateFn || null
+    });
+
+    if (genRes.ok && /[\u3040-\u30ff\u4e00-\u9faf]/.test(genRes.text)) {
+      lastSummarizeHadApiError = genRes.hadApiError;
+      lastSummarizeMeta = { modelId: genRes.modelId, tier: genRes.tier };
+      const text = genRes.text.split('\n').map(line => {
+        const colonIdx = line.indexOf('】');
+        if (colonIdx !== -1) {
+          const prefix = line.slice(0, colonIdx + 1);
+          const content = line.slice(colonIdx + 1);
+          return prefix + removeDesuMasuStrict(content);
         }
-      }
+        return removeDesuMasuStrict(line);
+      }).join('\n');
+      return cleanSummaryArtifacts(text);
     }
+    lastSummarizeHadApiError = true;
   }
 
-  // Gemini APIが利用不可・429/503失敗時は低品質なGoogle翻訳フォールバックを返さず空文字を返す（次回再試行）
+  // Gemini APIが利用不可・全プール枯渇時は低品質なGoogle翻訳フォールバックを返さず空文字を返す（次回再試行）
   return '';
 }
 
@@ -1397,9 +1516,82 @@ export function cleanSummaryIdempotently(summaryJa, englishAbstract = '') {
 }
 
 /**
+ * 日本語テキスト中のカンマ区切り・空白区切り大数値および「万・億」換算表記を
+ * 連続数字へ正規化した比較用テキストを返す（例: 74万5,041 → 745041, 2 166 795 → 2166795）。
+ */
+export function normalizeJapaneseNumbersForComparison(text) {
+  let s = String(text || '')
+    .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/，/g, ',');
+
+  // 億＋万複合・万＋端数（例: 2億3,000万, 74万5,041, 216万6,795, 1.5万）を連続数字へ展開
+  s = s.replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*億(?:\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*万)?(?:\s*(\d+(?:,\d{3})*))?/g, (_, oku, man, rest) => {
+    const val = Math.round(
+      parseFloat(oku.replace(/,/g, '')) * 1e8 +
+      (man ? parseFloat(man.replace(/,/g, '')) * 1e4 : 0) +
+      (rest ? parseInt(rest.replace(/,/g, ''), 10) : 0)
+    );
+    return String(val);
+  });
+  s = s.replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*万(?:\s*(\d+(?:,\d{3})*))?/g, (_, man, rest) => {
+    const val = Math.round(
+      parseFloat(man.replace(/,/g, '')) * 1e4 +
+      (rest ? parseInt(rest.replace(/,/g, ''), 10) : 0)
+    );
+    return String(val);
+  });
+
+  // 空白区切り大数値（例: 2 166 795, 627 919）を単一連続数字へ正規化
+  s = s.replace(/\b\d{1,3}(?:[ \u00A0]\d{3})+\b/g, (m) => m.replace(/[ \u00A0]/g, ''));
+  // カンマ区切り大数値（例: 35,886, 2,166,795）を単一連続数字へ正規化
+  s = s.replace(/\b\d{1,3}(?:,\d{3})+\b/g, (m) => m.replace(/,/g, ''));
+  return s;
+}
+
+/**
+ * テキスト中の大数値（空白区切り・カンマ区切り・4桁以上連続数値、西暦19xx/20xxおよびNCT番号除外）を
+ * 正規化済み単一トークン集合として抽出する。
+ */
+export function extractLargeNumbersFromText(text) {
+  const raw = String(text || '').replace(/\bNCT\d+\b/gi, '');
+  const found = new Set();
+  for (const m of raw.matchAll(/\b(\d{1,3}(?:[ \u00A0]\d{3})+)\b/g)) {
+    found.add(m[1].replace(/[ \u00A0]/g, ''));
+  }
+  for (const m of raw.matchAll(/\b(\d{1,3}(?:,\d{3})+)\b/g)) {
+    found.add(m[1].replace(/,/g, ''));
+  }
+  const stripped = raw.replace(/\b\d{1,3}(?:[ ,\u00A0]\d{3})+\b/g, ' ');
+  for (const m of stripped.matchAll(/\b(\d{4,})\b/g)) {
+    const num = m[1];
+    if (/^(?:19|20)\d{2}$/.test(num)) continue;
+    found.add(num);
+  }
+  return Array.from(found);
+}
+
+/**
+ * 英語抄録の大数値（空白区切り・カンマ区切り・4桁以上）が、日本語訳に連続形または万・億換算で
+ * 正しく保持されているかを検証し、欠落または分断（例: 42517218 の 2 166 ... 795）している数値を返す。
+ */
+export function findMissingOrSplitLargeNumbers(englishAbstract, translatedJa) {
+  const enLarge = extractLargeNumbersFromText(englishAbstract);
+  if (enLarge.length === 0) return [];
+  const normJa = normalizeJapaneseNumbersForComparison(translatedJa);
+  const missing = [];
+  for (const num of enLarge) {
+    const re = new RegExp(`(?<!\\d)${num}(?!\\d)`);
+    if (!re.test(normJa)) {
+      missing.push(num);
+    }
+  }
+  return missing;
+}
+
+/**
  * abstractJa再翻訳結果が既存訳より劣化していないか検証し、
- * 数値欠落の悪化や大数値（症例数等のカンマ付き・4桁以上数値）および
- * 比較・閾値フレーズ（例: 6.7%対16.3%, 25 kg/m²超）の欠落がある場合は既存訳を保持する。
+ * 数値欠落の悪化・大数値（空白区切り/カンマ区切り/4桁以上、万・億換算正規化対応）の欠落や分断、
+ * および比較・閾値フレーズ（例: 6.7%対16.3%, 25 kg/m²超）の欠落がある場合は既存訳を保持する。
  */
 export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstractJa) {
   const cleanedOld = cleanSummaryArtifacts(oldAbstractJa || '');
@@ -1413,18 +1605,19 @@ export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstract
     return cleanedOld;
   }
 
-  // 旧訳に含まれる大数値（カンマ付き数値や症例数等の4桁以上数値: 例 35,886）が新訳で欠落した場合は旧訳を保持
-  const oldCommaNums = Array.from(new Set(cleanedOld.match(/\b\d{1,3}(?:,\d{3})+\b/g) || []));
-  const newNormalized = cleanedNew.replace(/,/g, '');
-  for (const numStr of oldCommaNums) {
-    const plain = numStr.replace(/,/g, '');
-    if (!cleanedNew.includes(numStr) && !newNormalized.includes(plain)) {
-      return cleanedOld;
-    }
+  // 原文の大数値（空白区切り 2 166 795 等を含む）の欠落・分断が新訳で悪化した場合は旧訳を保持
+  const oldSplitMissing = findMissingOrSplitLargeNumbers(englishAbstract, cleanedOld);
+  const newSplitMissing = findMissingOrSplitLargeNumbers(englishAbstract, cleanedNew);
+  if (newSplitMissing.length > oldSplitMissing.length) {
+    return cleanedOld;
   }
-  const oldLargeNums = Array.from(new Set((cleanedOld.replace(/,/g, '').match(/\b\d{4,}\b/g) || []).filter(n => !/^(?:19|20)\d{2}$/.test(n))));
+
+  // 旧訳に含まれる大数値（空白区切り・カンマ区切り・4桁以上、万・億換算正規化対応）が新訳で欠落・分断した場合は旧訳を保持
+  const oldLargeNums = extractLargeNumbersFromText(cleanedOld);
+  const normNew = normalizeJapaneseNumbersForComparison(cleanedNew);
   for (const plain of oldLargeNums) {
-    if (!newNormalized.includes(plain)) {
+    const re = new RegExp(`(?<!\\d)${plain}(?!\\d)`);
+    if (!re.test(normNew)) {
       return cleanedOld;
     }
   }
@@ -1442,8 +1635,36 @@ export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstract
   return cleanedNew;
 }
 
+/**
+ * 数値欠落・分断のある abstractJa を lite プールで優先再翻訳する（枠枯渇時は従来の translateAbstractFull へフォールバック）
+ */
+async function translateAbstractWithLiteOrFallback(abstract, budgetManager = sharedBudgetManager) {
+  if (genAI && !budgetManager.isPoolExhausted('lite')) {
+    const prompt = `あなたは循環器内科・不整脈の専門翻訳者です。
+以下の英語抄録を正確かつ自然な日本語（常体：〜である/〜した）へ全訳してください。
+【厳守ルール】
+- 見出しは【背景】【方法】【結果】【結論】（Background and aimsは【背景と目的】、Methods and resultsは【方法と結果】）で区切ること。
+- 原文のすべての数値（症例数・空白区切り大数値例: 2 166 795 → 2,166,795・%・P値・HR/OR・95% CI・単位）を1つも省略・分断せず正確に保持すること。
+- 訳文のみを出力すること。
+
+${abstract}`;
+    const res = await generateWithModelPool({
+      prompt,
+      allowPrimary: false,
+      allowLite: true,
+      budgetManager
+    });
+    if (res.ok && /[\u3040-\u30ff\u4e00-\u9faf]/.test(res.text)) {
+      return cleanSummaryArtifacts(res.text);
+    }
+  }
+  return cleanSummaryArtifacts(await translateAbstractFull(abstract));
+}
+
 export async function summarizePapers(papers, existingJsonPath = 'public/papers.json') {
   console.log(`[Summarizer] ${papers.length}件の論文の日本語タイトル翻訳・4行要約・抄録全訳を開始します...`);
+  sharedBudgetManager.load();
+  await verifyGeminiModelPoolIds(sharedBudgetManager);
 
   // 既存の要約データがあれば読み込んで再利用（高速キャッシュ）
   const cachedPaperMap = new Map();
@@ -1462,6 +1683,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
   }
 
   const MAX_REGEN_PER_RUN = parseInt(process.env.MAX_REGEN_PER_RUN || '80', 10);
+  const MAX_LITE_BONUS_PER_RUN = parseInt(process.env.MAX_LITE_BONUS_PER_RUN || '60', 10);
   const MAX_GUARD_RETRIES = 3;
   const CURRENT_GUARD_VERSION = 22;
   const FAILED_AUTO_RESET_MS = 14 * 24 * 60 * 60 * 1000;
@@ -1475,7 +1697,8 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     const pmidStr = String(paper.pmid);
     const cached = cachedPaperMap.get(pmidStr);
     const prevRetry = cached?.summaryRetryCount || 0;
-    const needRetranslateAbs = hasPaperAbstract(paper) && shouldInvalidateAbstractJa(cached, paper.abstract);
+    const hasSplitLargeNum = Boolean(cached?.abstractJa) && findMissingOrSplitLargeNumbers(paper.abstract, cached.abstractJa).length > 0;
+    const needRetranslateAbs = hasPaperAbstract(paper) && (shouldInvalidateAbstractJa(cached, paper.abstract) || hasSplitLargeNum);
 
     // キャッシュに既存の要約がある場合（テンプレダミー以外）は冪等クリーニングで保護しつつ再利用
     if (cached && cached.titleJa && cached.summaryJa && cached.abstractJa) {
@@ -1494,8 +1717,9 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
         paper.summaryJa = cleanedCached;
         paper.summaryStatus = 'ok';
         paper.summaryQuality = cached.summaryQuality || 'primary';
+        if (cached.summaryModel) paper.summaryModel = cached.summaryModel;
         if (needRetranslateAbs) {
-          const freshAbs = await translateAbstractFull(paper.abstract);
+          const freshAbs = await translateAbstractWithLiteOrFallback(paper.abstract, sharedBudgetManager);
           paper.abstractJa = selectBestAbstractJa(paper.abstract, cached.abstractJa, freshAbs);
           retranslatedAbstractCount++;
         } else {
@@ -1526,7 +1750,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     }
 
     if (needRetranslateAbs) {
-      const freshAbs = await translateAbstractFull(paper.abstract);
+      const freshAbs = await translateAbstractWithLiteOrFallback(paper.abstract, sharedBudgetManager);
       paper.abstractJa = selectBestAbstractJa(paper.abstract, cached?.abstractJa, freshAbs);
       retranslatedAbstractCount++;
     } else {
@@ -1564,19 +1788,28 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     pendingCandidates.push(paper);
   }
 
-  const { batchQueue, tierOf } = buildSummarizationBatchQueue(pendingCandidates, fallbackUpgradeCandidates, MAX_REGEN_PER_RUN);
+  // liteプール残枠に応じて pending 消化枠を拡張（80 + 最大60 = 最大140件、残枠を超えない）
+  const effectiveMaxRegen = computeEffectiveBatchCap(
+    MAX_REGEN_PER_RUN,
+    sharedBudgetManager.getPoolRemainingQuota('lite'),
+    MAX_LITE_BONUS_PER_RUN
+  );
+  const { batchQueue, tierOf } = buildSummarizationBatchQueue(pendingCandidates, fallbackUpgradeCandidates, effectiveMaxRegen);
+  console.log(`[Summarizer] バッチ枠: base=${MAX_REGEN_PER_RUN}, effective=${effectiveMaxRegen} (primary残=${sharedBudgetManager.getPoolRemainingQuota('primary')}, lite残=${sharedBudgetManager.getPoolRemainingQuota('lite')})`);
+
   const parseDateMs = (d) => {
     const t = Date.parse(String(d || '').replace(/-/g, ' '));
     return isNaN(t) ? 0 : t;
   };
 
   const tierStats = { newest: 0, middle: 0, oldest: 0, 'fallback-upgrade': 0 };
+  const generatedByModel = {};
+  const newPrimarySamplePmids = [];
   let processedCount = 0;
   let successCount = 0;
   let apiErrorCount = 0;
   let guardFailCount = 0;
   let consecutiveApiErrors = 0;
-  let primaryQuotaExhausted = false;
   let fallbackUpgradedCount = 0;
   let fallbackSkippedDueToQuota = 0;
 
@@ -1588,7 +1821,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
 
     const tier = tierOf.get(String(paper.pmid)) || 'newest';
     const isFallbackUpgrade = tier === 'fallback-upgrade';
-    if (isFallbackUpgrade && primaryQuotaExhausted) {
+    if (isFallbackUpgrade && sharedBudgetManager.isPoolExhausted('primary')) {
       fallbackSkippedDueToQuota++;
       continue;
     }
@@ -1596,11 +1829,19 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     processedCount++;
     const prevFallbackSummary = isFallbackUpgrade ? paper.summaryJa : '';
     const prevFallbackQuality = isFallbackUpgrade ? (paper.summaryQuality || 'fallback') : 'fallback';
+    const prevFallbackModel = isFallbackUpgrade ? (paper.summaryModel || '') : '';
     tierStats[tier] = (tierStats[tier] || 0) + 1;
     console.log(`[Summarizer] (${processedCount}/${batchQueue.length}) [${tier}] 🤖 要約生成: PMID ${paper.pmid} (${paper.pubDate}) - ${paper.title.slice(0, 40)}...`);
 
-    const rawSummary = await summarizeAbstract(paper.title, paper.abstract, paper.studyTypeLabel, paper.sampleSize, paper.summaryFailReason || '');
-    if (lastSummarizeHadApiError) primaryQuotaExhausted = true;
+    const rawSummary = await summarizeAbstract(
+      paper.title,
+      paper.abstract,
+      paper.studyTypeLabel,
+      paper.sampleSize,
+      paper.summaryFailReason || '',
+      { allowLite: !isFallbackUpgrade, budgetManager: sharedBudgetManager }
+    );
+    const meta = getLastSummarizeMeta();
     const isFallbackTruncated = !rawSummary || /(?:…|\.\.\.)(?:\s|$)/m.test(rawSummary) || /対象集団および治療介入プロトコル/.test(rawSummary);
     if (!rawSummary || isFallbackTruncated) {
       apiErrorCount++;
@@ -1609,12 +1850,13 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
         paper.summaryJa = prevFallbackSummary;
         paper.summaryStatus = 'ok';
         paper.summaryQuality = prevFallbackQuality;
+        if (prevFallbackModel) paper.summaryModel = prevFallbackModel;
       } else {
         paper.summaryJa = '';
         paper.summaryStatus = 'pending';
         paper.summaryFailReason = 'api-error-or-fallback';
       }
-      console.warn(`[Summarizer] ❌ API失敗/フォールバック (次回再試行): PMID ${paper.pmid}`);
+      console.warn(`[Summarizer] ❌ API失敗/全プール枯渇 (次回再試行): PMID ${paper.pmid}`);
       await new Promise(r => setTimeout(r, 300));
       continue;
     }
@@ -1623,28 +1865,35 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     const cleanedSummary = cleanSummaryArtifacts(rawSummary);
     const guardFailReason = getSummaryGuardFailureReason(cleanedSummary, paper.abstract);
     if (!guardFailReason) {
-      if (isFallbackUpgrade && lastSummarizeHadApiError) {
-        // 429フォールバック時は既存の要約を維持し、primary成功時のみ昇格する
+      if (isFallbackUpgrade && meta.tier !== 'primary') {
+        // primary成功時のみ昇格する
         paper.summaryJa = prevFallbackSummary || cleanedSummary;
         paper.summaryStatus = 'ok';
         paper.summaryQuality = prevFallbackQuality;
+        if (prevFallbackModel) paper.summaryModel = prevFallbackModel;
       } else {
         paper.summaryJa = cleanedSummary;
         paper.summaryStatus = 'ok';
-        paper.summaryQuality = lastSummarizeHadApiError ? 'fallback' : 'primary';
+        paper.summaryQuality = meta.tier === 'primary' ? 'primary' : 'fallback';
+        paper.summaryModel = meta.modelId || '';
         paper.summaryFailReason = '';
         successCount++;
+        generatedByModel[meta.modelId || 'unknown'] = (generatedByModel[meta.modelId || 'unknown'] || 0) + 1;
+        if (meta.tier === 'primary' && meta.modelId && meta.modelId !== 'gemini-3.8-flash') {
+          newPrimarySamplePmids.push(`${paper.pmid}(${meta.modelId})`);
+        }
         if (isFallbackUpgrade && paper.summaryQuality === 'primary') {
           fallbackUpgradedCount++;
         }
       }
     } else if (lastSummarizeHadApiError) {
-      // Gemini 429/503発生後の劣化フォールバックでガード不合格になった場合は retry 予算を消費しない
+      // Gemini 429/503発生後のlite生成でガード不合格になった場合は retry 予算を消費しない
       apiErrorCount++;
       if (isFallbackUpgrade && prevFallbackSummary) {
         paper.summaryJa = prevFallbackSummary;
         paper.summaryStatus = 'ok';
         paper.summaryQuality = prevFallbackQuality;
+        if (prevFallbackModel) paper.summaryModel = prevFallbackModel;
       } else {
         paper.summaryJa = '';
         paper.summaryStatus = 'pending';
@@ -1657,6 +1906,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       paper.summaryJa = prevFallbackSummary;
       paper.summaryStatus = 'ok';
       paper.summaryQuality = prevFallbackQuality;
+      if (prevFallbackModel) paper.summaryModel = prevFallbackModel;
       console.warn(`[Summarizer] ⚠️ fallbackアップグレード不合格（既存要約維持）: PMID ${paper.pmid} (${guardFailReason})`);
     } else {
       guardFailCount++;
@@ -1675,8 +1925,12 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       }
     }
 
-    await new Promise(r => setTimeout(r, 2000));
+    await new Promise(r => setTimeout(r, 500));
   }
+
+  const budgetReport = sharedBudgetManager.getSummaryReport();
+  console.log(`[ModelPool] クォータ状況 (PT日=${budgetReport.quotaDate}):`, JSON.stringify(budgetReport.models));
+  console.log(`[ModelPool] 生成内訳 (モデル別): ${JSON.stringify(generatedByModel)}${newPrimarySamplePmids.length > 0 ? ` | 新規primary抽出確認対象: ${newPrimarySamplePmids.join(', ')}` : ''}`);
 
   const remainingPendingList = papers.filter((p) => {
     return hasPaperAbstract(p) && p.summaryStatus === 'pending' && !(p.summaryJa || '').trim();

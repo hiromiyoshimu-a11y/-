@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml, mergePreservedCachedPapers, normalizeFetchedTitle, normalizeFetchedAbstract } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, selectBestAbstractJa } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, selectBestAbstractJa, generateWithModelPool, getLastSummarizeMeta, normalizeJapaneseNumbersForComparison, extractLargeNumbersFromText, findMissingOrSplitLargeNumbers } from '../src/summarizer.js';
+import { PRIMARY_GEMINI_MODELS, LITE_GEMINI_MODELS, ALL_GEMINI_MODELS, getPacificQuotaDate, computeEffectiveBatchCap, GeminiBudgetManager } from '../src/geminiModelPool.js';
 import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats } from '../src/paperDisplayUtils.js';
 import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_IIS_HARD_PATH_LIMIT, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_CHUNK_DATA_LEN, KV_MAX_CHUNKS_LEGACY, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, getUrlPathLength, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
@@ -2434,12 +2435,22 @@ test('Phase 57: successful->成功, N extraction (42159524/43044945/41915365/432
     assert.equal(/^"/.test(getPaperOrFail('43116585').title || ''), false);
   });
 
-  await t.test('PMID 42936554/42472351/43094252/42911156/42690569/42860010 fixes', () => {
+  await t.test('PMID 42936554 Bayés fix', () => {
     assert.equal(/ベイズ症候群/.test(`${getPaperOrFail('42936554').titleJa}\n${getPaperOrFail('42936554').summaryJa}\n${getPaperOrFail('42936554').abstractJa}`), false);
+  });
+  await t.test('PMID 42472351 fascicular fix', () => {
     assert.ok((getPaperOrFail('42472351').titleJa || '').includes('左前束枝性心室頻拍'));
+  });
+  await t.test('PMID 43094252 fix', () => {
     assert.equal(/真の心房細動の自由|ATAを患っていました/.test(getPaperOrFail('43094252').abstractJa || ''), false);
+  });
+  await t.test('PMID 42911156 fix', () => {
     assert.ok((getPaperOrFail('42911156').abstractJa || '').includes('患者単位の対応比較における脆弱性'));
+  });
+  await t.test('PMID 42690569 fix', () => {
     assert.equal((getPaperOrFail('42690569').abstractJa || '').includes('平均インピーダンス低下パーセンテージ(AID%)は、複数のアブレーションパラメーター'), false);
+  });
+  await t.test('PMID 42860010 fix', () => {
     assert.ok((getPaperOrFail('42860010').abstractJa || '').includes('正常なLV機能が回復した'));
   });
 
@@ -2477,8 +2488,10 @@ test('Phase 58: vs. duplicate corruption fix, 42690164/41849741/42322511/4254147
     assert.ok((p4269.abstractJa || '').includes('6.7%対16.3%'));
   });
 
-  await t.test('PMID 41849741 & 42322511 fixes', () => {
+  await t.test('PMID 41849741 fix', () => {
     assert.equal(/機器群/.test(getPaperOrFail('41849741').abstractJa || ''), false);
+  });
+  await t.test('PMID 42322511 IQR fix', () => {
     assert.ok((getPaperOrFail('42322511').summaryJa || '').includes('IQR 90-100'));
   });
 
@@ -3266,53 +3279,207 @@ test('Phase 69: zero 新着(7日以内) variants, hasCommentIn+abstract original
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
 
-test('Phase 70: citation preservation on merge (42430079), idempotent summary cleaning (42836743 vs space), selectBestAbstractJa large-number protection (42541479 35,886), strict Issue failure parser', () => {
-  // 1. mergePreservedCachedPapers preserves cleaned citation for 42430079 even when raw refetch has Zhang et al. in citation
-  const { merged } = mergePreservedCachedPapers(
-    [{
-      pmid: '42430079',
-      doi: '10.1000/mb-vt',
-      title: 'Zhang et al.: Catheter ablation of ventricular arrhythmias',
-      citation: 'Zhang Y. Zhang et al.: Catheter ablation of ventricular arrhythmias. Heart Rhythm. 2026.',
-      abstract: 'BACKGROUND: Ventricular arrhythmias.',
-      authors: 'Zhang Y',
-      allAuthors: 'Zhang Y'
-    }],
-    [{
-      pmid: '42430079',
-      doi: '10.1000/mb-vt',
-      title: 'Catheter ablation of ventricular arrhythmias',
-      citation: 'Zhang Y. Catheter ablation of ventricular arrhythmias. Heart Rhythm. 2026.',
-      abstract: 'BACKGROUND: Ventricular arrhythmias.',
-      authors: 'Zhang Y',
-      allAuthors: 'Zhang Y, Li M'
-    }]
-  );
-  const m4243 = merged.find(p => p.pmid === '42430079');
-  assert.equal(m4243.title.includes('Zhang et al.'), false);
-  assert.equal(m4243.citation.includes('Zhang et al.'), false, 'Merged citation must not reintroduce Zhang et al.');
+test('Phase 70: citation preservation on merge (42430079), idempotent summary cleaning (42836743 vs space), selectBestAbstractJa large-number protection (42541479 35,886), strict Issue failure parser', async (t) => {
+  await t.test('citation preservation on merge (42430079)', () => {
+    const { merged } = mergePreservedCachedPapers(
+      [{
+        pmid: '42430079',
+        doi: '10.1000/mb-vt',
+        title: 'Zhang et al.: Catheter ablation of ventricular arrhythmias',
+        citation: 'Zhang Y. Zhang et al.: Catheter ablation of ventricular arrhythmias. Heart Rhythm. 2026.',
+        abstract: 'BACKGROUND: Ventricular arrhythmias.',
+        authors: 'Zhang Y',
+        allAuthors: 'Zhang Y'
+      }],
+      [{
+        pmid: '42430079',
+        doi: '10.1000/mb-vt',
+        title: 'Catheter ablation of ventricular arrhythmias',
+        citation: 'Zhang Y. Catheter ablation of ventricular arrhythmias. Heart Rhythm. 2026.',
+        abstract: 'BACKGROUND: Ventricular arrhythmias.',
+        authors: 'Zhang Y',
+        allAuthors: 'Zhang Y, Li M'
+      }]
+    );
+    const m4243 = merged.find(p => p.pmid === '42430079');
+    assert.equal(m4243.title.includes('Zhang et al.'), false);
+    assert.equal(m4243.citation.includes('Zhang et al.'), false, 'Merged citation must not reintroduce Zhang et al.');
+  });
 
-  // 2. 42836743 idempotent summary cleaning preserves "36例 vs 35例", "神経節叢アブレーション", and guard pass
-  const p4283 = getPaperOrFail('42836743');
-  const recleaned4283 = cleanSummaryIdempotently(p4283.summaryJa, p4283.abstract);
-  assert.ok(recleaned4283.includes('神経節叢アブレーション'));
-  assert.ok(recleaned4283.includes('36例 vs 35例'));
-  assert.equal(isSummaryComplete(recleaned4283, p4283.abstract), true, 'Re-cleaned 42836743 summaryJa must stay guard-compliant');
+  await t.test('idempotent summary cleaning (42836743 vs space)', () => {
+    const p4283 = getPaperOrFail('42836743');
+    const recleaned4283 = cleanSummaryIdempotently(p4283.summaryJa, p4283.abstract);
+    assert.ok(recleaned4283.includes('神経節叢アブレーション'));
+    assert.ok(recleaned4283.includes('36例 vs 35例'));
+    assert.equal(isSummaryComplete(recleaned4283, p4283.abstract), true, 'Re-cleaned 42836743 summaryJa must stay guard-compliant');
+  });
 
-  // 3. selectBestAbstractJa protects large sample-size numbers like 42541479 (35,886)
-  const kept4254 = selectBestAbstractJa(
-    'A total of 35,886 patients undergoing catheter ablation were analyzed (P < 0.001).',
-    'カテーテルアブレーションを施行した35,886例を解析した（P < 0.001）。',
-    'カテーテルアブレーションを施行した多数の患者を解析した（P < 0.001）。'
-  );
-  assert.ok(kept4254.includes('35,886'), 'selectBestAbstractJa must retain old abstractJa if large number 35,886 is dropped');
+  await t.test('selectBestAbstractJa large-number protection (42541479 35,886)', () => {
+    const kept4254 = selectBestAbstractJa(
+      'A total of 35,886 patients undergoing catheter ablation were analyzed (P < 0.001).',
+      'カテーテルアブレーションを施行した35,886例を解析した（P < 0.001）。',
+      'カテーテルアブレーションを施行した多数の患者を解析した（P < 0.001）。'
+    );
+    assert.ok(kept4254.includes('35,886'), 'selectBestAbstractJa must retain old abstractJa if large number 35,886 is dropped');
+  });
 
-  // 4. weekly_pubmed.yml failure parser checks not ok lines & strict numeric/doi PMIDs (no false words like assignment/search)
-  const weeklyYml = fs.readFileSync(new URL('../.github/workflows/weekly_pubmed.yml', import.meta.url), 'utf8');
-  assert.ok(weeklyYml.includes('not ok'));
-  assert.ok(weeklyYml.includes('PMID\\s+(\\d{7,9}'));
+  await t.test('strict Issue failure parser in weekly_pubmed.yml', () => {
+    const weeklyYml = fs.readFileSync(new URL('../.github/workflows/weekly_pubmed.yml', import.meta.url), 'utf8');
+    assert.ok(weeklyYml.includes('not ok'));
+    assert.ok(weeklyYml.includes('PMID\\s+(\\d{7,9}'));
+  });
 
-  // 5. 42991385 intact
-  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
-  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  await t.test('42991385 intact', () => {
+    assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+    assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  });
+});
+
+test('Phase 71: Gemini free-tier model pools, Pacific midnight daily budget persistence, RPM/TPM pacing, pending bonus cap, space-separated large numbers & 42517218 continuous check, 万/億 normalization', async (t) => {
+  await t.test('model pool routing: primary rotation -> 429 immediate failover -> lite pool -> 404 invalid exclusion', async () => {
+    assert.deepEqual(PRIMARY_GEMINI_MODELS.map(m => m.id), ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash']);
+    assert.deepEqual(LITE_GEMINI_MODELS.map(m => m.id), ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+
+    const bm = new GeminiBudgetManager({ persist: false });
+    const tried = [];
+    const res1 = await generateWithModelPool({
+      prompt: 'test prompt',
+      budgetManager: bm,
+      generateFn: async (modelId) => {
+        tried.push(modelId);
+        if (modelId === 'gemini-3.8-flash') throw new Error('429 Resource Exhausted');
+        if (modelId === 'gemini-3.6-flash') throw new Error('404 model is not found');
+        return '【背景】テストである。\n【方法】テストした。\n【結果】100例中80例(80%)であった。\n【結論】有効であった。';
+      }
+    });
+    assert.equal(res1.ok, true);
+    assert.equal(res1.modelId, 'gemini-3-flash');
+    assert.equal(res1.tier, 'primary');
+    assert.deepEqual(tried, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash']);
+
+    // Exhaust remaining primary model -> automatically falls through to lite pool (never retries exhausted 3.8 or invalid 3.6)
+    bm.markExhausted('gemini-3-flash', '429');
+    assert.equal(bm.isPoolExhausted('primary'), true);
+    const tried2 = [];
+    const res2 = await generateWithModelPool({
+      prompt: 'test prompt 2',
+      budgetManager: bm,
+      generateFn: async (modelId) => {
+        tried2.push(modelId);
+        return '【背景】テストである。\n【方法】テストした。\n【結果】100例中80例(80%)であった。\n【結論】有効であった。';
+      }
+    });
+    assert.equal(res2.ok, true);
+    assert.equal(res2.modelId, 'gemini-3.5-flash-lite');
+    assert.equal(res2.tier, 'lite');
+    assert.deepEqual(tried2, ['gemini-3.5-flash-lite']);
+    // Circuit breaker: allowLite=false returns not ok when primary pool is exhausted
+    const resUpgrade = await generateWithModelPool({
+      prompt: 'upgrade',
+      allowLite: false,
+      budgetManager: bm,
+      generateFn: async () => 'should not run'
+    });
+    assert.equal(resUpgrade.ok, false);
+  });
+
+  await t.test('Pacific midnight quota date reset (PST 17:00 JST & PDT 16:00 JST) and cross-run persistence', () => {
+    // PST (December): 2026-12-21T16:59:00+09:00 = 2026-12-20 23:59 PST; 17:01+09:00 = 2026-12-21 00:01 PST
+    assert.equal(getPacificQuotaDate(new Date('2026-12-21T16:59:00+09:00')), '2026-12-20');
+    assert.equal(getPacificQuotaDate(new Date('2026-12-21T17:01:00+09:00')), '2026-12-21');
+    // PDT (July): 2026-07-15T15:59:00+09:00 = 2026-07-14 23:59 PDT; 16:01+09:00 = 2026-07-15 00:01 PDT
+    assert.equal(getPacificQuotaDate(new Date('2026-07-15T15:59:00+09:00')), '2026-07-14');
+    assert.equal(getPacificQuotaDate(new Date('2026-07-15T16:01:00+09:00')), '2026-07-15');
+
+    const tmpPath = '/tmp/test_gemini_quota_state_p71.json';
+    try { fs.unlinkSync(tmpPath); } catch {}
+    let fakeNow = new Date('2026-12-21T16:50:00+09:00');
+    const bm1 = new GeminiBudgetManager({ statePath: tmpPath, nowFn: () => fakeNow, persist: true });
+    bm1.recordSuccess('gemini-3.8-flash', 1000);
+    bm1.markExhausted('gemini-3.6-flash', '429');
+
+    // Same PT day in a second Run: state persists
+    const bm2 = new GeminiBudgetManager({ statePath: tmpPath, nowFn: () => fakeNow, persist: true });
+    assert.equal(bm2.getRemainingDailyQuota('gemini-3.8-flash'), 19);
+    assert.equal(bm2.getRemainingDailyQuota('gemini-3.6-flash'), 0);
+
+    // After PT midnight (17:05 JST): resets automatically
+    fakeNow = new Date('2026-12-21T17:05:00+09:00');
+    assert.equal(bm2.getRemainingDailyQuota('gemini-3.8-flash'), 20);
+    assert.equal(bm2.getRemainingDailyQuota('gemini-3.6-flash'), 20);
+    try { fs.unlinkSync(tmpPath); } catch {}
+  });
+
+  await t.test('RPM and TPM pacing intervals', () => {
+    let nowMs = 1000000;
+    const bm = new GeminiBudgetManager({ persist: false, nowFn: () => new Date(nowMs) });
+    // Flash RPM=5 -> min interval 12,000ms
+    bm.recordAttempt('gemini-3.8-flash', 2000, nowMs);
+    assert.equal(bm.computePacingDelayMs('gemini-3.8-flash', 2000, nowMs + 1000), 11000);
+    // Lite RPM=15 -> min interval 4,000ms
+    bm.recordAttempt('gemini-3.5-flash-lite', 2000, nowMs);
+    assert.equal(bm.computePacingDelayMs('gemini-3.5-flash-lite', 2000, nowMs + 500), 3500);
+    // TPM=250,000 -> if 240,000 tokens used 10s ago and next request is 20,000 tokens, wait ~50,000ms
+    const bmTpm = new GeminiBudgetManager({ persist: false, nowFn: () => new Date(nowMs) });
+    bmTpm.recordAttempt('gemini-3.5-flash-lite', 240000, nowMs);
+    assert.equal(bmTpm.computePacingDelayMs('gemini-3.5-flash-lite', 20000, nowMs + 10000), 50000);
+  });
+
+  await t.test('pending bonus cap respects lite remaining quota', () => {
+    assert.equal(computeEffectiveBatchCap(80, 1000, 60), 140);
+    assert.equal(computeEffectiveBatchCap(80, 40, 60), 100);
+    assert.equal(computeEffectiveBatchCap(80, 0, 60), 80);
+  });
+
+  await t.test('summaryModel & quality recording via summarizeAbstract', async () => {
+    const bm = new GeminiBudgetManager({ persist: false });
+    const out = await summarizeAbstract(
+      'PFA vs RF trial',
+      'BACKGROUND: We randomized 200 patients to PFA vs RF. RESULTS: Freedom from AF was 82.0% vs 71.0% (P=0.02). CONCLUSIONS: PFA was superior.',
+      '無作為化比較試験 (RCT)',
+      200,
+      '',
+      {
+        budgetManager: bm,
+        generateFn: async () => '【背景】心房細動に対するPFAの有効性を検討した。\n【方法】200例をPFA群とRF群に無作為に割り付けた。\n【結果】非再発率は82.0%対71.0%（P=0.02）であった。\n【結論】PFAはRFより優れた成績を示した。'
+      }
+    );
+    assert.ok(out.includes('82.0%'));
+    const meta = getLastSummarizeMeta();
+    assert.equal(meta.modelId, 'gemini-3.8-flash');
+    assert.equal(meta.tier, 'primary');
+  });
+
+  await t.test('space-separated large numbers, 万/億 normalization, and 42517218 continuous Israel n=2,166,795', () => {
+    // 万/億 conversion is NOT falsely flagged as missing
+    assert.deepEqual(
+      findMissingOrSplitLargeNumbers('A cohort of 745,041 patients was studied.', '74万5,041例のコホートを検討した。'),
+      []
+    );
+    // Split space-separated large number IS detected (even when 795 appears separately later)
+    assert.deepEqual(
+      findMissingOrSplitLargeNumbers(
+        'EHRs in Israel (n=2 166 795) and Canada (n=627 919).',
+        'イスラエル(n=2 166)のEHRで検証した。795)、カナダ(n=627 919)。'
+      ),
+      ['2166795']
+    );
+    // selectBestAbstractJa rejects retranslation that splits 2 166 795
+    const kept = selectBestAbstractJa(
+      'EHRs in Israel (n=2 166 795).',
+      'イスラエル(n=2,166,795)のEHRで検証した。',
+      'イスラエル(n=2 166)のEHRで検証した。795)。'
+    );
+    assert.ok(/イスラエル[（(]n=2,166,795[）)]/.test(kept));
+
+    // Actual dataset PMID 42517218 keeps Israel n=2,166,795 continuously (not merely token presence of 795)
+    const p4251 = getPaperOrFail('42517218');
+    assert.ok(/イスラエル[（(]n=(?:2,166,795|2 166 795)[）)]/.test(p4251.abstractJa || ''), '42517218 must keep Israel n=2,166,795 continuously');
+    assert.deepEqual(findMissingOrSplitLargeNumbers(p4251.abstract, p4251.abstractJa), []);
+  });
+
+  await t.test('42991385 intact', () => {
+    assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+    assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  });
 });
