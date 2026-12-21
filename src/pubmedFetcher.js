@@ -1272,6 +1272,17 @@ export function mergePreservedCachedPapers(fetchedPapers = [], cachedPapers = []
     const cachedTitle = normalizeFetchedTitle(cached.title);
     const finalTitle = cachedTitle || cleanTitle;
 
+    // citationも確定タイトルと整合させる（キャッシュ済み浄化citationを優先保持、なければraw.citation内の汚染タイトルを置換）
+    const rawCitation = String(raw.citation || '');
+    const cachedCitation = String(cached.citation || '');
+    const rawTitleStr = String(raw.title || '').trim();
+    const cleanedRawCitation = (rawCitation && rawTitleStr && rawTitleStr !== finalTitle && rawCitation.includes(rawTitleStr))
+      ? rawCitation.replace(rawTitleStr, finalTitle)
+      : rawCitation;
+    const finalCitation = (cachedCitation && !/[A-Z][A-Za-z'-]+\s+et\s+al\.?\s*[:：\-–—]/i.test(cachedCitation))
+      ? cachedCitation
+      : cleanedRawCitation;
+
     // 既存キャッシュが「抄録準備中」で今回本物の抄録が来た場合のみ新抄録を採用。それ以外は既存修正済み抄録を保護
     const cachedIsPlaceholder = !cached.abstract || /抄録準備中/.test(cached.abstract);
     const freshHasRealAbs = Boolean(cleanAbstract && !/抄録準備中/.test(cleanAbstract) && cleanAbstract.length >= 80);
@@ -1283,6 +1294,7 @@ export function mergePreservedCachedPapers(fetchedPapers = [], cachedPapers = []
     normalizedFetched.push({
       ...raw,
       title: finalTitle,
+      citation: finalCitation,
       abstract: finalAbstract,
       allAuthors: mergedAllAuthors,
       // 抄録が新規到着していない既存論文は検証済みの研究デザイン・症例数を保持

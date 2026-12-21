@@ -1,6 +1,6 @@
 import fs from 'fs';
 import { hasPaperAbstract } from './nonArticleFilter.js';
-import { validateTranslationNumbers, cleanSummaryArtifacts, sanitizeTranslatedTitle } from './summarizer.js';
+import { validateTranslationNumbers, cleanSummaryArtifacts, cleanSummaryIdempotently, sanitizeTranslatedTitle } from './summarizer.js';
 import path from 'path';
 
 /**
@@ -57,7 +57,7 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json', op
       ...paper,
       allAuthors: ensuredAllAuthors,
       titleJa: paper.titleJa ? sanitizeTranslatedTitle(paper.titleJa) : paper.titleJa,
-      summaryJa: paper.summaryJa ? cleanSummaryArtifacts(paper.summaryJa) : paper.summaryJa,
+      summaryJa: paper.summaryJa ? cleanSummaryIdempotently(paper.summaryJa, paper.abstract) : paper.summaryJa,
       abstractJa: paper.abstractJa ? cleanSummaryArtifacts(paper.abstractJa) : paper.abstractJa,
       isNew,
       firstSeen

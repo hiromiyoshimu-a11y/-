@@ -842,7 +842,7 @@ export function cleanSummaryArtifacts(text) {
        .replace(/基板リモデリング/g, '基質リモデリング')
        .replace(/焦点性心房頻拍/g, '限局性心房頻拍')
        .replace(/心嚢穿刺/g, '心膜穿刺')
-       .replace(/(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[A-Za-z0-9(（%％\[])|(?<=[A-Za-z0-9)）%％\]]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=\d) +(?=\[)|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/g, '')
+       .replace(/(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=(?!vs\.?\b)[A-Za-z0-9(（%％\[])|(?<=[A-Za-z0-9)）%％\]]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=\d) +(?=\[)|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/g, '')
        .replace(/終端クリスタ|終末クリスタ|クリスタ・ターミナーリス|クリスタ・ターミナルリス/g, 'クリスタ・ターミナリス')
        .replace(/終末中央部/g, 'クリスタ・ターミナリス中央部')
        .replace(/本発明者ら/g, 'われわれ')
@@ -948,9 +948,9 @@ export function cleanSummaryArtifacts(text) {
        .replace(/戻りる(?=[。、.,\s\n]|$)/g, '戻る')
        .replace(/決まりる(?=[。、.,\s\n]|$)/g, '決まる')
        .replace(/([ぁ-んァ-ヶ一-龥])りる(?=[。、.,\s\n]|$)/g, '$1る');
-  // 全角スペースを半角へ正規化したうえで、日本語と句読点・括弧・英数字・日本語間の不要スペースを最終除去（Phase 55/56）
+  // 全角スペースを半角へ正規化したうえで、日本語と句読点・括弧・英数字・日本語間の不要スペースを最終除去（Phase 55/56、vs直前スペースは保護）
   s = s.replace(/\u3000/g, ' ');
-  s = s.replace(/(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[A-Za-z0-9(（%％\[])|(?<=[A-Za-z0-9)）%％\]]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=\d) +(?=\[)|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/g, '');
+  s = s.replace(/(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=(?!vs\.?\b)[A-Za-z0-9(（%％\[])|(?<=[A-Za-z0-9)）%％\]]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=\d) +(?=\[)|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/g, '');
   s = s.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   return ensureSummaryEndingPeriod(s);
 }
@@ -1381,8 +1381,25 @@ export function shouldInvalidateAbstractJa(cachedPaper, currentAbstract) {
  * 論文リストに対してタイトル翻訳・要約・抄録全訳を一括適用 (キャッシュで爆速化)
  */
 /**
+ * 再クリーニングの冪等性を保証する: 元の要約がガード合格で、cleanSummaryArtifacts後に
+ * ガード不合格へ悪化した場合は元の要約を保持する（42836743の "36例 vs 35例" 破壊等の再発防止）。
+ */
+export function cleanSummaryIdempotently(summaryJa, englishAbstract = '') {
+  const raw = String(summaryJa || '').trim();
+  if (!raw) return '';
+  const cleaned = cleanSummaryArtifacts(raw);
+  const rawPass = !getSummaryGuardFailureReason(raw, englishAbstract);
+  const cleanedPass = !getSummaryGuardFailureReason(cleaned, englishAbstract);
+  if (rawPass && !cleanedPass) {
+    return raw;
+  }
+  return cleaned;
+}
+
+/**
  * abstractJa再翻訳結果が既存訳より劣化していないか検証し、
- * 数値欠落の悪化や比較・閾値フレーズ（例: 6.7%対16.3%, 25 kg/m²超）の欠落がある場合は既存訳を保持する。
+ * 数値欠落の悪化や大数値（症例数等のカンマ付き・4桁以上数値）および
+ * 比較・閾値フレーズ（例: 6.7%対16.3%, 25 kg/m²超）の欠落がある場合は既存訳を保持する。
  */
 export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstractJa) {
   const cleanedOld = cleanSummaryArtifacts(oldAbstractJa || '');
@@ -1394,6 +1411,22 @@ export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstract
   const newCheck = validateTranslationNumbers(englishAbstract, cleanedNew);
   if (newCheck.missing.length > oldCheck.missing.length) {
     return cleanedOld;
+  }
+
+  // 旧訳に含まれる大数値（カンマ付き数値や症例数等の4桁以上数値: 例 35,886）が新訳で欠落した場合は旧訳を保持
+  const oldCommaNums = Array.from(new Set(cleanedOld.match(/\b\d{1,3}(?:,\d{3})+\b/g) || []));
+  const newNormalized = cleanedNew.replace(/,/g, '');
+  for (const numStr of oldCommaNums) {
+    const plain = numStr.replace(/,/g, '');
+    if (!cleanedNew.includes(numStr) && !newNormalized.includes(plain)) {
+      return cleanedOld;
+    }
+  }
+  const oldLargeNums = Array.from(new Set((cleanedOld.replace(/,/g, '').match(/\b\d{4,}\b/g) || []).filter(n => !/^(?:19|20)\d{2}$/.test(n))));
+  for (const plain of oldLargeNums) {
+    if (!newNormalized.includes(plain)) {
+      return cleanedOld;
+    }
   }
 
   // 旧訳に含まれる比較表記（X%対Y%）や閾値単位表記（N kg/m²超）が新訳で欠落した場合は旧訳を保持
@@ -1444,9 +1477,9 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
     const prevRetry = cached?.summaryRetryCount || 0;
     const needRetranslateAbs = hasPaperAbstract(paper) && shouldInvalidateAbstractJa(cached, paper.abstract);
 
-    // キャッシュに既存の要約がある場合（テンプレダミー以外）は再利用し、ガード未達でも既存summaryJaを消さずにアップグレード候補へ回す
+    // キャッシュに既存の要約がある場合（テンプレダミー以外）は冪等クリーニングで保護しつつ再利用
     if (cached && cached.titleJa && cached.summaryJa && cached.abstractJa) {
-      const cleanedCached = cleanSummaryArtifacts(cached.summaryJa);
+      const cleanedCached = cleanSummaryIdempotently(cached.summaryJa, paper.abstract);
       const isTemplateDummy = (
         cleanedCached.includes('PubMed抄録未掲載') ||
         cleanedCached.includes('詳細数値はPubMed原文を参照') ||
@@ -1454,7 +1487,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
         cleanedCached.includes('関連プロトコル')
       );
       if (!isTemplateDummy && cleanedCached.trim().length > 0) {
-        const passesCurrentGuard = isSummaryComplete(cleanedCached, paper.abstract);
+        const guardFailReason = getSummaryGuardFailureReason(cleanedCached, paper.abstract);
         paper.titleJa = isTitleComplete(cached.titleJa)
           ? sanitizeTranslatedTitle(cached.titleJa)
           : sanitizeTranslatedTitle(await translateTitle(paper.title));
@@ -1468,8 +1501,10 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
         } else {
           paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa);
         }
-        // フォールバック品質または現行ガード未達の既存要約は、既存summaryJaを保持したままアップグレード対象へ
-        if (paper.summaryQuality === 'fallback' || !passesCurrentGuard) {
+        if (guardFailReason) {
+          console.warn(`[Summarizer] ⚠️ キャッシュ要約ガード不適合検出: PMID ${pmidStr} (${guardFailReason}) — 昇格最優先キューへ登録`);
+          fallbackUpgradeCandidates.unshift(paper);
+        } else if (paper.summaryQuality === 'fallback') {
           fallbackUpgradeCandidates.push(paper);
         }
         continue;

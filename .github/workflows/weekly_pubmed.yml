@@ -141,9 +141,19 @@ jobs:
               process.exit(0);
             }
             const raw = fs.readFileSync(logPath, "utf8");
-            const failedTests = raw.split("\n").filter(l => /✖\s/.test(l)).slice(0, 15);
-            const pmids = Array.from(new Set(raw.match(/(?:PMID\s+[\w.-]+|\b4\d{7}\b|doi_[\w.-]+)/g) || [])).slice(0, 20);
-            console.log("### 失敗テスト抜粋\n" + (failedTests.length ? failedTests.map(s => "- " + s.trim()).join("\n") : "- (該当なし)"));
+            const lines = raw.split("\n");
+            const failedTests = Array.from(new Set(
+              lines
+                .filter(l => /^\s*(?:✖\s|not ok\s+\d+)/.test(l) && !/failing tests:/i.test(l))
+                .map(s => s.trim())
+            )).slice(0, 20);
+            const failSectionStart = raw.indexOf("failing tests:");
+            const failBody = failSectionStart >= 0 ? raw.slice(failSectionStart) : lines.filter(l => /✖|not ok|AssertionError|ERR_ASSERTION/i.test(l)).join("\n");
+            const pmidSet = new Set();
+            for (const m of failBody.matchAll(/\bPMID\s+(\d{7,9}|doi_[A-Za-z0-9._-]+)\b/g)) pmidSet.add(m[1]);
+            for (const m of failBody.matchAll(/\b(4\d{7}|doi_10\.[A-Za-z0-9._-]+)\b/g)) pmidSet.add(m[1]);
+            const pmids = Array.from(pmidSet).slice(0, 25);
+            console.log("### 失敗テスト抜粋\n" + (failedTests.length ? failedTests.map(s => "- " + s).join("\n") : "- (該当なし)"));
             console.log("\n### 検出された対象PMID\n" + (pmids.length ? pmids.join(", ") : "(なし)"));
           ')
           {

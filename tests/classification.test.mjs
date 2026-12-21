@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml, mergePreservedCachedPapers, normalizeFetchedTitle, normalizeFetchedAbstract } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, selectBestAbstractJa } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, selectBestAbstractJa } from '../src/summarizer.js';
 import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats } from '../src/paperDisplayUtils.js';
 import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_IIS_HARD_PATH_LIMIT, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_CHUNK_DATA_LEN, KV_MAX_CHUNKS_LEGACY, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, getUrlPathLength, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
@@ -2411,103 +2411,117 @@ test('Phase 56: 42430079 調節帯 sync, tachyarrhythmia unification, N extracti
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
 
-test('Phase 57: successful->成功, N extraction (42159524/43044945/41915365/43201476), 42430079 title clean, 42472351 fascicular, 43094252/42911156/42690569, symbol spaces & mismatch count sync', () => {
-  // 1. N extraction targets & 42312126 unit fix
-  assert.equal(getPaperOrFail('42159524').sampleSize, 59);
-  assert.equal(getPaperOrFail('43044945').sampleSize, 50);
-  assert.equal(getPaperOrFail('43044945').sampleUnit, '件');
-  assert.equal(getPaperOrFail('41915365').sampleSize, 12);
-  assert.equal(getPaperOrFail('43201476').sampleSize, 311);
-  assert.equal(getPaperOrFail('43201476').sampleUnit, '件');
-  assert.ok((getPaperOrFail('42312126').summaryJa || '').includes('9例10頻拍'));
+test('Phase 57: successful->成功, N extraction (42159524/43044945/41915365/43201476), 42430079 title clean, 42472351 fascicular, 43094252/42911156/42690569, symbol spaces & mismatch count sync', async (t) => {
+  await t.test('N extraction targets & 42312126 unit fix', () => {
+    assert.equal(getPaperOrFail('42159524').sampleSize, 59);
+    assert.equal(getPaperOrFail('43044945').sampleSize, 50);
+    assert.equal(getPaperOrFail('43044945').sampleUnit, '件');
+    assert.equal(getPaperOrFail('41915365').sampleSize, 12);
+    assert.equal(getPaperOrFail('43201476').sampleSize, 311);
+    assert.equal(getPaperOrFail('43201476').sampleUnit, '件');
+    assert.ok((getPaperOrFail('42312126').summaryJa || '').includes('9例10頻拍'));
+  });
 
-  // 2. Title pollution cleaned (42430079, 42394818, 42669174, 43116585)
-  const p4243 = getPaperOrFail('42430079');
-  assert.equal(p4243.title.includes('Zhang et al.'), false);
-  assert.equal((p4243.citation || '').includes('Zhang et al.'), false);
-  assert.equal(/^R1\s+/.test(getPaperOrFail('42394818').title || ''), false);
-  assert.equal(/^"/.test(getPaperOrFail('42669174').title || ''), false);
-  assert.equal(/^"/.test(getPaperOrFail('43116585').title || ''), false);
+  await t.test('PMID 42430079 title & citation clean', () => {
+    const p4243 = getPaperOrFail('42430079');
+    assert.equal(p4243.title.includes('Zhang et al.'), false);
+    assert.equal((p4243.citation || '').includes('Zhang et al.'), false);
+  });
 
-  // 3. 42936554 Bayés, 42472351 fascicular, 43094252, 42911156, 42690569, 42860010
-  assert.equal(/ベイズ症候群/.test(`${getPaperOrFail('42936554').titleJa}\n${getPaperOrFail('42936554').summaryJa}\n${getPaperOrFail('42936554').abstractJa}`), false);
-  assert.ok((getPaperOrFail('42472351').titleJa || '').includes('左前束枝性心室頻拍'));
-  assert.equal(/真の心房細動の自由|ATAを患っていました/.test(getPaperOrFail('43094252').abstractJa || ''), false);
-  assert.ok((getPaperOrFail('42911156').abstractJa || '').includes('患者単位の対応比較における脆弱性'));
-  assert.equal((getPaperOrFail('42690569').abstractJa || '').includes('平均インピーダンス低下パーセンテージ(AID%)は、複数のアブレーションパラメーター'), false);
-  assert.ok((getPaperOrFail('42860010').abstractJa || '').includes('正常なLV機能が回復した'));
+  await t.test('Title pollution cleaned (42394818, 42669174, 43116585)', () => {
+    assert.equal(/^R1\s+/.test(getPaperOrFail('42394818').title || ''), false);
+    assert.equal(/^"/.test(getPaperOrFail('42669174').title || ''), false);
+    assert.equal(/^"/.test(getPaperOrFail('43116585').title || ''), false);
+  });
 
-  // 4. Dataset-wide 0 remaining for Phase 57 defects & symbol-JA spaces
-  const SYM_SPACE_RE = /(?<=[%％\]）)]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[%％\[（(])|(?<=\d) +(?=\[)|(?<=\]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/;
-  let liveMismatch = 0;
-  for (const p of papersData.papers || []) {
-    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
-    assert.equal(/正常な完了|正常に完了|筋膜心室頻拍|筋膜アブレーション|再侵入|基板リモデリング|回復しました/.test(all), false, `Phase 57 defect remains in PMID ${p.pmid}`);
-    assert.equal(SYM_SPACE_RE.test(all), false, `Symbol-JA space remains in PMID ${p.pmid}`);
-    if (hasPaperAbstract(p) && p.abstractJa && !p.abstractJa.includes('抄録なし') && !p.abstractJa.includes('抄録準備中')) {
-      if (!validateTranslationNumbers(p.abstract, p.abstractJa).ok) liveMismatch++;
+  await t.test('PMID 42936554/42472351/43094252/42911156/42690569/42860010 fixes', () => {
+    assert.equal(/ベイズ症候群/.test(`${getPaperOrFail('42936554').titleJa}\n${getPaperOrFail('42936554').summaryJa}\n${getPaperOrFail('42936554').abstractJa}`), false);
+    assert.ok((getPaperOrFail('42472351').titleJa || '').includes('左前束枝性心室頻拍'));
+    assert.equal(/真の心房細動の自由|ATAを患っていました/.test(getPaperOrFail('43094252').abstractJa || ''), false);
+    assert.ok((getPaperOrFail('42911156').abstractJa || '').includes('患者単位の対応比較における脆弱性'));
+    assert.equal((getPaperOrFail('42690569').abstractJa || '').includes('平均インピーダンス低下パーセンテージ(AID%)は、複数のアブレーションパラメーター'), false);
+    assert.ok((getPaperOrFail('42860010').abstractJa || '').includes('正常なLV機能が回復した'));
+  });
+
+  await t.test('Dataset-wide Phase 57 defects, symbol spaces & mismatch count sync', () => {
+    const SYM_SPACE_RE = /(?<=[%％\]）)]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[%％\[（(])|(?<=\d) +(?=\[)|(?<=\]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/;
+    let liveMismatch = 0;
+    for (const p of papersData.papers || []) {
+      const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+      assert.equal(/正常な完了|正常に完了|筋膜心室頻拍|筋膜アブレーション|再侵入|基板リモデリング|回復しました/.test(all), false, `Phase 57 defect remains in PMID ${p.pmid}`);
+      assert.equal(SYM_SPACE_RE.test(all), false, `Symbol-JA space remains in PMID ${p.pmid}`);
+      if (hasPaperAbstract(p) && p.abstractJa && !p.abstractJa.includes('抄録なし') && !p.abstractJa.includes('抄録準備中')) {
+        if (!validateTranslationNumbers(p.abstract, p.abstractJa).ok) liveMismatch++;
+      }
     }
-  }
-  assert.equal(papersData.latestSyncInfo?.abstractJaNumMismatchCount, liveMismatch, 'Stored abstractJaNumMismatchCount must match live computed count');
-
-  // 5. 42991385 intact
-  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
-  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+    assert.equal(papersData.latestSyncInfo?.abstractJaNumMismatchCount, liveMismatch, 'Stored abstractJaNumMismatchCount must match live computed count');
+    assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+    assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  });
 });
 
-test('Phase 58: vs. duplicate corruption fix, 42690164/41849741/42322511/42541479, N extraction (43078293/42920836/42418822), titleJa clean, 42967317/42159524/42669174, 人/例 unification', () => {
-  // 1. splitTextAtSentenceBoundaries never splits on vs.
-  const chunks = splitTextAtSentenceBoundaries('Recurrence was higher (53.4% vs. 29.3%, p = 0.008). Next sentence.', 40);
-  assert.equal(chunks.some(c => /vs\.$/.test(c.trim())), false, 'Must not split right after vs.');
+test('Phase 58: vs. duplicate corruption fix, 42690164/41849741/42322511/42541479, N extraction (43078293/42920836/42418822), titleJa clean, 42967317/42159524/42669174, 人/例 unification', async (t) => {
+  await t.test('splitTextAtSentenceBoundaries never splits on vs.', () => {
+    const chunks = splitTextAtSentenceBoundaries('Recurrence was higher (53.4% vs. 29.3%, p = 0.008). Next sentence.', 40);
+    assert.equal(chunks.some(c => /vs\.$/.test(c.trim())), false, 'Must not split right after vs.');
+  });
 
-  // 2. vs. duplicate fixes, 42690164 untranslated EN = 0, 41849741 RMST & デバイス群
-  assert.ok((getPaperOrFail('42956187').abstractJa || '').includes('53.4%対29.3%'));
-  assert.ok((getPaperOrFail('42920836').abstractJa || '').includes('39%対25%'));
-  const p4269 = getPaperOrFail('42690164');
-  assert.equal(/We evaluated whether|antiplatelet agent\) in patients/.test(p4269.abstractJa || ''), false);
-  assert.ok((p4269.abstractJa || '').includes('6.7%対16.3%'));
-  const p4184 = getPaperOrFail('41849741');
-  assert.equal(/機器群/.test(p4184.abstractJa || ''), false);
+  await t.test('PMID 42956187 & 42920836 vs. duplicate fixes', () => {
+    assert.ok((getPaperOrFail('42956187').abstractJa || '').includes('53.4%対29.3%'));
+    assert.ok((getPaperOrFail('42920836').abstractJa || '').includes('39%対25%'));
+  });
 
-  // 3. 42322511 IQR, 42541479 N=35,886 & no 構造q的, 42669174 own summaryJa (N=7,004)
-  assert.ok((getPaperOrFail('42322511').summaryJa || '').includes('IQR 90-100'));
-  assert.ok((getPaperOrFail('42541479').abstractJa || '').includes('35,886'));
-  assert.equal(/構造q的/.test(getPaperOrFail('42541479').summaryJa || ''), false);
-  const p4266 = getPaperOrFail('42669174');
-  assert.equal(p4266.summaryStatus, 'ok');
-  assert.ok((p4266.summaryJa || '').includes('7,004'));
+  await t.test('PMID 42690164 untranslated EN = 0 & 6.7%対16.3%', () => {
+    const p4269 = getPaperOrFail('42690164');
+    assert.equal(/We evaluated whether|antiplatelet agent\) in patients/.test(p4269.abstractJa || ''), false);
+    assert.ok((p4269.abstractJa || '').includes('6.7%対16.3%'));
+  });
 
-  // 4. N extraction: 43078293 N=3755件, 42920836 N=247件, 42418822 N=247例
-  assert.equal(getPaperOrFail('43078293').sampleSize, 3755);
-  assert.equal(getPaperOrFail('43078293').sampleUnit, '件');
-  assert.equal(getPaperOrFail('42920836').sampleSize, 247);
-  assert.equal(getPaperOrFail('42920836').sampleUnit, '件');
-  assert.equal(getPaperOrFail('42418822').sampleSize, 247);
+  await t.test('PMID 41849741 & 42322511 fixes', () => {
+    assert.equal(/機器群/.test(getPaperOrFail('41849741').abstractJa || ''), false);
+    assert.ok((getPaperOrFail('42322511').summaryJa || '').includes('IQR 90-100'));
+  });
 
-  // 5. titleJa pollution cleaned & 42967317 / 42430079 / 42159524
-  assert.equal(/^R1/.test(getPaperOrFail('42394818').titleJa || ''), false);
-  assert.equal(/^「/.test(getPaperOrFail('42669174').titleJa || ''), false);
-  assert.equal(/^「/.test(getPaperOrFail('43116585').titleJa || ''), false);
-  assert.ok((getPaperOrFail('42967317').titleJa || '').includes('束室副伝導路'));
-  assert.equal(/限られています/.test(getPaperOrFail('42159524').abstractJa || ''), false);
+  await t.test('PMID 42541479 N=35,886 & no 構造q的', () => {
+    assert.ok((getPaperOrFail('42541479').abstractJa || '').includes('35,886'));
+    assert.equal(/構造q的/.test(getPaperOrFail('42541479').summaryJa || ''), false);
+  });
 
-  // 6. Dataset-wide 0 remaining for Phase 58 defects & deterministic 人/例 unification (exclusions preserved)
-  let exclJinnen = 0, exclJinko = 0;
-  for (const p of papersData.papers || []) {
-    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
-    assert.equal(/(\d+(?:\.\d+)?)\s*[%％]\s*対\s*\1\s*[%％]\s*[)）]?\s*[。.]\s*\d+(?:\.\d+)?\s*[%％]/.test(p.abstractJa || ''), false, `vs. dup remains in ${p.pmid}`);
-    assert.equal(/筋膜心室経路|心室筋束|下位リード/.test(all), false, `Phase 58 term remains in ${p.pmid}`);
-    assert.equal(/\d+人の患者/.test(all), false, `人の患者 remains in ${p.pmid}`);
-    assert.equal(/\d+例の患者/.test(p.summaryJa || ''), false, `例の患者 remains in summaryJa of ${p.pmid}`);
-    exclJinnen += (all.match(/人年/g) || []).length;
-    exclJinko += (all.match(/人口/g) || []).length;
-  }
-  assert.ok(exclJinnen >= 24, `人年 exclusion must be preserved (got ${exclJinnen})`);
-  assert.ok(exclJinko >= 68, `人口 exclusion must be preserved (got ${exclJinko})`);
+  await t.test('PMID 42669174 own summaryJa (N=7,004) & N extraction (43078293/42920836/42418822)', () => {
+    const p4266 = getPaperOrFail('42669174');
+    assert.equal(p4266.summaryStatus, 'ok');
+    assert.ok((p4266.summaryJa || '').includes('7,004'));
+    assert.equal(getPaperOrFail('43078293').sampleSize, 3755);
+    assert.equal(getPaperOrFail('43078293').sampleUnit, '件');
+    assert.equal(getPaperOrFail('42920836').sampleSize, 247);
+    assert.equal(getPaperOrFail('42920836').sampleUnit, '件');
+    assert.equal(getPaperOrFail('42418822').sampleSize, 247);
+  });
 
-  // 7. 42991385 intact
-  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
-  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  await t.test('titleJa pollution cleaned & 42967317 / 42159524', () => {
+    assert.equal(/^R1/.test(getPaperOrFail('42394818').titleJa || ''), false);
+    assert.equal(/^「/.test(getPaperOrFail('42669174').titleJa || ''), false);
+    assert.equal(/^「/.test(getPaperOrFail('43116585').titleJa || ''), false);
+    assert.ok((getPaperOrFail('42967317').titleJa || '').includes('束室副伝導路'));
+    assert.equal(/限られています/.test(getPaperOrFail('42159524').abstractJa || ''), false);
+  });
+
+  await t.test('Dataset-wide Phase 58 defects & deterministic 人/例 unification', () => {
+    let exclJinnen = 0, exclJinko = 0;
+    for (const p of papersData.papers || []) {
+      const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+      assert.equal(/(\d+(?:\.\d+)?)\s*[%％]\s*対\s*\1\s*[%％]\s*[)）]?\s*[。.]\s*\d+(?:\.\d+)?\s*[%％]/.test(p.abstractJa || ''), false, `vs. dup remains in ${p.pmid}`);
+      assert.equal(/筋膜心室経路|心室筋束|下位リード/.test(all), false, `Phase 58 term remains in ${p.pmid}`);
+      assert.equal(/\d+人の患者/.test(all), false, `人の患者 remains in ${p.pmid}`);
+      assert.equal(/\d+例の患者/.test(p.summaryJa || ''), false, `例の患者 remains in summaryJa of ${p.pmid}`);
+      exclJinnen += (all.match(/人年/g) || []).length;
+      exclJinko += (all.match(/人口/g) || []).length;
+    }
+    assert.ok(exclJinnen >= 24, `人年 exclusion must be preserved (got ${exclJinnen})`);
+    assert.ok(exclJinko >= 68, `人口 exclusion must be preserved (got ${exclJinko})`);
+    assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+    assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  });
 });
 
 
@@ -2979,7 +2993,7 @@ test('Phase 65: Run #162 merge regression prevention (title/abstract/allAuthors 
 
   // 5. Existing cached ok summary (like 42836743) is not wiped to empty on guard mismatch
   const summarizerSrc = fs.readFileSync(new URL('../src/summarizer.js', import.meta.url), 'utf8');
-  assert.ok(summarizerSrc.includes('if (paper.summaryQuality === \'fallback\' || !passesCurrentGuard)'), 'Existing ok summary failing new guard must be routed to fallbackUpgradeCandidates while retaining summaryJa');
+  assert.ok(summarizerSrc.includes('fallbackUpgradeCandidates.unshift(paper)'), 'Existing ok summary failing new guard must be routed to priority head of fallbackUpgradeCandidates while retaining summaryJa');
   assert.ok(summarizerSrc.includes('selectBestAbstractJa('), 'summarizePapers must guard abstractJa retranslation with selectBestAbstractJa');
 
   // 6. 42991385 intact
@@ -3176,19 +3190,18 @@ test('Phase 68: future-only editorial exclusion, ntfy multi-host failover, weekl
   assert.ok(weeklyYml.includes('GITHUB_STEP_SUMMARY'));
   assert.ok(weeklyYml.includes('gh issue create'));
 
-  // 4. Quality dashboard computes from live papers array and detects stale latestSyncInfo
+  // 4. Quality dashboard computes from live papers array and strictly matches latestSyncInfo (no hardcoded static count pin)
   const liveStats = computeDatasetQualityStats(papersData.papers, papersData.latestSyncInfo);
-  assert.equal(liveStats.total, 1319);
-  assert.equal(liveStats.ok, 848);
-  assert.equal(liveStats.primary, 605);
-  assert.equal(liveStats.fallback, 243);
-  assert.equal(liveStats.pendingWithAbstract, 173);
-  assert.equal(liveStats.pendingNoAbstract, 298);
-  assert.equal(liveStats.failed, 0);
-  assert.equal(liveStats.abstractJaNumMismatch, 33);
+  assert.equal(liveStats.total, (papersData.papers || []).length);
+  assert.equal(liveStats.primary + liveStats.fallback, liveStats.ok);
+  assert.equal(liveStats.ok + liveStats.pendingWithAbstract + liveStats.pendingNoAbstract + liveStats.failed, liveStats.total);
+  assert.equal(liveStats.ok, papersData.latestSyncInfo?.summarizedCount);
+  assert.equal(liveStats.pendingWithAbstract, papersData.latestSyncInfo?.pendingWithAbstractCount);
+  assert.equal(liveStats.pendingNoAbstract, papersData.latestSyncInfo?.pendingNoAbstractCount);
+  assert.equal(liveStats.fallback, papersData.latestSyncInfo?.fallbackQualityCount);
   assert.equal(liveStats.hasSyncInfoDiff, false);
-  const staleCheck = computeDatasetQualityStats(papersData.papers, { ...papersData.latestSyncInfo, summarizedCount: 999 });
-  assert.equal(staleCheck.ok, 848, 'Array count must override stale latestSyncInfo');
+  const staleCheck = computeDatasetQualityStats(papersData.papers, { ...papersData.latestSyncInfo, summarizedCount: liveStats.ok + 100 });
+  assert.equal(staleCheck.ok, liveStats.ok, 'Array count must override stale latestSyncInfo');
   assert.equal(staleCheck.hasSyncInfoDiff, true);
 
   // 5. Copy updated from 新着7日以内 to 発行7日以内
@@ -3249,6 +3262,57 @@ test('Phase 69: zero 新着(7日以内) variants, hasCommentIn+abstract original
   assert.equal(/continue-on-error:\s*true/.test(androidBlock), false);
 
   // 4. 42991385 intact
+  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+});
+
+test('Phase 70: citation preservation on merge (42430079), idempotent summary cleaning (42836743 vs space), selectBestAbstractJa large-number protection (42541479 35,886), strict Issue failure parser', () => {
+  // 1. mergePreservedCachedPapers preserves cleaned citation for 42430079 even when raw refetch has Zhang et al. in citation
+  const { merged } = mergePreservedCachedPapers(
+    [{
+      pmid: '42430079',
+      doi: '10.1000/mb-vt',
+      title: 'Zhang et al.: Catheter ablation of ventricular arrhythmias',
+      citation: 'Zhang Y. Zhang et al.: Catheter ablation of ventricular arrhythmias. Heart Rhythm. 2026.',
+      abstract: 'BACKGROUND: Ventricular arrhythmias.',
+      authors: 'Zhang Y',
+      allAuthors: 'Zhang Y'
+    }],
+    [{
+      pmid: '42430079',
+      doi: '10.1000/mb-vt',
+      title: 'Catheter ablation of ventricular arrhythmias',
+      citation: 'Zhang Y. Catheter ablation of ventricular arrhythmias. Heart Rhythm. 2026.',
+      abstract: 'BACKGROUND: Ventricular arrhythmias.',
+      authors: 'Zhang Y',
+      allAuthors: 'Zhang Y, Li M'
+    }]
+  );
+  const m4243 = merged.find(p => p.pmid === '42430079');
+  assert.equal(m4243.title.includes('Zhang et al.'), false);
+  assert.equal(m4243.citation.includes('Zhang et al.'), false, 'Merged citation must not reintroduce Zhang et al.');
+
+  // 2. 42836743 idempotent summary cleaning preserves "36例 vs 35例", "神経節叢アブレーション", and guard pass
+  const p4283 = getPaperOrFail('42836743');
+  const recleaned4283 = cleanSummaryIdempotently(p4283.summaryJa, p4283.abstract);
+  assert.ok(recleaned4283.includes('神経節叢アブレーション'));
+  assert.ok(recleaned4283.includes('36例 vs 35例'));
+  assert.equal(isSummaryComplete(recleaned4283, p4283.abstract), true, 'Re-cleaned 42836743 summaryJa must stay guard-compliant');
+
+  // 3. selectBestAbstractJa protects large sample-size numbers like 42541479 (35,886)
+  const kept4254 = selectBestAbstractJa(
+    'A total of 35,886 patients undergoing catheter ablation were analyzed (P < 0.001).',
+    'カテーテルアブレーションを施行した35,886例を解析した（P < 0.001）。',
+    'カテーテルアブレーションを施行した多数の患者を解析した（P < 0.001）。'
+  );
+  assert.ok(kept4254.includes('35,886'), 'selectBestAbstractJa must retain old abstractJa if large number 35,886 is dropped');
+
+  // 4. weekly_pubmed.yml failure parser checks not ok lines & strict numeric/doi PMIDs (no false words like assignment/search)
+  const weeklyYml = fs.readFileSync(new URL('../.github/workflows/weekly_pubmed.yml', import.meta.url), 'utf8');
+  assert.ok(weeklyYml.includes('not ok'));
+  assert.ok(weeklyYml.includes('PMID\\s+(\\d{7,9}'));
+
+  // 5. 42991385 intact
   assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
