@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml, mergePreservedCachedPapers, normalizeFetchedTitle, normalizeFetchedAbstract } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, selectBestAbstractJa, generateWithModelPool, getLastSummarizeMeta, normalizeJapaneseNumbersForComparison, extractLargeNumbersFromText, findMissingOrSplitLargeNumbers } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, postProcessAbstractJa, selectBestAbstractJa, generateWithModelPool, getLastSummarizeMeta, normalizeJapaneseNumbersForComparison, extractLargeNumbersFromText, findMissingOrSplitLargeNumbers } from '../src/summarizer.js';
 import { PRIMARY_GEMINI_MODELS, LITE_GEMINI_MODELS, ALL_GEMINI_MODELS, getPacificQuotaDate, computeEffectiveBatchCap, GeminiBudgetManager } from '../src/geminiModelPool.js';
 import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats } from '../src/paperDisplayUtils.js';
@@ -1404,38 +1404,49 @@ test('Phase 37: 42418752 MI->僧帽弁峡部, IDEAL-AF cm²/結論/%, 42518023 �
   }
 });
 
-test('Phase 38: 42488150/41824248 MI->僧帽弁峡部, 42705569 受信者動作特性, 42159009 Micra AV, 41738108 前興奮, 42991385 natural phrasing', () => {
-  // 1. 42488150 & 41824248 mitral isthmus line/block
-  const p4248 = getPaperOrFail('42488150');
-  assert.ok((p4248.abstractJa || '').includes('僧帽弁峡部（MI）ライン'));
-  assert.ok((p4248.abstractJa || '').includes('僧帽弁峡部（MI）双方向ブロック'));
-  const p4182 = getPaperOrFail('41824248');
-  assert.ok((p4182.summaryJa || '').includes('僧帽弁峡部（MI）ブロック'));
-  assert.ok((p4182.abstractJa || '').includes('僧帽弁峡部（MI）ブロック'));
+test('Phase 38: 42488150/41824248 MI->僧帽弁峡部, 42705569 受信者動作特性, 42159009 Micra AV, 41738108 前興奮, 42991385 natural phrasing', async (t) => {
+  await t.test('PMID 42488150 mitral isthmus line & bidirectional block', () => {
+    const p4248 = getPaperOrFail('42488150');
+    assert.ok((p4248.abstractJa || '').includes('僧帽弁峡部（MI）ライン'));
+    assert.ok((p4248.abstractJa || '').includes('僧帽弁峡部（MI）双方向ブロック'));
+  });
 
-  // 2. 42705569 & 41269505 ROC phrasing (no 受信機動作, no ROC曲線（ROC曲線）)
-  const p4270 = getPaperOrFail('42705569');
-  assert.equal(/受信機動作/.test(p4270.abstractJa || ''), false);
-  assert.ok((getPaperOrFail('41269505').abstractJa || '').includes('ROC曲線の下の面積（AUC）'));
+  await t.test('PMID 41824248 mitral isthmus block', () => {
+    const p4182 = getPaperOrFail('41824248');
+    assert.ok((p4182.summaryJa || '').includes('僧帽弁峡部（MI）ブロック'));
+    assert.ok((p4182.abstractJa || '').includes('僧帽弁峡部（MI）ブロック'));
+  });
 
-  // 3. 42159009 Micra AV unification & 41738108 前興奮を伴う心房細動
-  const p4215 = getPaperOrFail('42159009');
-  assert.ok((p4215.abstractJa || '').includes('Medtronic Micra AV'));
-  assert.equal(/\bmicRa\s+AV\b/.test(p4215.summaryJa || ''), false);
-  assert.ok((getPaperOrFail('41738108').abstractJa || '').includes('前興奮を伴う心房細動'));
+  await t.test('PMID 42705569 & 41269505 ROC phrasing', () => {
+    const p4270 = getPaperOrFail('42705569');
+    assert.equal(/受信機動作/.test(p4270.abstractJa || ''), false);
+    assert.ok((getPaperOrFail('41269505').abstractJa || '').includes('ROC曲線の下の面積（AUC）'));
+  });
 
-  // 4. 42991385 naturalized & primary/ok intact
-  const p4299 = getPaperOrFail('42991385');
-  assert.equal(p4299.summaryStatus, 'ok');
-  assert.equal(p4299.summaryQuality, 'primary');
-  assert.ok((p4299.titleJa || '').includes('侵襲的に計測した圧-容積関係'));
-  assert.ok((p4299.abstractJa || '').includes('左房受動的剛性定数'));
+  await t.test('PMID 42159009 Micra AV unification', () => {
+    const p4215 = getPaperOrFail('42159009');
+    assert.ok((p4215.abstractJa || '').includes('Medtronic Micra AV'));
+    assert.equal(/\bmicRa\s+AV\b/.test(p4215.summaryJa || ''), false);
+  });
 
-  // 5. Dataset-wide 0 remaining
-  for (const p of papersData.papers || []) {
-    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
-    assert.equal(/(?:急性)?心筋梗塞(?:ライン|双方向ブロック|ブロック)|受信機動作|ROC曲線[（(]ROC曲線[）)]|予興奮|\bmicRa\s+AV\b|メドトロニック[ \u3000]*マイクロ[ \u3000]*AV/.test(all), false, `Phase 38 defect remains in PMID ${p.pmid}`);
-  }
+  await t.test('PMID 41738108 前興奮を伴う心房細動', () => {
+    assert.ok((getPaperOrFail('41738108').abstractJa || '').includes('前興奮を伴う心房細動'));
+  });
+
+  await t.test('PMID 42991385 naturalized & primary/ok intact', () => {
+    const p4299 = getPaperOrFail('42991385');
+    assert.equal(p4299.summaryStatus, 'ok');
+    assert.equal(p4299.summaryQuality, 'primary');
+    assert.ok((p4299.titleJa || '').includes('侵襲的に計測した圧-容積関係'));
+    assert.ok((p4299.abstractJa || '').includes('左房受動的剛性定数'));
+  });
+
+  await t.test('Dataset-wide Phase 38 defects = 0', () => {
+    for (const p of papersData.papers || []) {
+      const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+      assert.equal(/(?:急性)?心筋梗塞(?:ライン|双方向ブロック|ブロック)|受信機動作|ROC曲線[（(]ROC曲線[）)]|予興奮|\bmicRa\s+AV\b|メドトロニック[ \u3000]*マイクロ[ \u3000]*AV/.test(all), false, `Phase 38 defect remains in PMID ${p.pmid}`);
+    }
+  });
 });
 
 test('Phase 39: 42982386 ROC/受信者動作特性, 41824248 ラインアブレーション, 42666853 神経節叢, 43002613 Micra, 41738108 前興奮', () => {
@@ -2045,62 +2056,71 @@ test('Phase 48: sync copy & strict isValidSyncCode, regen rollback, 心嚢液貯
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
 
-test('Phase 49: 43070203 メタ解析/E3-PFA, 42418771 N=3459, 43205528 ペンタスライン, 42633024 鳩胸, 42774624 肺静脈隔離, 43196884 VA, 42488150, Bachmann統一, 伝導解剖整合', () => {
-  // 1. 43070203 (E3-PFA) meta-analysis classification & title
-  const p4307 = getPaperOrFail('43070203');
-  assert.equal(p4307.designRank, 1.5);
-  assert.equal(getEvidenceLevelMeta(p4307).label, 'メタ解析');
-  assert.equal(classifyStudyDesignAndSampleSize(p4307.title, p4307.abstract, p4307.publicationTypes || [], p4307.meshTerms || []).designRank, 1.5);
-  assert.ok((p4307.titleJa || '').includes('E3-PFAコラボレーション'));
-  assert.equal(/。\s*3$/.test(p4307.titleJa || ''), false);
+test('Phase 49: 43070203 メタ解析/E3-PFA, 42418771 N=3459, 43205528 ペンタスライン, 42633024 鳩胸, 42774624 肺静脈隔離, 43196884 VA, 42488150, Bachmann統一, 伝導解剖整合', async (t) => {
+  await t.test('PMID 43070203 (E3-PFA) meta-analysis classification & title', () => {
+    const p4307 = getPaperOrFail('43070203');
+    assert.equal(p4307.designRank, 1.5);
+    assert.equal(getEvidenceLevelMeta(p4307).label, 'メタ解析');
+    assert.equal(classifyStudyDesignAndSampleSize(p4307.title, p4307.abstract, p4307.publicationTypes || [], p4307.meshTerms || []).designRank, 1.5);
+    assert.ok((p4307.titleJa || '').includes('E3-PFAコラボレーション'));
+    assert.equal(/。\s*3$/.test(p4307.titleJa || ''), false);
+  });
 
-  // 2. 42418771 N=3,459 (not 18 RCTs)
-  const p4241 = getPaperOrFail('42418771');
-  assert.equal(p4241.sampleSize, 3459);
-  assert.equal(classifyStudyDesignAndSampleSize(p4241.title, p4241.abstract, p4241.publicationTypes || [], p4241.meshTerms || []).sampleSize, 3459);
+  await t.test('PMID 42418771 N=3,459 (not 18 RCTs)', () => {
+    const p4241 = getPaperOrFail('42418771');
+    assert.equal(p4241.sampleSize, 3459);
+    assert.equal(classifyStudyDesignAndSampleSize(p4241.title, p4241.abstract, p4241.publicationTypes || [], p4241.meshTerms || []).sampleSize, 3459);
+  });
 
-  // 3. 43205528 ペンタスプライン (0 Cyrillic) & guard rejects Cyrillic
-  const p4320 = getPaperOrFail('43205528');
-  assert.equal(matchesPaperSearch(p4320, 'ペンタスプライン'), true);
-  assert.equal(isTitleComplete('ペнтаスラインパルスフィールドアブレーション'), false);
+  await t.test('PMID 43205528 ペンタスプライン (0 Cyrillic) & guard rejects Cyrillic', () => {
+    const p4320 = getPaperOrFail('43205528');
+    assert.equal(matchesPaperSearch(p4320, 'ペンタスプライン'), true);
+    assert.equal(isTitleComplete('ペнтаスラインパルスフィールドアブレーション'), false);
+  });
 
-  // 4. 42633024 鳩胸 (pectus carinatum) & 左側副伝導路
-  const p4263 = getPaperOrFail('42633024');
-  assert.ok((p4263.titleJa || '').includes('鳩胸（pectus carinatum）'));
-  assert.ok((p4263.abstractJa || '').includes('鳩胸（pectus carinatum）'));
-  assert.equal(/肺胸部|カリナタム/.test(`${p4263.titleJa}\n${p4263.abstractJa}`), false);
+  await t.test('PMID 42633024 鳩胸 (pectus carinatum) & 左側副伝導路', () => {
+    const p4263 = getPaperOrFail('42633024');
+    assert.ok((p4263.titleJa || '').includes('鳩胸（pectus carinatum）'));
+    assert.ok((p4263.abstractJa || '').includes('鳩胸（pectus carinatum）'));
+    assert.equal(/肺胸部|カリナタム/.test(`${p4263.titleJa}\n${p4263.abstractJa}`), false);
+  });
 
-  // 5. 42774624 肺静脈隔離
-  const p42774 = getPaperOrFail('42774624');
-  assert.ok((p42774.abstractJa || '').includes('肺静脈隔離'));
-  assert.equal(/肺静脈分離/.test(p42774.abstractJa || ''), false);
+  await t.test('PMID 42774624 肺静脈隔離', () => {
+    const p42774 = getPaperOrFail('42774624');
+    assert.ok((p42774.abstractJa || '').includes('肺静脈隔離'));
+    assert.equal(/肺静脈分離/.test(p42774.abstractJa || ''), false);
+  });
 
-  // 6. 43196884 VA (no 退役軍人治療; legitimate 41895321 退役軍人保健局 preserved)
-  const p4319 = getPaperOrFail('43196884');
-  assert.ok((p4319.abstractJa || '').includes('VA（心室性不整脈）'));
-  assert.equal(/退役軍人/.test(p4319.abstractJa || ''), false);
-  assert.ok((getPaperOrFail('41895321').abstractJa || '').includes('退役軍人保健局'));
+  await t.test('PMID 43196884 VA & 41895321 退役軍人保健局 preserved', () => {
+    const p4319 = getPaperOrFail('43196884');
+    assert.ok((p4319.abstractJa || '').includes('VA（心室性不整脈）'));
+    assert.equal(/退役軍人/.test(p4319.abstractJa || ''), false);
+    assert.ok((getPaperOrFail('41895321').abstractJa || '').includes('退役軍人保健局'));
+  });
 
-  // 7. 42488150 titleJa
-  const p4248 = getPaperOrFail('42488150');
-  assert.ok((p4248.titleJa || '').includes('マーシャル静脈へのエタノール注入を併用した'));
-  assert.equal(/同時静脈/.test(p4248.titleJa || ''), false);
+  await t.test('PMID 42488150 titleJa', () => {
+    const p4248 = getPaperOrFail('42488150');
+    assert.ok((p4248.titleJa || '').includes('マーシャル静脈へのエタノール注入を併用した'));
+    assert.equal(/同時静脈/.test(p4248.titleJa || ''), false);
+  });
 
-  // 8. Dataset-wide 0 remaining for Cyrillic/non-JP, 肺胸部, 肺静脈分離, 退役軍人治療, Bachmann variants
-  for (const p of papersData.papers || []) {
-    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
-    assert.equal(/[\u0400-\u04FF\uAC00-\uD7AF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F]/.test(all), false, `Foreign script remains in PMID ${p.pmid}`);
-    assert.equal(/肺胸部|肺静脈分離|退役軍人治療|バックマンバンドル|Bachmann\s*のバンドル|バックマン束/i.test(all), false, `Phase 49 defect remains in PMID ${p.pmid}`);
-  }
+  await t.test('Dataset-wide foreign script & Phase 49 defects = 0', () => {
+    for (const p of papersData.papers || []) {
+      const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+      assert.equal(/[\u0400-\u04FF\uAC00-\uD7AF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F]/.test(all), false, `Foreign script remains in PMID ${p.pmid}`);
+      assert.equal(/肺胸部|肺静脈分離|退役軍人治療|バックマンバンドル|Bachmann\s*のバンドル|バックマン束/i.test(all), false, `Phase 49 defect remains in PMID ${p.pmid}`);
+    }
+  });
 
-  // 9. 伝導解剖 search UI & test alignment (exact 8 hits including 42633024)
-  const expected8 = ['42945477', '42409231', '43132203', '43055716', '43044945', '42633024', '42468793', '42250896'].sort();
-  const actualHits = (papersData.papers || []).filter(p => matchesPaperSearch(p, '伝導解剖')).map(p => String(p.pmid));
-  for (const id of expected8) {
-    assert.ok(actualHits.includes(id), `Expected 伝導解剖 search to include ${id}`);
-  }
-  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
-  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  await t.test('伝導解剖 search alignment (8 hits) & 42991385 intact', () => {
+    const expected8 = ['42945477', '42409231', '43132203', '43055716', '43044945', '42633024', '42468793', '42250896'].sort();
+    const actualHits = (papersData.papers || []).filter(p => matchesPaperSearch(p, '伝導解剖')).map(p => String(p.pmid));
+    for (const id of expected8) {
+      assert.ok(actualHits.includes(id), `Expected 伝導解剖 search to include ${id}`);
+    }
+    assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+    assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  });
 });
 
 test('Phase 50: decoupled Pages deploy, network-first initial load & modal refresh, 42774624/42394817/43046951/43196884/43158659, author & ECMO search', () => {
@@ -2364,52 +2384,75 @@ test('Phase 55: BiB 42234368 meaning inversion & reachability, 42936554/42911156
   assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
 });
 
-test('Phase 56: 42430079 調節帯 sync, tachyarrhythmia unification, N extraction (42389455/42369781/43183243/42234368), 42234368/43205526/43172608/43197424, design labels (43191343/43172606), space cleanup', () => {
-  // 1. 42430079 display & generation canonical term unified to 調節帯
-  const p4243 = getPaperOrFail('42430079');
-  assert.ok(normalizeMedicalTerms(p4243.summaryJa || '').includes('右室調節帯'));
-  assert.equal(normalizeMedicalTerms(p4243.summaryJa || '').includes('モデレーターバンド'), false);
-  assert.equal(matchesPaperSearch(p4243, '調節帯'), true);
-  assert.equal(matchesPaperSearch(p4243, 'モデレーターバンド'), true);
+test('Phase 56: 42430079 調節帯 sync, tachyarrhythmia unification, N extraction (42389455/42369781/43183243/42234368), 42234368/43205526/43172608/43197424, design labels (43191343/43172606), space cleanup', async (t) => {
+  await t.test('PMID 42430079 調節帯 sync', () => {
+    const p4243 = getPaperOrFail('42430079');
+    assert.ok(normalizeMedicalTerms(p4243.summaryJa || '').includes('右室調節帯'));
+    assert.equal(normalizeMedicalTerms(p4243.summaryJa || '').includes('モデレーターバンド'), false);
+    assert.equal(matchesPaperSearch(p4243, '調節帯'), true);
+    assert.equal(matchesPaperSearch(p4243, 'モデレーターバンド'), true);
+  });
 
-  // 2. N extraction & breakdown display
-  const p4238 = getPaperOrFail('42389455');
-  assert.equal(p4238.sampleSize, 134114);
-  assert.equal(p4238.sampleUnit, '件');
-  assert.ok((p4238.sampleSizeBasis || '').includes('入院件数'));
-  assert.ok((p4238.summaryJa || '').includes('134,114件の心房細動入院'));
-  assert.equal(getPaperOrFail('42369781').sampleSize, 47);
-  const p4318 = getPaperOrFail('43183243');
-  assert.equal(p4318.sampleSize, 132);
-  assert.ok((p4318.sampleSizeBasis || '').includes('保有者66例・対照66例'));
-  const p4223 = getPaperOrFail('42234368');
-  assert.equal(p4223.sampleSize, 100);
-  assert.ok((p4223.sampleSizeBasis || '').includes('追跡可能52例'));
-  assert.ok((p4223.abstractJa || '').includes('BiB滞留時間は26.0[21.0;37.5]分'));
-  assert.equal(/26\.0\[21\.0;71\.0\]/.test(p4223.abstractJa || ''), false);
+  await t.test('PMID 42389455 N=134,114件', () => {
+    const p4238 = getPaperOrFail('42389455');
+    assert.equal(p4238.sampleSize, 134114);
+    assert.equal(p4238.sampleUnit, '件');
+    assert.ok((p4238.sampleSizeBasis || '').includes('入院件数'));
+    assert.ok((p4238.summaryJa || '').includes('134,114件の心房細動入院'));
+  });
 
-  // 3. 43205526 rebounded, 43172608 coronial, 43197424 blanking, 43191343 & 43172606 design labels
-  const p4320 = getPaperOrFail('43205526');
-  assert.equal(/回復した|回復しました/.test(p4320.abstractJa || ''), false);
-  assert.ok((p4320.abstractJa || '').includes('再上昇した'));
-  assert.ok((p4320.abstractJa || '').includes('年齢差5歳増加あたり'));
-  assert.ok((getPaperOrFail('43172608').abstractJa || '').includes('国家検視情報システム'));
-  assert.ok((getPaperOrFail('43197424').summaryJa || '').includes('ベースラインから90日間のブランキング期間'));
-  assert.equal(getPaperOrFail('43191343').studyTypeLabel, 'レビュー・総説');
-  assert.equal(getPaperOrFail('43172606').studyTypeLabel, '前向き研究 (Prospective)');
+  await t.test('PMID 42369781 N=47', () => {
+    assert.equal(getPaperOrFail('42369781').sampleSize, 47);
+  });
 
-  // 4. Dataset-wide 0 remaining for Phase 56 defects & Japanese half-width spaces
-  const SPACE_RE = /(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[A-Za-z0-9(（])|(?<=[A-Za-z0-9)）]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/;
-  for (const p of papersData.papers || []) {
-    const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
-    assert.equal(/タキ不整脈|タキアリズム|心房性頻脈|両房性頻脈|大再入性頻脈|冠状情報/.test(all), false, `Phase 56 defect remains in PMID ${p.pmid}`);
-    assert.equal(SPACE_RE.test(p.titleJa || ''), false, `Space remains in titleJa for PMID ${p.pmid}`);
-    assert.equal(SPACE_RE.test(p.abstractJa || ''), false, `Space remains in abstractJa for PMID ${p.pmid}`);
-  }
+  await t.test('PMID 43183243 N=132 breakdown', () => {
+    const p4318 = getPaperOrFail('43183243');
+    assert.equal(p4318.sampleSize, 132);
+    assert.ok((p4318.sampleSizeBasis || '').includes('保有者66例・対照66例'));
+  });
 
-  // 5. 42991385 intact
-  assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
-  assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  await t.test('PMID 42234368 N=100 & BiB dwell time', () => {
+    const p4223 = getPaperOrFail('42234368');
+    assert.equal(p4223.sampleSize, 100);
+    assert.ok((p4223.sampleSizeBasis || '').includes('追跡可能52例'));
+    assert.ok((p4223.abstractJa || '').includes('BiB滞留時間は26.0[21.0;37.5]分'));
+    assert.equal(/26\.0\[21\.0;71\.0\]/.test(p4223.abstractJa || ''), false);
+  });
+
+  await t.test('PMID 43205526 rebounded & age gap', () => {
+    const p4320 = getPaperOrFail('43205526');
+    assert.equal(/回復した|回復しました/.test(p4320.abstractJa || ''), false);
+    assert.ok((p4320.abstractJa || '').includes('再上昇した'));
+    assert.ok((p4320.abstractJa || '').includes('年齢差5歳増加あたり'));
+  });
+
+  await t.test('PMID 43172608 coronial', () => {
+    assert.ok((getPaperOrFail('43172608').abstractJa || '').includes('国家検視情報システム'));
+  });
+
+  await t.test('PMID 43197424 blanking', () => {
+    assert.ok((getPaperOrFail('43197424').summaryJa || '').includes('ベースラインから90日間のブランキング期間'));
+  });
+
+  await t.test('PMID 43191343 & 43172606 design labels', () => {
+    assert.equal(getPaperOrFail('43191343').studyTypeLabel, 'レビュー・総説');
+    assert.equal(getPaperOrFail('43172606').studyTypeLabel, '前向き研究 (Prospective)');
+  });
+
+  await t.test('Dataset-wide Phase 56 defects & Japanese half-width spaces = 0', () => {
+    const SPACE_RE = /(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[A-Za-z0-9(（])|(?<=[A-Za-z0-9)）]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/;
+    for (const p of papersData.papers || []) {
+      const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
+      assert.equal(/タキ不整脈|タキアリズム|心房性頻脈|両房性頻脈|大再入性頻脈|冠状情報/.test(all), false, `Phase 56 defect remains in PMID ${p.pmid}`);
+      assert.equal(SPACE_RE.test(p.titleJa || ''), false, `Space remains in titleJa for PMID ${p.pmid}`);
+      assert.equal(SPACE_RE.test(p.abstractJa || ''), false, `Space remains in abstractJa for PMID ${p.pmid}`);
+    }
+  });
+
+  await t.test('42991385 intact', () => {
+    assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+    assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  });
 });
 
 test('Phase 57: successful->成功, N extraction (42159524/43044945/41915365/43201476), 42430079 title clean, 42472351 fascicular, 43094252/42911156/42690569, symbol spaces & mismatch count sync', async (t) => {
@@ -3337,7 +3380,7 @@ test('Phase 70: citation preservation on merge (42430079), idempotent summary cl
 
 test('Phase 71: Gemini free-tier model pools, Pacific midnight daily budget persistence, RPM/TPM pacing, pending bonus cap, space-separated large numbers & 42517218 continuous check, 万/億 normalization', async (t) => {
   await t.test('model pool routing: primary rotation -> 429 immediate failover -> lite pool -> 404 invalid exclusion', async () => {
-    assert.deepEqual(PRIMARY_GEMINI_MODELS.map(m => m.id), ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash']);
+    assert.deepEqual(PRIMARY_GEMINI_MODELS.map(m => m.id), ['gemini-3.8-flash', 'gemini-3.6-flash']);
     assert.deepEqual(LITE_GEMINI_MODELS.map(m => m.id), ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
 
     const bm = new GeminiBudgetManager({ persist: false });
@@ -3353,12 +3396,11 @@ test('Phase 71: Gemini free-tier model pools, Pacific midnight daily budget pers
       }
     });
     assert.equal(res1.ok, true);
-    assert.equal(res1.modelId, 'gemini-3-flash');
-    assert.equal(res1.tier, 'primary');
-    assert.deepEqual(tried, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash']);
+    assert.equal(res1.modelId, 'gemini-3.5-flash-lite');
+    assert.equal(res1.tier, 'lite');
+    assert.deepEqual(tried, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
 
-    // Exhaust remaining primary model -> automatically falls through to lite pool (never retries exhausted 3.8 or invalid 3.6)
-    bm.markExhausted('gemini-3-flash', '429');
+    // Primary pool is now exhausted (3.8 exhausted + 3.6 invalid) -> next call goes directly to lite pool without retrying 3.8 or 3.6
     assert.equal(bm.isPoolExhausted('primary'), true);
     const tried2 = [];
     const res2 = await generateWithModelPool({
@@ -3476,6 +3518,87 @@ test('Phase 71: Gemini free-tier model pools, Pacific midnight daily budget pers
     const p4251 = getPaperOrFail('42517218');
     assert.ok(/イスラエル[（(]n=(?:2,166,795|2 166 795)[）)]/.test(p4251.abstractJa || ''), '42517218 must keep Israel n=2,166,795 continuously');
     assert.deepEqual(findMissingOrSplitLargeNumbers(p4251.abstract, p4251.abstractJa), []);
+  });
+
+  await t.test('42991385 intact', () => {
+    assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
+    assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  });
+});
+
+test('Phase 72: abstractJa deterministic post-processing, selectBestAbstractJa extended guards (Run #164 5 cases), 503 immediate failover without quota burn', async (t) => {
+  await t.test('Run #164 case 1 (42488150): canonical term phrase loss retains old abstractJa', () => {
+    const p4248 = getPaperOrFail('42488150');
+    const badRetrans = (p4248.abstractJa || '').replace(/僧帽弁峡部（MI）ライン/g, 'MI線');
+    const chosen = selectBestAbstractJa(p4248.abstract, p4248.abstractJa, badRetrans);
+    assert.ok(chosen.includes('僧帽弁峡部（MI）ライン'));
+  });
+
+  await t.test('Run #164 case 2 (41762383): foreign script injection retains old abstractJa & postProcess strips for brand-new', () => {
+    const p4176 = getPaperOrFail('41762383');
+    const badRetrans = (p4176.abstractJa || '').replace('心不全', '心不全Блок');
+    const chosen = selectBestAbstractJa(p4176.abstract, p4176.abstractJa, badRetrans);
+    assert.equal(/[\u0400-\u04FF\uAC00-\uD7AF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F]/.test(chosen), false);
+    assert.equal(chosen.includes('Блок'), false);
+    const freshCleaned = postProcessAbstractJa('心不全Блокとペнтаスラインの検討');
+    assert.equal(/[\u0400-\u04FF]/.test(freshCleaned), false);
+    assert.ok(freshCleaned.includes('ペンタスプライン'));
+  });
+
+  await t.test('Run #164 case 3 (40888584): Japanese half-width space injection removed by postProcessAbstractJa', () => {
+    const SPACE_RE = /(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[A-Za-z0-9(（])|(?<=[A-Za-z0-9)）]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/;
+    const p4088 = getPaperOrFail('40888584');
+    const badRetrans = (p4088.abstractJa || '').replace('心房細動（AF）患者', '心房細動 （AF） 患者 の 脳卒中');
+    const chosen = selectBestAbstractJa(p4088.abstract, p4088.abstractJa, badRetrans);
+    assert.equal(SPACE_RE.test(chosen), false);
+  });
+
+  await t.test('Run #164 case 4 (42541479): comma-formatted 35,886 preserved via postProcessAbstractJa & selectBestAbstractJa', () => {
+    const p4254 = getPaperOrFail('42541479');
+    const noCommaRetrans = (p4254.abstractJa || '').replace(/35,886/g, '35886');
+    const chosen = selectBestAbstractJa(p4254.abstract, p4254.abstractJa, noCommaRetrans);
+    assert.ok(chosen.includes('35,886'));
+    // Also reject dropping 4-digit comma formatting (e.g. 3,872 -> 3872) when old had comma
+    const kept4 = selectBestAbstractJa(
+      'A total of 3,872 patients were included.',
+      '計3,872例を対象とした。',
+      '計3872例を対象とした。'
+    );
+    assert.ok(kept4.includes('3,872'));
+  });
+
+  await t.test('Run #164 case 5 (42334527): 人の患者 unified to 例 while preserving 人年/人口', () => {
+    const p4233 = getPaperOrFail('42334527');
+    const badRetrans = (p4233.abstractJa || '').replace('例', '38,250人の患者');
+    const chosen = selectBestAbstractJa(p4233.abstract, p4233.abstractJa, badRetrans);
+    assert.equal(/\d[\d,]*人の患者/.test(chosen), false);
+    const cleaned = postProcessAbstractJa('対象は38250人の患者で、100人年あたりの人口比を算出した。');
+    assert.ok(cleaned.includes('38,250例'));
+    assert.ok(cleaned.includes('100人年'));
+    assert.ok(cleaned.includes('人口比'));
+  });
+
+  await t.test('Model pool: gemini-3-flash removed & 503 switches immediately without retrying same model or burning daily quota', async () => {
+    assert.equal(PRIMARY_GEMINI_MODELS.some(m => m.id === 'gemini-3-flash'), false);
+    const bm = new GeminiBudgetManager({ persist: false });
+    const calls = [];
+    const res = await generateWithModelPool({
+      prompt: 'test 503 failover',
+      budgetManager: bm,
+      generateFn: async (modelId) => {
+        calls.push(modelId);
+        if (modelId === 'gemini-3.8-flash') throw new Error('503 Service Unavailable: high demand');
+        if (modelId === 'gemini-3.6-flash') throw new Error('503 Service Unavailable: high demand');
+        return '【背景】テストである。\n【方法】テストした。\n【結果】47例でRI 0.42±0.13対0.36±0.12（P<0.001）であった。\n【結論】有効であった。';
+      }
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.modelId, 'gemini-3.5-flash-lite');
+    // Each 503 model was called exactly ONCE (no same-model retry burning quota)
+    assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+    // 503 must NOT permanently mark primary models as daily-exhausted
+    assert.equal(bm.getRemainingDailyQuota('gemini-3.8-flash'), 20);
+    assert.equal(bm.getRemainingDailyQuota('gemini-3.6-flash'), 20);
   });
 
   await t.test('42991385 intact', () => {

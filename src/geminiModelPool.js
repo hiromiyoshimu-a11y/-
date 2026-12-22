@@ -3,8 +3,7 @@ import path from 'path';
 
 export const PRIMARY_GEMINI_MODELS = [
   { id: 'gemini-3.8-flash', tier: 'primary', rpd: 20, rpm: 5, tpm: 250000 },
-  { id: 'gemini-3.6-flash', tier: 'primary', rpd: 20, rpm: 5, tpm: 250000 },
-  { id: 'gemini-3-flash', tier: 'primary', rpd: 20, rpm: 5, tpm: 250000 }
+  { id: 'gemini-3.6-flash', tier: 'primary', rpd: 20, rpm: 5, tpm: 250000 }
 ];
 
 export const LITE_GEMINI_MODELS = [

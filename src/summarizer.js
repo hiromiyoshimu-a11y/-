@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { fetchFreeArticleFullText, summarizeFromFullText } from './freeArticleFetcher.js';
 import { jhrsPromptInstructions, normalizeJhrsTerms } from './jhrsTermsHelper.js';
 import { hasPaperAbstract } from './nonArticleFilter.js';
+import { MEDICAL_TERM_FIXES, normalizeMedicalTerms } from './paperDisplayUtils.js';
 import {
   PRIMARY_GEMINI_MODELS,
   LITE_GEMINI_MODELS,
@@ -263,8 +264,17 @@ export async function verifyGeminiModelPoolIds(budgetManager = sharedBudgetManag
         console.warn(`[ModelPool] ❌ 無効モデルIDをプールから除外: ${spec.id}`);
       }
     }
+    const configuredIds = new Set(ALL_GEMINI_MODELS.map(m => m.id));
+    const candidatePrimaryFlashIds = [...available].filter(id =>
+      !configuredIds.has(id) &&
+      /^gemini-[\d.]+-flash(?:-\d+)?$/i.test(id) &&
+      !/lite|exp|preview|tts|image|audio|live|thinking/i.test(id)
+    ).sort();
     console.log(`[ModelPool] 有効モデル確認完了: valid=[${validIds.join(', ')}], invalid=[${invalidIds.join(', ')}]`);
-    return { checked: true, validIds, invalidIds };
+    if (candidatePrimaryFlashIds.length > 0) {
+      console.log(`[ModelPool] 代替primary候補(未追加・報告用): [${candidatePrimaryFlashIds.join(', ')}]`);
+    }
+    return { checked: true, validIds, invalidIds, candidatePrimaryFlashIds };
   } catch (err) {
     console.warn(`[ModelPool] モデル一覧確認失敗 (${err.message}) — 実行時404検出へフォールバック`);
     return { checked: false, validIds: [], invalidIds: [] };
@@ -327,11 +337,9 @@ export async function generateWithModelPool({
           budgetManager.markExhausted(spec.id, '429-quota-exhausted');
           break;
         }
-        if (/503|unavailable|overloaded|timeout/i.test(msg) && !transientRetried) {
-          transientRetried = true;
-          console.warn(`[ModelPool] ⏳ 一過性503/タイムアウト (${spec.id}): 4秒後に1回のみ再試行`);
-          await new Promise(r => setTimeout(r, 4000));
-          continue;
+        if (/503|unavailable|overloaded|timeout/i.test(msg)) {
+          console.warn(`[ModelPool] ⚡ 503/高負荷 (${spec.id}): 同一モデル再試行せず即時次モデルへ切替 (枠保護)`);
+          break;
         }
         console.warn(`[ModelPool] ⚠️ モデル失敗 (${spec.id}): ${msg}`);
         break;
@@ -709,9 +717,9 @@ export async function translateAbstractFull(abstract) {
           for (const ch of chunks) {
             if (ch.trim()) parts.push(await _translateSingleChunk(ch));
           }
-          outBlocks.push(`【${jaLabel}】\n${cleanSummaryArtifacts(parts.join(' '))}`);
+          outBlocks.push(`【${jaLabel}】\n${cleanSummaryArtifacts(parts.join(' '), { preserveInlineSampleParens: true })}`);
         } else {
-          outBlocks.push(cleanSummaryArtifacts(await translateToNaturalJapanese(blk.trim())));
+          outBlocks.push(cleanSummaryArtifacts(await translateToNaturalJapanese(blk.trim()), { preserveInlineSampleParens: true }));
         }
       }
       return outBlocks.join('\n').trim();
@@ -726,7 +734,8 @@ export async function translateAbstractFull(abstract) {
         .replace(/\n*【(背景|背景と目的|背景・目的|目的|方法|方法と結果|結果|結論|結論と関連性)】\n*/g, '\n【$1】\n')
         .replace(/\n{2,}/g, '\n')
         .replace(/^\n+/, '')
-        .trim()
+        .trim(),
+      { preserveInlineSampleParens: true }
     );
   };
 
@@ -746,7 +755,7 @@ export async function translateAbstractFull(abstract) {
       console.warn(`[Summarizer] ⚠️ 翻訳後数値欠落 (次回再試行対象): missing=${numCheck.missing.join(', ')}`);
     }
   }
-  return result;
+  return postProcessAbstractJa(result);
 }
 
 import fs from 'fs';
@@ -754,10 +763,13 @@ import fs from 'fs';
 /**
  * 要約文・タイトル中の定型挿入および「〜しる」「〜りる」等の語尾誤りを除去・補正する
  */
-export function cleanSummaryArtifacts(text) {
+export function cleanSummaryArtifacts(text, options = {}) {
+  const preserveInlineSampleParens = Boolean(options && options.preserveInlineSampleParens);
   let s = String(text || '');
-  // 1. 全角・半角括弧・コロン・単位有無を網羅した定型挿入除去
-  s = s.replace(/[（(]\s*(?:[^()（）\n]*?(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/)?\s*(?:症例数\s*[:：]\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明)|N\s*=\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明))\s*[）)]/g, '');
+  // 1. 全角・半角括弧・コロン・単位有無を網羅した定型挿入除去（abstractJaでは原文由来の（N=35,886）等を保護する）
+  if (!preserveInlineSampleParens) {
+    s = s.replace(/[（(]\s*(?:[^()（）\n]*?(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/)?\s*(?:症例数\s*[:：]\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明)|N\s*=\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明))\s*[）)]/g, '');
+  }
   s = s.replace(/[（(]\s*(?:無作為化比較試験|メタ分析|前向き研究|後ろ向き研究|観察研究|症例報告|臨床試験|基礎研究|試験プロトコル)[^()（）\n]*(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/[^()（）\n]*[）)]/g, '');
   // 2. 語尾誤り（〜しる / 〜りる / ありる / なりる）・助詞重複・見出し断片・訳語誤りの補正
   s = s.replace(/(【[^】]+】)\s*(?:および|と)関連性[:：]\s*/g, '$1')
@@ -1588,36 +1600,116 @@ export function findMissingOrSplitLargeNumbers(englishAbstract, translatedJa) {
   return missing;
 }
 
+const FOREIGN_SCRIPT_RE = /[\u0400-\u04FF\uAC00-\uD7AF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F]/;
+const FOREIGN_SCRIPT_GLOBAL_RE = /[\u0400-\u04FF\uAC00-\uD7AF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F]+/g;
+const ABSTRACT_JP_SPACE_TEST_RE = /(?<=[、。：；，）]) +| +(?=[、。：；，（）])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[A-Za-z0-9(（])|(?<=[A-Za-z0-9)）]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])|(?<=[\u3040-\u30ff\u4e00-\u9fafー]) +(?=[\u3040-\u30ff\u4e00-\u9fafー])/;
+const ABSTRACT_JP_SPACE_GLOBAL_RE = new RegExp(ABSTRACT_JP_SPACE_TEST_RE.source, 'g');
+
+const CANONICAL_ABSTRACT_PHRASES = Array.from(new Set([
+  ...MEDICAL_TERM_FIXES
+    .map(([, rep]) => (typeof rep === 'string' && !rep.includes('$') && rep.length >= 3 ? rep : ''))
+    .filter(Boolean),
+  '僧帽弁峡部（MI）ライン',
+  '僧帽弁峡部（MI）双方向ブロック',
+  '僧帽弁峡部（MI）ブロック',
+  '肺静脈隔離',
+  '神経節叢',
+  '三尖弁峡部',
+  '前興奮を伴う心房細動',
+  '前興奮',
+  '鳩胸（pectus carinatum）',
+  'VA（心室性不整脈）',
+  'Medtronic Micra AV',
+  '国家検視情報システム',
+  '再上昇した',
+  '左房受動的剛性定数'
+]));
+
 /**
- * abstractJa再翻訳結果が既存訳より劣化していないか検証し、
- * 数値欠落の悪化・大数値（空白区切り/カンマ区切り/4桁以上、万・億換算正規化対応）の欠落や分断、
- * および比較・閾値フレーズ（例: 6.7%対16.3%, 25 kg/m²超）の欠落がある場合は既存訳を保持する。
+ * abstractJa（新規生成・再翻訳）の採用前決定的後処理。
+ * 医療用語統一（単一ソース normalizeMedicalTerms 再利用）、外国語スクリプト除去、
+ * 日本語文字間・句読点周りスペース除去、「人の患者」→「例」統一、
+ * 空白区切り大数値および1万以上（5桁以上）のカンマ表記整形を適用する。
+ */
+export function postProcessAbstractJa(text) {
+  if (!text) return '';
+  let s = cleanSummaryArtifacts(String(text), { preserveInlineSampleParens: true });
+  s = normalizeMedicalTerms(s);
+  s = s.replace(/ペнтаスライン/g, 'ペンタスプライン');
+  s = s.replace(FOREIGN_SCRIPT_GLOBAL_RE, '');
+  s = s.replace(/(\d[\d,]*)人の患者/g, '$1例');
+  s = s.replace(/(\d[\d,]*)名の患者/g, '$1例');
+  s = s.replace(ABSTRACT_JP_SPACE_GLOBAL_RE, '');
+  // 空白区切り大数値（例: 2 166 795）をカンマ表記へ整形
+  s = s.replace(/\b(\d{1,3}(?:[ \u00A0]\d{3})+)\b/g, (m) => m.replace(/[ \u00A0]/g, ','));
+  // 1万以上（5桁以上）の純整数をカンマ表記へ整形（NCT番号・小数・URL/DOI断片は除外）
+  s = s.replace(/(?<![A-Za-z0-9.,/\\-])(\d{5,})(?![A-Za-z0-9.,/\\-])/g, (m) => Number(m).toLocaleString('en-US'));
+  return s;
+}
+
+/**
+ * abstractJa再翻訳結果が既存訳より劣化していないか検証する。
+ * 比較前に新訳へ postProcessAbstractJa を適用し、以下のいずれかに該当する場合は既存訳を保持する:
+ * - 旧訳にない外国語スクリプト（生新訳含む）・「人の患者」・日本語間スペースの混入
+ * - 数値欠落の悪化、大数値（空白区切り/カンマ区切り/4桁以上、万・億換算正規化対応）の欠落・分断
+ * - 旧訳にカンマ表記で実在する大数値（例: 35,886）のカンマ表記喪失
+ * - 旧訳に実在する正規用語フレーズ（MEDICAL_TERM_FIXES正規形等、例: 僧帽弁峡部（MI）ライン）の喪失
+ * - 比較・閾値フレーズ（例: 6.7%対16.3%, 25 kg/m²超）の欠落
  */
 export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstractJa) {
-  const cleanedOld = cleanSummaryArtifacts(oldAbstractJa || '');
-  const cleanedNew = cleanSummaryArtifacts(newAbstractJa || '');
-  if (!cleanedOld || /抄録なし|抄録準備中/.test(cleanedOld)) return cleanedNew;
-  if (!cleanedNew) return cleanedOld;
+  const cleanedOld = cleanSummaryArtifacts(oldAbstractJa || '', { preserveInlineSampleParens: true });
+  const rawNew = String(newAbstractJa || '');
+  const processedNew = postProcessAbstractJa(rawNew);
+  if (!cleanedOld || /抄録なし|抄録準備中/.test(cleanedOld)) return processedNew;
+  if (!processedNew) return cleanedOld;
+
+  // 旧訳にない外国語スクリプト（生の新訳に混入していた場合を含む）を遮断
+  if (!FOREIGN_SCRIPT_RE.test(cleanedOld) && (FOREIGN_SCRIPT_RE.test(rawNew) || FOREIGN_SCRIPT_RE.test(processedNew))) {
+    return cleanedOld;
+  }
+
+  // 旧訳にない「人の患者」または日本語文字間スペースが後処理後も残る場合は旧訳を保持
+  if (!/\d[\d,]*人の患者/.test(cleanedOld) && /\d[\d,]*人の患者/.test(processedNew)) {
+    return cleanedOld;
+  }
+  if (!ABSTRACT_JP_SPACE_TEST_RE.test(cleanedOld) && ABSTRACT_JP_SPACE_TEST_RE.test(processedNew)) {
+    return cleanedOld;
+  }
 
   const oldCheck = validateTranslationNumbers(englishAbstract, cleanedOld);
-  const newCheck = validateTranslationNumbers(englishAbstract, cleanedNew);
+  const newCheck = validateTranslationNumbers(englishAbstract, processedNew);
   if (newCheck.missing.length > oldCheck.missing.length) {
     return cleanedOld;
   }
 
   // 原文の大数値（空白区切り 2 166 795 等を含む）の欠落・分断が新訳で悪化した場合は旧訳を保持
   const oldSplitMissing = findMissingOrSplitLargeNumbers(englishAbstract, cleanedOld);
-  const newSplitMissing = findMissingOrSplitLargeNumbers(englishAbstract, cleanedNew);
+  const newSplitMissing = findMissingOrSplitLargeNumbers(englishAbstract, processedNew);
   if (newSplitMissing.length > oldSplitMissing.length) {
     return cleanedOld;
   }
 
   // 旧訳に含まれる大数値（空白区切り・カンマ区切り・4桁以上、万・億換算正規化対応）が新訳で欠落・分断した場合は旧訳を保持
   const oldLargeNums = extractLargeNumbersFromText(cleanedOld);
-  const normNew = normalizeJapaneseNumbersForComparison(cleanedNew);
+  const normNew = normalizeJapaneseNumbersForComparison(processedNew);
   for (const plain of oldLargeNums) {
     const re = new RegExp(`(?<!\\d)${plain}(?!\\d)`);
     if (!re.test(normNew)) {
+      return cleanedOld;
+    }
+  }
+
+  // 旧訳にカンマ表記で実在する大数値（例: 35,886）は、新訳でもカンマ表記のまま保持されることを必須とする
+  const oldCommaNums = Array.from(new Set(cleanedOld.match(/\b\d{1,3}(?:,\d{3})+\b/g) || []));
+  for (const commaNum of oldCommaNums) {
+    if (!processedNew.includes(commaNum)) {
+      return cleanedOld;
+    }
+  }
+
+  // 旧訳に含まれる正規用語フレーズ（MEDICAL_TERM_FIXES正規形等）が新訳で失われていれば旧訳を保持
+  for (const phrase of CANONICAL_ABSTRACT_PHRASES) {
+    if (cleanedOld.includes(phrase) && !processedNew.includes(phrase)) {
       return cleanedOld;
     }
   }
@@ -1628,11 +1720,11 @@ export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstract
     ...(cleanedOld.match(/\d+(?:\.\d+)?\s*kg\/m²超/g) || [])
   ];
   for (const phrase of protectedPhrases) {
-    if (!cleanedNew.includes(phrase)) {
+    if (!processedNew.includes(phrase)) {
       return cleanedOld;
     }
   }
-  return cleanedNew;
+  return processedNew;
 }
 
 /**
@@ -1655,10 +1747,10 @@ ${abstract}`;
       budgetManager
     });
     if (res.ok && /[\u3040-\u30ff\u4e00-\u9faf]/.test(res.text)) {
-      return cleanSummaryArtifacts(res.text);
+      return postProcessAbstractJa(res.text);
     }
   }
-  return cleanSummaryArtifacts(await translateAbstractFull(abstract));
+  return postProcessAbstractJa(await translateAbstractFull(abstract));
 }
 
 export async function summarizePapers(papers, existingJsonPath = 'public/papers.json') {
@@ -1723,7 +1815,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
           paper.abstractJa = selectBestAbstractJa(paper.abstract, cached.abstractJa, freshAbs);
           retranslatedAbstractCount++;
         } else {
-          paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa);
+          paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa, { preserveInlineSampleParens: true });
         }
         if (guardFailReason) {
           console.warn(`[Summarizer] ⚠️ キャッシュ要約ガード不適合検出: PMID ${pmidStr} (${guardFailReason}) — 昇格最優先キューへ登録`);
@@ -1754,7 +1846,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
       paper.abstractJa = selectBestAbstractJa(paper.abstract, cached?.abstractJa, freshAbs);
       retranslatedAbstractCount++;
     } else {
-      paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa);
+      paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa, { preserveInlineSampleParens: true });
     }
 
     // ガード不合格が上限回数に達したものは無限再試行せず確定（ただしガード/モデル更新または14日経過で自動pending復帰）
@@ -1899,7 +1991,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
         paper.summaryStatus = 'pending';
         paper.summaryFailReason = `api-degraded-guard-failed:${guardFailReason}`;
       }
-      console.warn(`[Summarizer] ⚠️ 429/503劣化フォールバックにより保留（retry未消費・次回再試行）: PMID ${paper.pmid} (${guardFailReason})`);
+      console.warn(`[Summarizer] ⚠️ ガード不合格により保留 (lite生成・retry未消費・次回再試行): PMID ${paper.pmid} [理由: ${guardFailReason}, model=${meta.modelId || 'none'}]`);
     } else if (isFallbackUpgrade && prevFallbackSummary) {
       // アップグレード試行でガード不合格でも既存要約は維持
       guardFailCount++;
