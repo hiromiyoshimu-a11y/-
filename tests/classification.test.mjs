@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevance, classifyDomainWithBasis, extractInlineTextsFromXml, mergePreservedCachedPapers, normalizeFetchedTitle, normalizeFetchedAbstract } from '../src/pubmedFetcher.js';
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
-import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, postProcessAbstractJa, selectBestAbstractJa, generateWithModelPool, getLastSummarizeMeta, normalizeJapaneseNumbersForComparison, extractLargeNumbersFromText, findMissingOrSplitLargeNumbers } from '../src/summarizer.js';
+import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, unifyPatientCountUnits, extractAllNumericTokens, postProcessAbstractJa, selectBestAbstractJa, generateWithModelPool, getLastSummarizeMeta, getSummaryGuardFailureReason, normalizeJapaneseNumbersForComparison, extractLargeNumbersFromText, findMissingOrSplitLargeNumbers } from '../src/summarizer.js';
+import { generateJsonReport } from '../src/jsonGenerator.js';
 import { PRIMARY_GEMINI_MODELS, LITE_GEMINI_MODELS, ALL_GEMINI_MODELS, getPacificQuotaDate, computeEffectiveBatchCap, GeminiBudgetManager } from '../src/geminiModelPool.js';
 import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats } from '../src/paperDisplayUtils.js';
@@ -3604,5 +3605,70 @@ test('Phase 72: abstractJa deterministic post-processing, selectBestAbstractJa e
   await t.test('42991385 intact', () => {
     assert.equal(getPaperOrFail('42991385').summaryStatus, 'ok');
     assert.equal(getPaperOrFail('42991385').summaryQuality, 'primary');
+  });
+});
+
+test('Phase 73: jsonGenerator abstractJa overwrite path guard (42541479 35,886), single-source 人/例 unification for summaryJa (43209073), all-numeric-token guard, detailed retention reason', async (t) => {
+  await t.test('42541479 actual overwrite path via generateJsonReport preserves （N=35,886）', () => {
+    const p4254 = getPaperOrFail('42541479');
+    const tmpOut = '/tmp/test_p73_42541479.json';
+    try { fs.unlinkSync(tmpOut); } catch {}
+
+    // 1. Initial write preserves （N=35,886）
+    generateJsonReport([p4254], tmpOut);
+    const out1 = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
+    assert.ok((out1.papers[0].abstractJa || '').includes('（N=35,886）'), 'generateJsonReport must preserve （N=35,886）');
+    assert.ok((out1.papers[0].abstractJa || '').includes('35,886'));
+
+    // 2. Subsequent overwrite with degraded abstractJa (missing 35,886) retains prev abstractJa via selectBestAbstractJa
+    const degraded = { ...p4254, abstractJa: (p4254.abstractJa || '').replace(/（N=35,886）/g, '') };
+    generateJsonReport([degraded], tmpOut);
+    const out2 = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
+    assert.ok((out2.papers[0].abstractJa || '').includes('（N=35,886）'), 'generateJsonReport must reject degraded abstractJa lacking 35,886');
+    try { fs.unlinkSync(tmpOut); } catch {}
+  });
+
+  await t.test('43209073-style 例の患者 / 人の患者 / 名の患者 unified in summaryJa & abstractJa via single-source unifyPatientCountUnits', () => {
+    const rawSummary = '【背景】三尖弁介入の転帰を検討した。\n【方法】250例の患者と120人の患者および30名の患者を対象とした。\n【結果】100人年あたり5.2%で、人口比1.2であった。\n【結論】有効性を示した。';
+    const cleaned = cleanSummaryArtifacts(rawSummary);
+    assert.equal(/\d+(?:人|名|例)の患者/.test(cleaned), false, 'cleaned summaryJa must not contain 例の患者 or 人の患者');
+    assert.ok(cleaned.includes('250例と120例および30例'));
+    assert.ok(cleaned.includes('100人年'));
+    assert.ok(cleaned.includes('人口比'));
+    const idemp = cleanSummaryIdempotently(rawSummary, 'We studied 250 patients, 120 patients, and 30 patients; 5.2% per 100 person-years, ratio 1.2.');
+    assert.equal(/\d+(?:人|名|例)の患者/.test(idemp), false);
+    assert.equal(unifyPatientCountUnits('47例の患者を対象とした。'), '47例を対象とした。');
+    assert.equal(postProcessAbstractJa('47例の患者を対象とした。'), '47例を対象とした。');
+  });
+
+  await t.test('selectBestAbstractJa rejects retranslation dropping small numeric tokens while allowing 万/億 normalization', () => {
+    const en = 'CARTOFINDER assessed 47 patients with > 16 repetitions: RI 0.42 ± 0.13 vs 0.36 ± 0.12 (p < 0.001).';
+    const oldJa = 'CARTOFINDERは47例を評価し、16回超の反復部位でRIは0.42±0.13対0.36±0.12（P<0.001）であった。';
+    // New translation drops small integer "16"
+    const dropSmall = 'CARTOFINDERは47例を評価し、高反復部位でRIは0.42±0.13対0.36±0.12（P<0.001）であった。';
+    const chosen = selectBestAbstractJa(en, oldJa, dropSmall);
+    assert.ok(chosen.includes('16'), 'selectBestAbstractJa must retain oldAbstractJa when small numeric token 16 is dropped');
+
+    // 万/億 conversion is NOT falsely flagged
+    const enMan = 'A total of 745,041 patients and 12 centers were included.';
+    const tokensEn = extractAllNumericTokens(enMan);
+    const tokensJa = new Set(extractAllNumericTokens('計74万5,041例、12施設を対象とした。'));
+    assert.equal(tokensEn.every(tok => tokensJa.has(tok)), true);
+  });
+
+  await t.test('getSummaryGuardFailureReason exposes detailed sub-reason for retention logs', () => {
+    const dupParticle = '【背景】心房細動の検討である。\n【方法】100例をの解析した。\n【結果】成功率は85%であった。\n【結論】有効であった。';
+    const reason1 = getSummaryGuardFailureReason(dupParticle, 'We studied 100 patients; success rate was 85%.');
+    assert.ok(reason1 && reason1.includes('particle-dup'), `Expected particle-dup sub-reason, got ${reason1}`);
+    const foreign = '【背景】心房細動Блокの検討である。\n【方法】100例を解析した。\n【結果】成功率は85%であった。\n【結論】有効であった。';
+    const reason2 = getSummaryGuardFailureReason(foreign, 'We studied 100 patients; success rate was 85%.');
+    assert.ok(reason2 && reason2.includes('foreign-script'), `Expected foreign-script sub-reason, got ${reason2}`);
+  });
+
+  await t.test('42991385 intact (ok / primary / N=38)', () => {
+    const p4299 = getPaperOrFail('42991385');
+    assert.equal(p4299.summaryStatus, 'ok');
+    assert.equal(p4299.summaryQuality, 'primary');
+    assert.equal(p4299.sampleSize, 38);
   });
 });

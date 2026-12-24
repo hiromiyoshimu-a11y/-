@@ -761,6 +761,16 @@ export async function translateAbstractFull(abstract) {
 import fs from 'fs';
 
 /**
+ * 単一ソースの人/例表記統一関数（summaryJa / abstractJa / titleJa 共通）。
+ * 「○人の患者」「○名の患者」「○例の患者」を「○例」へ統一し、
+ * 「人年」「人口」「患者年」等の複合語・単独の「患者」は保護する。
+ */
+export function unifyPatientCountUnits(text) {
+  if (!text) return '';
+  return String(text).replace(/(\d[\d,]*(?:[〜～~-]\d[\d,]*)?)\s*(?:人|名|例)の患者/g, '$1例');
+}
+
+/**
  * 要約文・タイトル中の定型挿入および「〜しる」「〜りる」等の語尾誤りを除去・補正する
  */
 export function cleanSummaryArtifacts(text, options = {}) {
@@ -770,6 +780,7 @@ export function cleanSummaryArtifacts(text, options = {}) {
   if (!preserveInlineSampleParens) {
     s = s.replace(/[（(]\s*(?:[^()（）\n]*?(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/)?\s*(?:症例数\s*[:：]\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明)|N\s*=\s*(?:[\d,]+\s*(?:例|頭|検体)?|不明))\s*[）)]/g, '');
   }
+  s = unifyPatientCountUnits(s);
   s = s.replace(/[（(]\s*(?:無作為化比較試験|メタ分析|前向き研究|後ろ向き研究|観察研究|症例報告|臨床試験|基礎研究|試験プロトコル)[^()（）\n]*(?:[（(][^()（）\n]*[）)][^()（）\n]*)?\/[^()（）\n]*[）)]/g, '');
   // 2. 語尾誤り（〜しる / 〜りる / ありる / なりる）・助詞重複・見出し断片・訳語誤りの補正
   s = s.replace(/(【[^】]+】)\s*(?:および|と)関連性[:：]\s*/g, '$1')
@@ -1492,7 +1503,11 @@ export function getSummaryGuardFailureReason(text, abstract = '') {
   }
   if (/(?:…|\.\.\.|[:：、,]\s*[。.]?|[:：、,はをがにでと])\s*$/m.test(s)) return 'truncated-end';
   if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(s)) return 'hangul';
-  return 'predicate-or-language-guard';
+  if (/[\u0400-\u04FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F]/.test(s)) return 'predicate-or-language-guard:foreign-script';
+  if (/(?:です|ます|でした|ました)[。.\s\n]?/.test(s)) return 'predicate-or-language-guard:polite-form';
+  if (/(?:をの|にに|はは|がが|をを|でで)/.test(s)) return 'predicate-or-language-guard:particle-dup';
+  if (/\d+(?:人|例)の患者/.test(s)) return 'predicate-or-language-guard:patient-unit-mismatch';
+  return 'predicate-or-language-guard:predicate-or-structure';
 }
 
 /**
@@ -1626,9 +1641,24 @@ const CANONICAL_ABSTRACT_PHRASES = Array.from(new Set([
 ]));
 
 /**
+ * テキスト中の全数値トークン（大小問わず、カンマ・空白・万・億正規化後、西暦19xx/20xxおよびNCT番号除外）を抽出する。
+ */
+export function extractAllNumericTokens(text) {
+  const stripped = String(text || '').replace(/\bNCT\d+\b/gi, '');
+  const norm = normalizeJapaneseNumbersForComparison(stripped);
+  const found = new Set();
+  for (const m of norm.matchAll(/\d+(?:\.\d+)?/g)) {
+    const tok = m[0];
+    if (/^(?:19|20)\d{2}$/.test(tok)) continue;
+    found.add(tok);
+  }
+  return Array.from(found);
+}
+
+/**
  * abstractJa（新規生成・再翻訳）の採用前決定的後処理。
  * 医療用語統一（単一ソース normalizeMedicalTerms 再利用）、外国語スクリプト除去、
- * 日本語文字間・句読点周りスペース除去、「人の患者」→「例」統一、
+ * 日本語文字間・句読点周りスペース除去、単一ソース unifyPatientCountUnits による人/例統一、
  * 空白区切り大数値および1万以上（5桁以上）のカンマ表記整形を適用する。
  */
 export function postProcessAbstractJa(text) {
@@ -1637,8 +1667,7 @@ export function postProcessAbstractJa(text) {
   s = normalizeMedicalTerms(s);
   s = s.replace(/ペнтаスライン/g, 'ペンタスプライン');
   s = s.replace(FOREIGN_SCRIPT_GLOBAL_RE, '');
-  s = s.replace(/(\d[\d,]*)人の患者/g, '$1例');
-  s = s.replace(/(\d[\d,]*)名の患者/g, '$1例');
+  s = unifyPatientCountUnits(s);
   s = s.replace(ABSTRACT_JP_SPACE_GLOBAL_RE, '');
   // 空白区切り大数値（例: 2 166 795）をカンマ表記へ整形
   s = s.replace(/\b(\d{1,3}(?:[ \u00A0]\d{3})+)\b/g, (m) => m.replace(/[ \u00A0]/g, ','));
@@ -1668,8 +1697,8 @@ export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstract
     return cleanedOld;
   }
 
-  // 旧訳にない「人の患者」または日本語文字間スペースが後処理後も残る場合は旧訳を保持
-  if (!/\d[\d,]*人の患者/.test(cleanedOld) && /\d[\d,]*人の患者/.test(processedNew)) {
+  // 旧訳にない「人の患者」「例の患者」または日本語文字間スペースが後処理後も残る場合は旧訳を保持
+  if (!/\d[\d,]*(?:人|名|例)の患者/.test(cleanedOld) && /\d[\d,]*(?:人|名|例)の患者/.test(processedNew)) {
     return cleanedOld;
   }
   if (!ABSTRACT_JP_SPACE_TEST_RE.test(cleanedOld) && ABSTRACT_JP_SPACE_TEST_RE.test(processedNew)) {
@@ -1680,6 +1709,24 @@ export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstract
   const newCheck = validateTranslationNumbers(englishAbstract, processedNew);
   if (newCheck.missing.length > oldCheck.missing.length) {
     return cleanedOld;
+  }
+
+  // 原文の全数値トークン（小数値・小さい整数も含む、万/億・カンマ/空白正規化対応）について、
+  // 旧訳より欠落が増える場合、または旧訳で正しく保持されていた数値トークンが新訳で失われた場合は旧訳を保持
+  const enAllTokens = extractAllNumericTokens(englishAbstract);
+  if (enAllTokens.length > 0) {
+    const oldAllTokens = new Set(extractAllNumericTokens(cleanedOld));
+    const newAllTokens = new Set(extractAllNumericTokens(processedNew));
+    const oldMissingTokens = enAllTokens.filter(t => !oldAllTokens.has(t));
+    const newMissingTokens = enAllTokens.filter(t => !newAllTokens.has(t));
+    if (newMissingTokens.length > oldMissingTokens.length) {
+      return cleanedOld;
+    }
+    for (const tok of enAllTokens) {
+      if (oldAllTokens.has(tok) && !newAllTokens.has(tok)) {
+        return cleanedOld;
+      }
+    }
   }
 
   // 原文の大数値（空白区切り 2 166 795 等を含む）の欠落・分断が新訳で悪化した場合は旧訳を保持

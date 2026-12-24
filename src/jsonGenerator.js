@@ -1,6 +1,6 @@
 import fs from 'fs';
 import { hasPaperAbstract } from './nonArticleFilter.js';
-import { validateTranslationNumbers, cleanSummaryArtifacts, cleanSummaryIdempotently, sanitizeTranslatedTitle } from './summarizer.js';
+import { validateTranslationNumbers, cleanSummaryArtifacts, cleanSummaryIdempotently, sanitizeTranslatedTitle, postProcessAbstractJa, selectBestAbstractJa } from './summarizer.js';
 import path from 'path';
 
 /**
@@ -58,7 +58,13 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json', op
       allAuthors: ensuredAllAuthors,
       titleJa: paper.titleJa ? sanitizeTranslatedTitle(paper.titleJa) : paper.titleJa,
       summaryJa: paper.summaryJa ? cleanSummaryIdempotently(paper.summaryJa, paper.abstract) : paper.summaryJa,
-      abstractJa: paper.abstractJa ? cleanSummaryArtifacts(paper.abstractJa) : paper.abstractJa,
+      abstractJa: paper.abstractJa
+        ? (prev?.abstractJa
+            ? (prev.abstractJa === paper.abstractJa
+                ? cleanSummaryArtifacts(paper.abstractJa, { preserveInlineSampleParens: true })
+                : selectBestAbstractJa(paper.abstract, prev.abstractJa, paper.abstractJa))
+            : postProcessAbstractJa(paper.abstractJa))
+        : paper.abstractJa,
       isNew,
       firstSeen
     };
