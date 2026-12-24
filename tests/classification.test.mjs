@@ -3381,7 +3381,7 @@ test('Phase 70: citation preservation on merge (42430079), idempotent summary cl
 
 test('Phase 71: Gemini free-tier model pools, Pacific midnight daily budget persistence, RPM/TPM pacing, pending bonus cap, space-separated large numbers & 42517218 continuous check, 万/億 normalization', async (t) => {
   await t.test('model pool routing: primary rotation -> 429 immediate failover -> lite pool -> 404 invalid exclusion', async () => {
-    assert.deepEqual(PRIMARY_GEMINI_MODELS.map(m => m.id), ['gemini-3.8-flash', 'gemini-3.6-flash']);
+    assert.deepEqual(PRIMARY_GEMINI_MODELS.map(m => m.id), ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-2.5-flash']);
     assert.deepEqual(LITE_GEMINI_MODELS.map(m => m.id), ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
 
     const bm = new GeminiBudgetManager({ persist: false });
@@ -3397,11 +3397,14 @@ test('Phase 71: Gemini free-tier model pools, Pacific midnight daily budget pers
       }
     });
     assert.equal(res1.ok, true);
-    assert.equal(res1.modelId, 'gemini-3.5-flash-lite');
-    assert.equal(res1.tier, 'lite');
-    assert.deepEqual(tried, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+    assert.equal(res1.modelId, 'gemini-3.7-flash');
+    assert.equal(res1.tier, 'primary');
+    assert.deepEqual(tried, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.7-flash']);
 
-    // Primary pool is now exhausted (3.8 exhausted + 3.6 invalid) -> next call goes directly to lite pool without retrying 3.8 or 3.6
+    // Exhaust remaining primary models -> next call goes directly to lite pool without retrying exhausted/invalid primary models
+    bm.markExhausted('gemini-3.7-flash', '429');
+    bm.markExhausted('gemini-3.5-flash', '429');
+    bm.markExhausted('gemini-2.5-flash', '429');
     assert.equal(bm.isPoolExhausted('primary'), true);
     const tried2 = [];
     const res2 = await generateWithModelPool({
@@ -3588,15 +3591,14 @@ test('Phase 72: abstractJa deterministic post-processing, selectBestAbstractJa e
       budgetManager: bm,
       generateFn: async (modelId) => {
         calls.push(modelId);
-        if (modelId === 'gemini-3.8-flash') throw new Error('503 Service Unavailable: high demand');
-        if (modelId === 'gemini-3.6-flash') throw new Error('503 Service Unavailable: high demand');
+        if (PRIMARY_GEMINI_MODELS.some(m => m.id === modelId)) throw new Error('503 Service Unavailable: high demand');
         return '【背景】テストである。\n【方法】テストした。\n【結果】47例でRI 0.42±0.13対0.36±0.12（P<0.001）であった。\n【結論】有効であった。';
       }
     });
     assert.equal(res.ok, true);
     assert.equal(res.modelId, 'gemini-3.5-flash-lite');
     // Each 503 model was called exactly ONCE (no same-model retry burning quota)
-    assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+    assert.deepEqual(calls, [...PRIMARY_GEMINI_MODELS.map(m => m.id), 'gemini-3.5-flash-lite']);
     // 503 must NOT permanently mark primary models as daily-exhausted
     assert.equal(bm.getRemainingDailyQuota('gemini-3.8-flash'), 20);
     assert.equal(bm.getRemainingDailyQuota('gemini-3.6-flash'), 20);
@@ -3663,6 +3665,60 @@ test('Phase 73: jsonGenerator abstractJa overwrite path guard (42541479 35,886),
     const foreign = '【背景】心房細動Блокの検討である。\n【方法】100例を解析した。\n【結果】成功率は85%であった。\n【結論】有効であった。';
     const reason2 = getSummaryGuardFailureReason(foreign, 'We studied 100 patients; success rate was 85%.');
     assert.ok(reason2 && reason2.includes('foreign-script'), `Expected foreign-script sub-reason, got ${reason2}`);
+  });
+
+  await t.test('42991385 intact (ok / primary / N=38)', () => {
+    const p4299 = getPaperOrFail('42991385');
+    assert.equal(p4299.summaryStatus, 'ok');
+    assert.equal(p4299.summaryQuality, 'primary');
+    assert.equal(p4299.sampleSize, 38);
+  });
+});
+
+test('Phase 74: 5-model primary pool order & limits, 43205526 badge N=773, 43201476 single-center retrospective design & over-classification guard', async (t) => {
+  await t.test('PRIMARY_GEMINI_MODELS has 5 models in exact order with RPD 20 / RPM 5 / TPM 250000', () => {
+    assert.deepEqual(
+      PRIMARY_GEMINI_MODELS.map(m => m.id),
+      ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-2.5-flash']
+    );
+    for (const m of PRIMARY_GEMINI_MODELS) {
+      assert.equal(m.tier, 'primary');
+      assert.equal(m.rpd, 20);
+      assert.equal(m.rpm, 5);
+      assert.equal(m.tpm, 250000);
+    }
+  });
+
+  await t.test('PMID 43205526 badge N=773 (not 6,432) & classifier matches', () => {
+    const p4320 = getPaperOrFail('43205526');
+    assert.equal(p4320.sampleSize, 773);
+    assert.equal(p4320.sampleUnit, '例');
+    const re = classifyStudyDesignAndSampleSize(p4320.title, p4320.abstract, p4320.publicationTypes || [], p4320.meshTerms || []);
+    assert.equal(re.sampleSize, 773);
+    assert.equal(re.designRank, 3);
+    assert.equal(getEvidenceLevelMeta(p4320).label, '観察研究');
+  });
+
+  await t.test('PMID 43201476 single-center retrospective before-and-after (N=311件, 観察研究, NOT 前向き/多施設)', () => {
+    const p43201 = getPaperOrFail('43201476');
+    assert.equal(p43201.sampleSize, 311);
+    assert.equal(p43201.sampleUnit, '件');
+    assert.equal(p43201.designRank, 3);
+    assert.equal(p43201.studyTypeLabel, '観察研究・その他');
+    assert.equal(getEvidenceLevelMeta(p43201).label, '観察研究');
+    assert.equal(/前向き|多施設/.test(p43201.studyTypeLabel || ''), false);
+    assert.equal(/前向き|多施設/.test(p43201.summaryJa || ''), false);
+    const re = classifyStudyDesignAndSampleSize(p43201.title, p43201.abstract, p43201.publicationTypes || [], p43201.meshTerms || []);
+    assert.equal(re.designRank, 3);
+    assert.equal(re.sampleSize, 311);
+    // Retrospective analysis of a prospective registry must NOT be over-classified as prospective (rank 2)
+    const retroOfProsp = classifyStudyDesignAndSampleSize(
+      'Outcomes of ablation',
+      'METHODS: This single-center, retrospective analysis of a prospective registry included 311 procedures.',
+      ['Journal Article'],
+      []
+    );
+    assert.equal(retroOfProsp.designRank, 3);
   });
 
   await t.test('42991385 intact (ok / primary / N=38)', () => {

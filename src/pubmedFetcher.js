@@ -584,10 +584,13 @@ export function classifyStudyDesignAndSampleSize(titleOrLower, abstractOrLower, 
     designBasis = 'text:database/pharmacovigilance';
   } else {
     const absBeforeConclusion = lowerAbs.split(/\bconclusions?(?:\s+and\s+relevance)?\s*:/i)[0] || lowerAbs;
+    const isExplicitRetrospectiveStudy = /\bthis\s+(?:single[- ]center,?\s+|multi[- ]?center,?\s+)?retrospective\b|\bretrospective(?:,\s*|\s+)(?:single[- ]center|multi[- ]?center|before[- ]and[- ]after|observational|cohort|analysis|study)\b/i.test(absBeforeConclusion);
     if (
-      lowerTitle.includes('prospective') ||
-      /\bprospective(?:,\s*|\s+)(?:(?:multicenter|multi-center|single-center|observational|cohort|international|nationwide|clinical|open-label|non-?randomi[sz]ed)\s+){0,3}(?:study|cohort|registry|analysis|evaluation)\b/i.test(absBeforeConclusion) ||
-      absBeforeConclusion.includes('prospectively enrolled')
+      !isExplicitRetrospectiveStudy && (
+        lowerTitle.includes('prospective') ||
+        /\bprospective(?:,\s*|\s+)(?:(?:multicenter|multi-center|single-center|observational|cohort|international|nationwide|clinical|open-label|non-?randomi[sz]ed)\s+){0,3}(?:study|cohort|registry|analysis|evaluation)\b/i.test(absBeforeConclusion) ||
+        absBeforeConclusion.includes('prospectively enrolled')
+      )
     ) {
       designRank = 2;
       studyTypeLabel = '前向き研究 (Prospective)';
