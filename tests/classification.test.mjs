@@ -9,6 +9,7 @@ import { generateJsonReport } from '../src/jsonGenerator.js';
 import { PRIMARY_GEMINI_MODELS, LITE_GEMINI_MODELS, ALL_GEMINI_MODELS, getPacificQuotaDate, computeEffectiveBatchCap, GeminiBudgetManager } from '../src/geminiModelPool.js';
 import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats, formatDataUpdateBadgeText } from '../src/paperDisplayUtils.js';
+import { YOUTUBE_CHANNEL_URL, getPaperYoutubeVideo } from '../src/youtubeVideos.js';
 import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_IIS_HARD_PATH_LIMIT, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_CHUNK_DATA_LEN, KV_MAX_CHUNKS_LEGACY, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, getUrlPathLength, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
@@ -3757,5 +3758,30 @@ test('Phase 75: minimal データ更新成功 label aligned with latestSyncInfo.
     assert.equal(p4299.summaryStatus, 'ok');
     assert.equal(p4299.summaryQuality, 'primary');
     assert.equal(p4299.sampleSize, 38);
+  });
+});
+
+test('YouTube integration: channel link (@eppapers5min) & 解説動画あり！ badge/filter resolution', async (t) => {
+  await t.test('getPaperYoutubeVideo resolves by PMID, aliasPmids, normalized DOI, and group siblings', () => {
+    assert.equal(YOUTUBE_CHANNEL_URL, 'https://www.youtube.com/@eppapers5min');
+    const mockMap = {
+      '43205526': { url: 'https://www.youtube.com/watch?v=abc123', title: 'AI心電図解説' },
+      '10.1016/j.hrthm.2026.01.001': { url: 'https://www.youtube.com/watch?v=doi456', title: 'DOI解説' }
+    };
+    assert.equal(getPaperYoutubeVideo({ pmid: '43205526' }, [], mockMap)?.url, 'https://www.youtube.com/watch?v=abc123');
+    assert.equal(getPaperYoutubeVideo({ pmid: '99999999', aliasPmids: ['43205526'] }, [], mockMap)?.url, 'https://www.youtube.com/watch?v=abc123');
+    assert.equal(getPaperYoutubeVideo({ pmid: '88888888', doi: 'https://doi.org/10.1016/J.HRTHM.2026.01.001' }, [], mockMap)?.url, 'https://www.youtube.com/watch?v=doi456');
+    assert.equal(getPaperYoutubeVideo({ pmid: '77777777' }, [{ pmid: '43205526' }], mockMap)?.url, 'https://www.youtube.com/watch?v=abc123');
+    assert.equal(getPaperYoutubeVideo({ pmid: '00000000' }, [], mockMap), null);
+  });
+
+  await t.test('index.html & webApp.js wire channel links, 解説動画あり！ badge, modal button, and video filter', () => {
+    const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    assert.ok(html.includes('https://www.youtube.com/@eppapers5min'));
+    assert.ok(html.includes('<option value="video">🎬 解説動画あり</option>'));
+    const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+    assert.ok(webAppSrc.includes('🎬 解説動画あり！'));
+    assert.ok(webAppSrc.includes('🎬 解説動画を見る (YouTube) ↗'));
+    assert.ok(webAppSrc.includes("currentFilterTab === 'video'"));
   });
 });

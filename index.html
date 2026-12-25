@@ -68,6 +68,10 @@
           </div>
         </div>
         <div class="header-actions">
+          <a href="https://www.youtube.com/@eppapers5min" target="_blank" rel="noopener noreferrer" class="youtube-header-btn" aria-label="YouTube解説チャンネルを開く" title="論文解説YouTubeチャンネル (@eppapers5min)">
+            <span class="yt-play-icon">▶</span>
+            <span>YouTube</span>
+          </a>
           <button id="toggleSearchBtn" class="icon-btn" aria-label="検索バーを開く" title="キーワード検索を開く">
             <span>🔍</span>
           </button>
@@ -98,6 +102,7 @@
             <option value="meta">📊 メタ解析</option>
             <option value="prospective">🔵 前向き研究</option>
             <option value="case">🔴 症例報告</option>
+            <option value="video">🎬 解説動画あり</option>
             <option value="bookmarks">❤️ ブックマーク</option>
             <option value="read" id="readTabBtn">☑ 既読のみ (0)</option>
             <option value="show_all" id="showAllTabBtn">📋 全件表示 (0)</option>
@@ -539,6 +544,18 @@
           <div class="settings-group">
             <div class="settings-group-title">🧭 ガイド・端末連携</div>
             <div class="settings-action-list">
+              <!-- YouTube解説チャンネル -->
+              <a href="https://www.youtube.com/@eppapers5min" target="_blank" rel="noopener noreferrer" class="settings-action-row" style="text-decoration: none; color: inherit;">
+                <div class="settings-action-left">
+                  <span class="settings-action-icon">🎬</span>
+                  <div>
+                    <div class="settings-action-title">公式YouTubeチャンネル（EP論文5分解説）</div>
+                    <div class="settings-action-desc">@eppapers5min — 注目論文を5分でわかりやすく解説</div>
+                  </div>
+                </div>
+                <span class="settings-action-arrow">↗</span>
+              </a>
+
               <!-- ④ 端末同期 -->
               <button type="button" id="settingsDeviceSyncBtn" class="settings-action-row">
                 <div class="settings-action-left">

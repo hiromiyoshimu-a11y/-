@@ -7,6 +7,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
+import { YOUTUBE_CHANNEL_URL, getPaperYoutubeVideo } from './youtubeVideos.js';
 import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, normalizeMedicalTerms, computeDatasetQualityStats, formatDataUpdateBadgeText } from './paperDisplayUtils.js';
 import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_MAX_CHUNKS, isValidPaperDataset, isValidKvAppKey, decodeKvPathSafeValue, buildKvUpdateUrl, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from './syncCryptoUtils.js';
 
@@ -2664,7 +2665,7 @@ function renderActiveFilterBar(searchText, periodVal, filteredCount, groupCount)
     chips.push({ key: 'search', label: `🔍 「${searchText}」: ${filteredCount}件` });
   }
   if (currentFilterTab !== 'all') {
-    const tabLabels = { new: '✨ 発行7日以内', rct: '🟢 RCT', meta: '📊 メタ解析', prospective: '🔵 前向き', case: '🔴 症例', bookmarks: '❤️ ブックマーク', read: '☑ 既読', show_all: '📋 全件' };
+    const tabLabels = { new: '✨ 発行7日以内', rct: '🟢 RCT', meta: '📊 メタ解析', prospective: '🔵 前向き', case: '🔴 症例', video: '🎬 解説動画あり', bookmarks: '❤️ ブックマーク', read: '☑ 既読', show_all: '📋 全件' };
     chips.push({ key: 'tab', label: tabLabels[currentFilterTab] || currentFilterTab });
   }
   if (newOnlyFilter) {
@@ -2827,8 +2828,8 @@ function renderPapers() {
     if (currentFilterTab === 'read') {
       // 「既読のみ」タブ：既読がついているものだけ表示
       if (!isRead) return false;
-    } else if (currentFilterTab === 'show_all') {
-      // 「全件表示」タブ：既読・未読問わず全件表示
+    } else if (currentFilterTab === 'show_all' || currentFilterTab === 'video') {
+      // 「全件表示」「解説動画あり」タブ：既読・未読問わず対象を表示
     } else {
       // デフォルト（未読のみ、新着、RCT、前向き、症例、ブックマーク等の通常タブ）：
       // 既読がついているものは表示から隠す！
@@ -2842,6 +2843,7 @@ function renderPapers() {
     const isNewGroup = matchesNewFilterForPaper(paper, allGroupsMap.get(pmidStr) || [], nowMs, 7);
     if ((currentFilterTab === 'new' || newOnlyFilter) && !isNewGroup) return false;
     if (['rct', 'meta', 'prospective', 'case'].includes(currentFilterTab) && !matchesDesignFilter(paper, currentFilterTab)) return false;
+    if (currentFilterTab === 'video' && !getPaperYoutubeVideo(paper, allGroupsMap.get(pmidStr) || [])) return false;
     if (currentFilterTab === 'bookmarks' && !isBookmarked) return false;
 
     // 分野・領域フィルター（EP/アブレーション 上室性・心室性 / デバイス / 基礎・その他）
@@ -2962,6 +2964,10 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
     const titleJaHtml = highlightEscapedHtml(escapeHtml(normalizeMedicalTerms(paper.titleJa || paper.title)), searchText);
     const titleEnHtml = highlightEscapedHtml(escapeHtml(paper.title), searchText);
     const cardSiblings = related.length > 0 ? related : (currentAllGroupsMap.get(pmidStr) || []);
+    const ytVideo = getPaperYoutubeVideo(paper, cardSiblings);
+    const ytBadgeHtml = ytVideo
+      ? `<a class="youtube-video-badge" href="${escapeHtml(ytVideo.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" onpointerdown="event.stopPropagation();" ontouchstart="event.stopPropagation();" title="${escapeHtml(ytVideo.title || 'YouTubeで解説動画を見る')}">🎬 解説動画あり！</a>`
+      : '';
     const effSum = getEffectiveSummary(paper, cardSiblings);
     const fallbackNoteHtml = effSum.status === 'group-fallback' && effSum.sourcePaper
       ? `<div style="font-size:11.5px; color: var(--text-muted); margin-bottom:4px;">※同一グループの要約済み論文（PMID ${escapeHtml(String(effSum.sourcePaper.pmid))}${effSum.sourcePaper.sampleSize > 0 ? `・N=${effSum.sourcePaper.sampleSize.toLocaleString()}${effSum.sourcePaper.sampleUnit || '例'}` : ''}）の要点を参照表示（本論文と症例数が異なる場合があります）</div>`
@@ -3000,6 +3006,7 @@ function renderPaperCardHtml({ rep: paper, related }, searchText) {
             ${domainBadgeHtml}
             <span class="design-badge ${evMeta.badgeClass}" title="研究デザイン: ${escapeHtml(evMeta.detailLabel)}">${escapeHtml(evMeta.label)}</span>
             ${isNoAbstract ? '<span class="domain-badge pending-abs">⏳ 抄録待ち</span>' : ''}
+            ${ytBadgeHtml}
             <span class="sample-badge">👥 ${sampleStr}</span>
           </div>
           <div class="card-actions" onclick="event.stopPropagation();" onpointerdown="event.stopPropagation();" ontouchstart="event.stopPropagation();">
@@ -3163,11 +3170,17 @@ window.openDetail = function(pmid, options = {}) {
   formattedAbsEn = formattedAbsEn
     .replace(/\b(BACKGROUND AND AIMS|BACKGROUND AND OBJECTIVES|BACKGROUND & AIMS|BACKGROUND|OBJECTIVES?|AIMS?|METHODS AND RESULTS|METHODS & RESULTS|METHODS|RESULTS|CONCLUSIONS?):\n?/gi, '<span class="abs-header-badge" style="text-transform:uppercase;">$1</span>');
 
+  const modalYtVideo = getPaperYoutubeVideo(paper, modalSiblings);
+  const modalYtBtnHtml = modalYtVideo
+    ? `<a class="action-btn youtube-btn" href="${escapeHtml(modalYtVideo.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(modalYtVideo.title || 'YouTubeで解説動画を見る')}">🎬 解説動画を見る (YouTube) ↗</a>`
+    : '';
+
   modalBody.innerHTML = `
     <div class="detail-title-ja">${escapeHtml(normalizeMedicalTerms(paper.titleJa || paper.title))}</div>
     <div class="detail-title-en">(${escapeHtml(paper.title)})</div>
 
     <div class="action-row" style="flex-wrap: wrap; gap: 8px;">
+      ${modalYtBtnHtml}
       <button class="action-btn ${isRead ? 'primary' : ''}" onclick="toggleRead('${paper.pmid}'); openDetail('${paper.pmid}');">
         ${isRead ? '☑ 既読マーク中 (タップで未読化)' : '☐ 既読マークを付ける'}
       </button>
