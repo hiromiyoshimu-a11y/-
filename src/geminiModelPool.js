@@ -5,9 +5,13 @@ export const PRIMARY_GEMINI_MODELS = [
   { id: 'gemini-3.8-flash', tier: 'primary', rpd: 20, rpm: 5, tpm: 250000 },
   { id: 'gemini-3.6-flash', tier: 'primary', rpd: 20, rpm: 5, tpm: 250000 },
   { id: 'gemini-3.7-flash', tier: 'primary', rpd: 20, rpm: 5, tpm: 250000 },
-  { id: 'gemini-3.5-flash', tier: 'primary', rpd: 20, rpm: 5, tpm: 250000 },
-  { id: 'gemini-2.5-flash', tier: 'primary', rpd: 20, rpm: 5, tpm: 250000 }
+  { id: 'gemini-3.5-flash', tier: 'primary', rpd: 20, rpm: 5, tpm: 250000 }
 ];
+
+// /v1beta/models 一覧には残るが generateContent が 404 ("no longer available to new users") となる廃止済みID
+export const DEPRECATED_UNAVAILABLE_MODEL_IDS = new Set([
+  'gemini-2.5-flash'
+]);
 
 export const LITE_GEMINI_MODELS = [
   { id: 'gemini-3.5-flash-lite', tier: 'lite', rpd: 500, rpm: 15, tpm: 250000 },

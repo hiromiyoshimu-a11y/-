@@ -62,8 +62,8 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json', op
         ? (prev?.abstractJa
             ? (prev.abstractJa === paper.abstractJa
                 ? cleanSummaryArtifacts(paper.abstractJa, { preserveInlineSampleParens: true })
-                : selectBestAbstractJa(paper.abstract, prev.abstractJa, paper.abstractJa))
-            : postProcessAbstractJa(paper.abstractJa))
+                : selectBestAbstractJa(paper.abstract, prev.abstractJa, paper.abstractJa, { pmid: pmidStr }))
+            : selectBestAbstractJa(paper.abstract, '', paper.abstractJa, { pmid: pmidStr }))
         : paper.abstractJa,
       isNew,
       firstSeen

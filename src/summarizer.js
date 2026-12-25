@@ -9,6 +9,7 @@ import {
   PRIMARY_GEMINI_MODELS,
   LITE_GEMINI_MODELS,
   ALL_GEMINI_MODELS,
+  DEPRECATED_UNAVAILABLE_MODEL_IDS,
   GeminiBudgetManager,
   estimatePromptTokens,
   computeEffectiveBatchCap
@@ -252,21 +253,30 @@ export async function verifyGeminiModelPoolIds(budgetManager = sharedBudgetManag
       return { checked: false, validIds: [], invalidIds: [] };
     }
     const json = await res.json();
-    const available = new Set((json.models || []).map(m => String(m.name || '').replace(/^models\//, '')));
+    const available = new Set(
+      (json.models || [])
+        .filter(m => !Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes('generateContent'))
+        .map(m => String(m.name || '').replace(/^models\//, ''))
+        .filter(id => !DEPRECATED_UNAVAILABLE_MODEL_IDS.has(id))
+    );
     const validIds = [];
     const invalidIds = [];
-    for (const spec of ALL_GEMINI_MODELS) {
-      if (available.has(spec.id)) {
+    for (const spec of budgetManager.models || ALL_GEMINI_MODELS) {
+      if (available.has(spec.id) && !DEPRECATED_UNAVAILABLE_MODEL_IDS.has(spec.id)) {
         validIds.push(spec.id);
       } else {
         invalidIds.push(spec.id);
-        budgetManager.markInvalidModel(spec.id, 'model-not-in-api-list');
-        console.warn(`[ModelPool] ❌ 無効モデルIDをプールから除外: ${spec.id}`);
+        budgetManager.markInvalidModel(
+          spec.id,
+          DEPRECATED_UNAVAILABLE_MODEL_IDS.has(spec.id) ? 'deprecated-404-pre-excluded' : 'model-not-in-api-list'
+        );
+        console.warn(`[ModelPool] ❌ 無効モデルIDを事前除外: ${spec.id}`);
       }
     }
-    const configuredIds = new Set(ALL_GEMINI_MODELS.map(m => m.id));
+    const configuredIds = new Set((budgetManager.models || ALL_GEMINI_MODELS).map(m => m.id));
     const candidatePrimaryFlashIds = [...available].filter(id =>
       !configuredIds.has(id) &&
+      !DEPRECATED_UNAVAILABLE_MODEL_IDS.has(id) &&
       /^gemini-[\d.]+-flash(?:-\d+)?$/i.test(id) &&
       !/lite|exp|preview|tts|image|audio|live|thinking/i.test(id)
     ).sort();
@@ -1685,11 +1695,42 @@ export function postProcessAbstractJa(text) {
  * - 旧訳に実在する正規用語フレーズ（MEDICAL_TERM_FIXES正規形等、例: 僧帽弁峡部（MI）ライン）の喪失
  * - 比較・閾値フレーズ（例: 6.7%対16.3%, 25 kg/m²超）の欠落
  */
-export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstractJa) {
+export function selectBestAbstractJa(englishAbstract, oldAbstractJa, newAbstractJa, options = {}) {
+  const pmidTag = options?.pmid ? `PMID ${options.pmid}` : 'PMID unknown';
   const cleanedOld = cleanSummaryArtifacts(oldAbstractJa || '', { preserveInlineSampleParens: true });
+  const hasUsableOld = Boolean(cleanedOld) && !/抄録なし|抄録準備中/.test(cleanedOld);
   const rawNew = String(newAbstractJa || '');
   const processedNew = postProcessAbstractJa(rawNew);
-  if (!cleanedOld || /抄録なし|抄録準備中/.test(cleanedOld)) return processedNew;
+
+  // 単一ソース hasMissingProperNouns（Phase 19テストと同一関数）で固有名詞欠落を照合する
+  if (processedNew && englishAbstract) {
+    const newNounCheck = hasMissingProperNouns(englishAbstract, processedNew);
+    if (!newNounCheck.ok) {
+      const missingList = newNounCheck.missing.join(',');
+      if (hasUsableOld) {
+        const oldNounCheck = hasMissingProperNouns(englishAbstract, cleanedOld);
+        if (oldNounCheck.ok || newNounCheck.missing.length >= oldNounCheck.missing.length) {
+          console.warn(`[Summarizer] ⚠️ abstractJa固有名詞欠落により旧訳維持: ${pmidTag} [理由: proper-noun-missing:${missingList}]`);
+          return cleanedOld;
+        }
+      } else {
+        console.warn(`[Summarizer] ⚠️ abstractJa固有名詞欠落により保留（次回再生成）: ${pmidTag} [理由: proper-noun-missing:${missingList}]`);
+        return '';
+      }
+    }
+    if (/[（(]\s*[）)]/.test(processedNew)) {
+      if (hasUsableOld && !/[（(]\s*[）)]/.test(cleanedOld)) {
+        console.warn(`[Summarizer] ⚠️ abstractJa空括弧混入により旧訳維持: ${pmidTag} [理由: empty-parens]`);
+        return cleanedOld;
+      }
+      if (!hasUsableOld) {
+        console.warn(`[Summarizer] ⚠️ abstractJa空括弧混入により保留（次回再生成）: ${pmidTag} [理由: empty-parens]`);
+        return '';
+      }
+    }
+  }
+
+  if (!hasUsableOld) return processedNew;
   if (!processedNew) return cleanedOld;
 
   // 旧訳にない外国語スクリプト（生の新訳に混入していた場合を含む）を遮断
@@ -1794,7 +1835,26 @@ ${abstract}`;
       budgetManager
     });
     if (res.ok && /[\u3040-\u30ff\u4e00-\u9faf]/.test(res.text)) {
-      return postProcessAbstractJa(res.text);
+      const firstPass = postProcessAbstractJa(res.text);
+      const nounCheck = hasMissingProperNouns(abstract, firstPass);
+      if (nounCheck.ok) return firstPass;
+      // 固有名詞欠落を検出した場合は欠落トークンを明示して1回のみ再翻訳を試みる
+      if (!budgetManager.isPoolExhausted('lite')) {
+        const retryPrompt = `${prompt}\n\n【重要修正指示】以下の英字固有名詞・遺伝子名・略語が訳文から欠落していたため、必ず原文どおりの綴りで訳文に含めること: ${nounCheck.missing.join(', ')}`;
+        const retryRes = await generateWithModelPool({
+          prompt: retryPrompt,
+          allowPrimary: false,
+          allowLite: true,
+          budgetManager
+        });
+        if (retryRes.ok && /[\u3040-\u30ff\u4e00-\u9faf]/.test(retryRes.text)) {
+          const secondPass = postProcessAbstractJa(retryRes.text);
+          if (hasMissingProperNouns(abstract, secondPass).missing.length <= nounCheck.missing.length) {
+            return secondPass;
+          }
+        }
+      }
+      return firstPass;
     }
   }
   return postProcessAbstractJa(await translateAbstractFull(abstract));
@@ -1859,7 +1919,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
         if (cached.summaryModel) paper.summaryModel = cached.summaryModel;
         if (needRetranslateAbs) {
           const freshAbs = await translateAbstractWithLiteOrFallback(paper.abstract, sharedBudgetManager);
-          paper.abstractJa = selectBestAbstractJa(paper.abstract, cached.abstractJa, freshAbs);
+          paper.abstractJa = selectBestAbstractJa(paper.abstract, cached.abstractJa, freshAbs, { pmid: pmidStr });
           retranslatedAbstractCount++;
         } else {
           paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa, { preserveInlineSampleParens: true });
@@ -1890,7 +1950,7 @@ export async function summarizePapers(papers, existingJsonPath = 'public/papers.
 
     if (needRetranslateAbs) {
       const freshAbs = await translateAbstractWithLiteOrFallback(paper.abstract, sharedBudgetManager);
-      paper.abstractJa = selectBestAbstractJa(paper.abstract, cached?.abstractJa, freshAbs);
+      paper.abstractJa = selectBestAbstractJa(paper.abstract, cached?.abstractJa, freshAbs, { pmid: pmidStr });
       retranslatedAbstractCount++;
     } else {
       paper.abstractJa = cleanSummaryArtifacts(cached.abstractJa, { preserveInlineSampleParens: true });

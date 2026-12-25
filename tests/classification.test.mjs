@@ -6,7 +6,7 @@ import { classifyStudyDesignAndSampleSize, extractSampleSize, evaluateEpRelevanc
 import { normalizeDoi, buildDoiUrl, buildVancouverCitation, extractTrialAndGroupMetadata, groupPapersByTopic } from '../src/doiUtils.js';
 import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ensureSummaryEndingPeriod, isSummaryComplete, isTitleComplete, validateSummaryNumbersAgainstAbstract, isAbstractJaValid, shouldInvalidateAbstractJa, splitTextAtSentenceBoundaries, mapEnglishHeadingToJa, validateTranslationNumbers, hasMissingResultNumbers, P_DROP_RE, hasMissingProperNouns, restoreDroppedPSymbol, sanitizeTranslatedTitle, buildSummarizationBatchQueue, unifyPatientCountUnits, extractAllNumericTokens, postProcessAbstractJa, selectBestAbstractJa, generateWithModelPool, getLastSummarizeMeta, getSummaryGuardFailureReason, normalizeJapaneseNumbersForComparison, extractLargeNumbersFromText, findMissingOrSplitLargeNumbers } from '../src/summarizer.js';
 import { generateJsonReport } from '../src/jsonGenerator.js';
-import { PRIMARY_GEMINI_MODELS, LITE_GEMINI_MODELS, ALL_GEMINI_MODELS, getPacificQuotaDate, computeEffectiveBatchCap, GeminiBudgetManager } from '../src/geminiModelPool.js';
+import { PRIMARY_GEMINI_MODELS, LITE_GEMINI_MODELS, ALL_GEMINI_MODELS, DEPRECATED_UNAVAILABLE_MODEL_IDS, getPacificQuotaDate, computeEffectiveBatchCap, GeminiBudgetManager } from '../src/geminiModelPool.js';
 import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats, formatDataUpdateBadgeText } from '../src/paperDisplayUtils.js';
 import { YOUTUBE_CHANNEL_URL, getPaperYoutubeVideo } from '../src/youtubeVideos.js';
@@ -3382,7 +3382,7 @@ test('Phase 70: citation preservation on merge (42430079), idempotent summary cl
 
 test('Phase 71: Gemini free-tier model pools, Pacific midnight daily budget persistence, RPM/TPM pacing, pending bonus cap, space-separated large numbers & 42517218 continuous check, 万/億 normalization', async (t) => {
   await t.test('model pool routing: primary rotation -> 429 immediate failover -> lite pool -> 404 invalid exclusion', async () => {
-    assert.deepEqual(PRIMARY_GEMINI_MODELS.map(m => m.id), ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-2.5-flash']);
+    assert.deepEqual(PRIMARY_GEMINI_MODELS.map(m => m.id), ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.5-flash']);
     assert.deepEqual(LITE_GEMINI_MODELS.map(m => m.id), ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
 
     const bm = new GeminiBudgetManager({ persist: false });
@@ -3405,7 +3405,6 @@ test('Phase 71: Gemini free-tier model pools, Pacific midnight daily budget pers
     // Exhaust remaining primary models -> next call goes directly to lite pool without retrying exhausted/invalid primary models
     bm.markExhausted('gemini-3.7-flash', '429');
     bm.markExhausted('gemini-3.5-flash', '429');
-    bm.markExhausted('gemini-2.5-flash', '429');
     assert.equal(bm.isPoolExhausted('primary'), true);
     const tried2 = [];
     const res2 = await generateWithModelPool({
@@ -3677,10 +3676,10 @@ test('Phase 73: jsonGenerator abstractJa overwrite path guard (42541479 35,886),
 });
 
 test('Phase 74: 5-model primary pool order & limits, 43205526 badge N=773, 43201476 single-center retrospective design & over-classification guard', async (t) => {
-  await t.test('PRIMARY_GEMINI_MODELS has 5 models in exact order with RPD 20 / RPM 5 / TPM 250000', () => {
+  await t.test('PRIMARY_GEMINI_MODELS has valid callable models in exact order with RPD 20 / RPM 5 / TPM 250000', () => {
     assert.deepEqual(
       PRIMARY_GEMINI_MODELS.map(m => m.id),
-      ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-2.5-flash']
+      ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.5-flash']
     );
     for (const m of PRIMARY_GEMINI_MODELS) {
       assert.equal(m.tier, 'primary');
@@ -3786,5 +3785,55 @@ test('YouTube integration: channel link (@eppapers5min) & 解説動画あり！ 
     assert.ok(webAppSrc.includes('🎬 解説動画あり！'));
     assert.ok(webAppSrc.includes('🎬 解説動画を見る (YouTube) ↗'));
     assert.ok(webAppSrc.includes("currentFilterTab === 'video'"));
+  });
+});
+
+test('Phase 76: single-source proper-noun guard on abstractJa (retranslation & brand-new pending), gemini-2.5-flash 404 pre-exclusion', async (t) => {
+  await t.test('Retranslation dropping proper noun retains old abstractJa (42610248 DNMT3A/TET2)', () => {
+    const chip = getPaperOrFail('42610248');
+    const badRetrans = (chip.abstractJa || '').replace(/DNMT3A/g, '').replace(/TET2/g, '');
+    assert.equal(hasMissingProperNouns(chip.abstract, badRetrans).ok, false);
+    const chosen = selectBestAbstractJa(chip.abstract, chip.abstractJa, badRetrans, { pmid: '42610248' });
+    assert.ok(chosen.includes('DNMT3A'));
+    assert.ok(chosen.includes('TET2'));
+    assert.equal(hasMissingProperNouns(chip.abstract, chosen).ok, true);
+  });
+
+  await t.test('Brand-new paper dropping proper noun (43230159-style) is held back as pending ("") instead of polluting papers.json', () => {
+    const enAbs = 'BACKGROUND: Patients with atrial fibrillation and SGLT2 inhibitor use or SCN5A variants were followed for mortality and new-onset heart failure.';
+    const brokenNewJa = '【背景】心房細動患者における阻害薬使用および遺伝子変異と死亡率・新規心不全発症を追跡した。';
+    assert.equal(hasMissingProperNouns(enAbs, brokenNewJa).ok, false);
+    const chosen = selectBestAbstractJa(enAbs, '', brokenNewJa, { pmid: 'synthetic-new' });
+    assert.equal(chosen, '', 'Brand-new abstractJa missing proper nouns must return empty string (pending)');
+    assert.equal(hasMissingProperNouns(enAbs, chosen).ok, true, 'Empty pending abstractJa must not trigger Phase 19 failure');
+
+    // Also verified through generateJsonReport write path
+    const tmpOut = '/tmp/test_p76_proper_noun.json';
+    try { fs.unlinkSync(tmpOut); } catch {}
+    generateJsonReport([{
+      pmid: '99999991',
+      title: 'Test paper',
+      titleJa: 'テスト論文',
+      abstract: enAbs,
+      abstractJa: brokenNewJa,
+      summaryJa: '',
+      summaryStatus: 'pending'
+    }], tmpOut);
+    const saved = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
+    assert.equal(saved.papers[0].abstractJa, '', 'generateJsonReport must hold back brand-new abstractJa missing proper nouns');
+    try { fs.unlinkSync(tmpOut); } catch {}
+  });
+
+  await t.test('gemini-2.5-flash is pre-excluded from PRIMARY_GEMINI_MODELS and marked deprecated', () => {
+    assert.equal(PRIMARY_GEMINI_MODELS.some(m => m.id === 'gemini-2.5-flash'), false);
+    assert.equal(DEPRECATED_UNAVAILABLE_MODEL_IDS.has('gemini-2.5-flash'), true);
+  });
+
+  await t.test('42991385 intact (ok / primary / N=38) & YouTube 43192690 intact', () => {
+    const p4299 = getPaperOrFail('42991385');
+    assert.equal(p4299.summaryStatus, 'ok');
+    assert.equal(p4299.summaryQuality, 'primary');
+    assert.equal(p4299.sampleSize, 38);
+    assert.equal(getPaperYoutubeVideo(getPaperOrFail('43192690'))?.url, 'https://youtu.be/a-NvhKbt-bI');
   });
 });
