@@ -14,6 +14,14 @@ export const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@eppapers5min';
  * },
  */
 export const PAPER_YOUTUBE_VIDEOS = {
+  '43192690': {
+    url: 'https://youtu.be/a-NvhKbt-bI',
+    title: 'de novo左房リエントリー性心房粗動のLimited対Extended戦略 (Tang Qら, Heart Rhythm)'
+  },
+  '10.1016/j.hrthm.2026.12.003': {
+    url: 'https://youtu.be/a-NvhKbt-bI',
+    title: 'de novo左房リエントリー性心房粗動のLimited対Extended戦略 (Tang Qら, Heart Rhythm)'
+  }
 };
 
 function findDirectVideo(paper, videoMap) {

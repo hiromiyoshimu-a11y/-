@@ -3773,6 +3773,9 @@ test('YouTube integration: channel link (@eppapers5min) & 解説動画あり！ 
     assert.equal(getPaperYoutubeVideo({ pmid: '88888888', doi: 'https://doi.org/10.1016/J.HRTHM.2026.01.001' }, [], mockMap)?.url, 'https://www.youtube.com/watch?v=doi456');
     assert.equal(getPaperYoutubeVideo({ pmid: '77777777' }, [{ pmid: '43205526' }], mockMap)?.url, 'https://www.youtube.com/watch?v=abc123');
     assert.equal(getPaperYoutubeVideo({ pmid: '00000000' }, [], mockMap), null);
+    // Registered production paper PMID 43192690 (DOI 10.1016/j.hrthm.2026.12.003)
+    const p43192690 = getPaperOrFail('43192690');
+    assert.equal(getPaperYoutubeVideo(p43192690)?.url, 'https://youtu.be/a-NvhKbt-bI');
   });
 
   await t.test('index.html & webApp.js wire channel links, 解説動画あり！ badge, modal button, and video filter', () => {
