@@ -625,3 +625,32 @@ export function computeDatasetQualityStats(papers = [], latestSyncInfo = null) {
     hasSyncInfoDiff
   };
 }
+
+/**
+ * ヘッダーのデータ更新成功日バッジ文言を生成する。
+ * 定期Runが本番データを最後に更新した日付（latestSyncInfo.syncDate を優先、未設定時のみ updatedAt）を使用し、
+ * 最新論文の公開日とは混ぜない。
+ */
+export function formatDataUpdateBadgeText(data, now = new Date()) {
+  const rawDate = String(data?.latestSyncInfo?.syncDate || data?.updatedAt || '').trim();
+  const m = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    const updatedMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const refNow = now instanceof Date ? now : new Date(now);
+    const todayMs = Date.UTC(refNow.getFullYear(), refNow.getMonth(), refNow.getDate());
+    const diffDays = Math.max(0, Math.round((todayMs - updatedMs) / 86400000));
+    const freshnessLabel = diffDays === 0 ? '今日' : (diffDays === 1 ? '昨日' : `${diffDays}日前`);
+    return {
+      text: `📅 データ更新成功: ${m[1]}年${Number(m[2])}月${Number(m[3])}日（${freshnessLabel}）`,
+      syncDate: `${m[1]}-${m[2]}-${m[3]}`,
+      diffDays,
+      isStale: diffDays >= 7
+    };
+  }
+  return {
+    text: `📅 データ更新成功: ${rawDate || '不明'}`,
+    syncDate: rawDate,
+    diffDays: 0,
+    isStale: false
+  };
+}

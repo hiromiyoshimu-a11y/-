@@ -8,7 +8,7 @@ import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ens
 import { generateJsonReport } from '../src/jsonGenerator.js';
 import { PRIMARY_GEMINI_MODELS, LITE_GEMINI_MODELS, ALL_GEMINI_MODELS, getPacificQuotaDate, computeEffectiveBatchCap, GeminiBudgetManager } from '../src/geminiModelPool.js';
 import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats } from '../src/paperDisplayUtils.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats, formatDataUpdateBadgeText } from '../src/paperDisplayUtils.js';
 import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_IIS_HARD_PATH_LIMIT, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_CHUNK_DATA_LEN, KV_MAX_CHUNKS_LEGACY, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, getUrlPathLength, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
@@ -3719,6 +3719,37 @@ test('Phase 74: 5-model primary pool order & limits, 43205526 badge N=773, 43201
       []
     );
     assert.equal(retroOfProsp.designRank, 3);
+  });
+
+  await t.test('42991385 intact (ok / primary / N=38)', () => {
+    const p4299 = getPaperOrFail('42991385');
+    assert.equal(p4299.summaryStatus, 'ok');
+    assert.equal(p4299.summaryQuality, 'primary');
+    assert.equal(p4299.sampleSize, 38);
+  });
+});
+
+test('Phase 75: minimal データ更新成功 label aligned with latestSyncInfo.syncDate', async (t) => {
+  await t.test('formatDataUpdateBadgeText prioritizes latestSyncInfo.syncDate and uses データ更新成功', () => {
+    const info = formatDataUpdateBadgeText(
+      { updatedAt: '2026-12-17', latestSyncInfo: { syncDate: '2026-12-18' } },
+      new Date('2026-12-25T09:00:00+09:00')
+    );
+    assert.equal(info.syncDate, '2026-12-18');
+    assert.equal(info.text, '📅 データ更新成功: 2026年12月18日（7日前）');
+    assert.equal(info.isStale, true);
+    assert.equal(info.text.includes('最終成功'), false);
+
+    // Production papers.json syncDate alignment
+    const prodInfo = formatDataUpdateBadgeText(papersData, new Date('2026-12-25T09:00:00+09:00'));
+    assert.equal(prodInfo.syncDate, papersData.latestSyncInfo.syncDate);
+    assert.ok(prodInfo.text.startsWith('📅 データ更新成功:'));
+  });
+
+  await t.test('webApp.js uses formatDataUpdateBadgeText with zero 最終成功 remaining', () => {
+    const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+    assert.equal(webAppSrc.includes('最終成功'), false, 'webApp.js must not contain ambiguous 最終成功 label');
+    assert.ok(webAppSrc.includes('formatDataUpdateBadgeText(data)'), 'webApp.js must use formatDataUpdateBadgeText(data)');
   });
 
   await t.test('42991385 intact (ok / primary / N=38)', () => {
