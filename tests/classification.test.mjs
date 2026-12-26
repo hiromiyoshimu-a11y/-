@@ -3781,10 +3781,13 @@ test('YouTube integration: channel link (@eppapers5min) & 解説動画あり！ 
     const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     assert.ok(html.includes('https://www.youtube.com/@eppapers5min'));
     assert.ok(html.includes('<option value="video">🎬 解説動画あり</option>'));
+    assert.ok(html.includes('id="videoOnlyToggleBtn"'));
     const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
     assert.ok(webAppSrc.includes('🎬 解説動画あり！'));
     assert.ok(webAppSrc.includes('🎬 解説動画を見る (YouTube) ↗'));
     assert.ok(webAppSrc.includes("currentFilterTab === 'video'"));
+    assert.ok(webAppSrc.includes('videoOnlyToggleBtn'));
+    assert.ok(webAppSrc.includes('ep_paper_video_only'));
     assert.ok(webAppSrc.includes('fetchLatestYoutubeVideos'));
     assert.ok(webAppSrc.includes('ep_youtube_videos_cache'));
   });

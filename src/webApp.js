@@ -28,6 +28,7 @@ let currentDomainFilter = localStorage.getItem('ep_paper_domain_filter') || 'all
 let clinicalOnlyFilter = localStorage.getItem('ep_paper_clinical_only') === 'true';
 let hideCrossrefNoAbstract = localStorage.getItem('ep_paper_hide_crossref_no_abs') === 'true';
 let newOnlyFilter = localStorage.getItem('ep_paper_new_7d_only') === 'true';
+let videoOnlyFilter = localStorage.getItem('ep_paper_video_only') === 'true';
 let selectedJournals = null; // Set of selected journal keys. null = initial state (all selected)
 let currentDetailPaper = null;
 
@@ -916,6 +917,7 @@ async function fetchLatestYoutubeVideos(reRenderIfUpdated = true) {
             localStorage.setItem(YOUTUBE_VIDEO_CACHE_KEY, JSON.stringify(parsed));
           } catch {}
           if (reRenderIfUpdated && allPapers.length > 0) {
+            updateDomainChipCounts();
             renderPapers();
             if (currentDetailPaper && document.getElementById('detailModal')?.style.display === 'flex') {
               openDetail(String(currentDetailPaper.pmid));
@@ -1082,6 +1084,11 @@ function updateDomainChipCounts() {
       btn.textContent = `${labels[k]} (${counts[k] ?? 0})`;
     }
   });
+  const videoBtn = document.getElementById('videoOnlyToggleBtn');
+  if (videoBtn) {
+    const videoCount = base.filter(p => Boolean(getPaperYoutubeVideo(p))).length;
+    videoBtn.textContent = `🎬 動画解説あり (${videoCount})`;
+  }
   if (typeof window._syncDomainBarScrollFade === 'function') {
     window._syncDomainBarScrollFade();
   }
@@ -1836,6 +1843,21 @@ function setupEventListeners() {
         try { localStorage.setItem('ep_paper_hide_crossref_no_abs', hideCrossrefNoAbstract ? 'true' : 'false'); } catch (_) {}
         syncCrossrefBtn();
         updateDomainChipCounts();
+        renderPapers();
+      });
+    }
+
+    const videoBtn = document.getElementById('videoOnlyToggleBtn');
+    if (videoBtn) {
+      const syncVideoBtn = () => {
+        videoBtn.classList.toggle('active', videoOnlyFilter);
+        videoBtn.setAttribute('aria-pressed', videoOnlyFilter ? 'true' : 'false');
+      };
+      syncVideoBtn();
+      videoBtn.addEventListener('click', () => {
+        videoOnlyFilter = !videoOnlyFilter;
+        try { localStorage.setItem('ep_paper_video_only', videoOnlyFilter ? 'true' : 'false'); } catch (_) {}
+        syncVideoBtn();
         renderPapers();
       });
     }
@@ -2716,6 +2738,9 @@ function renderActiveFilterBar(searchText, periodVal, filteredCount, groupCount)
     const tabLabels = { new: '✨ 発行7日以内', rct: '🟢 RCT', meta: '📊 メタ解析', prospective: '🔵 前向き', case: '🔴 症例', video: '🎬 解説動画あり', bookmarks: '❤️ ブックマーク', read: '☑ 既読', show_all: '📋 全件' };
     chips.push({ key: 'tab', label: tabLabels[currentFilterTab] || currentFilterTab });
   }
+  if (videoOnlyFilter) {
+    chips.push({ key: 'video', label: '🎬 動画解説あり' });
+  }
   if (newOnlyFilter) {
     chips.push({ key: 'new7d', label: '✨ 発行7日以内' });
   }
@@ -2784,6 +2809,11 @@ window.clearSingleFilter = function(key) {
     const xb = document.getElementById('hideCrossrefNoAbsToggleBtn');
     if (xb) { xb.classList.remove('active'); xb.setAttribute('aria-pressed', 'false'); }
     updateDomainChipCounts();
+  } else if (key === 'video') {
+    videoOnlyFilter = false;
+    try { localStorage.setItem('ep_paper_video_only', 'false'); } catch (_) {}
+    const vb = document.getElementById('videoOnlyToggleBtn');
+    if (vb) { vb.classList.remove('active'); vb.setAttribute('aria-pressed', 'false'); }
   } else if (key === 'new7d') {
     newOnlyFilter = false;
     try { localStorage.setItem('ep_paper_new_7d_only', 'false'); } catch (_) {}
@@ -2794,7 +2824,7 @@ window.clearSingleFilter = function(key) {
 };
 
 window.clearAllFilters = function() {
-  ['search', 'tab', 'new7d', 'period', 'journals', 'domain', 'clinical', 'crossref'].forEach(k => window.clearSingleFilter(k));
+  ['search', 'tab', 'video', 'new7d', 'period', 'journals', 'domain', 'clinical', 'crossref'].forEach(k => window.clearSingleFilter(k));
 };
 
 function renderPapers() {
@@ -2876,8 +2906,8 @@ function renderPapers() {
     if (currentFilterTab === 'read') {
       // 「既読のみ」タブ：既読がついているものだけ表示
       if (!isRead) return false;
-    } else if (currentFilterTab === 'show_all' || currentFilterTab === 'video') {
-      // 「全件表示」「解説動画あり」タブ：既読・未読問わず対象を表示
+    } else if (currentFilterTab === 'show_all' || currentFilterTab === 'video' || videoOnlyFilter) {
+      // 「全件表示」「解説動画あり」：既読・未読問わず対象を表示
     } else {
       // デフォルト（未読のみ、新着、RCT、前向き、症例、ブックマーク等の通常タブ）：
       // 既読がついているものは表示から隠す！
@@ -2891,7 +2921,7 @@ function renderPapers() {
     const isNewGroup = matchesNewFilterForPaper(paper, allGroupsMap.get(pmidStr) || [], nowMs, 7);
     if ((currentFilterTab === 'new' || newOnlyFilter) && !isNewGroup) return false;
     if (['rct', 'meta', 'prospective', 'case'].includes(currentFilterTab) && !matchesDesignFilter(paper, currentFilterTab)) return false;
-    if (currentFilterTab === 'video' && !getPaperYoutubeVideo(paper, allGroupsMap.get(pmidStr) || [])) return false;
+    if ((currentFilterTab === 'video' || videoOnlyFilter) && !getPaperYoutubeVideo(paper, allGroupsMap.get(pmidStr) || [])) return false;
     if (currentFilterTab === 'bookmarks' && !isBookmarked) return false;
 
     // 分野・領域フィルター（EP/アブレーション 上室性・心室性 / デバイス / 基礎・その他）
