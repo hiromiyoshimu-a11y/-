@@ -9,7 +9,7 @@ import { generateJsonReport } from '../src/jsonGenerator.js';
 import { PRIMARY_GEMINI_MODELS, LITE_GEMINI_MODELS, ALL_GEMINI_MODELS, DEPRECATED_UNAVAILABLE_MODEL_IDS, getPacificQuotaDate, computeEffectiveBatchCap, GeminiBudgetManager } from '../src/geminiModelPool.js';
 import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
 import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats, formatDataUpdateBadgeText } from '../src/paperDisplayUtils.js';
-import { YOUTUBE_CHANNEL_URL, getPaperYoutubeVideo } from '../src/youtubeVideos.js';
+import { YOUTUBE_CHANNEL_URL, REMOTE_YOUTUBE_VIDEO_URLS, getPaperYoutubeVideo, mergeYoutubeVideoMaps, setRuntimeYoutubeVideos } from '../src/youtubeVideos.js';
 import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_IIS_HARD_PATH_LIMIT, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_CHUNK_DATA_LEN, KV_MAX_CHUNKS_LEGACY, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, getUrlPathLength, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
 
 const papersData = JSON.parse(fs.readFileSync(new URL('../public/papers.json', import.meta.url), 'utf8'));
@@ -3785,6 +3785,29 @@ test('YouTube integration: channel link (@eppapers5min) & 解説動画あり！ 
     assert.ok(webAppSrc.includes('🎬 解説動画あり！'));
     assert.ok(webAppSrc.includes('🎬 解説動画を見る (YouTube) ↗'));
     assert.ok(webAppSrc.includes("currentFilterTab === 'video'"));
+    assert.ok(webAppSrc.includes('fetchLatestYoutubeVideos'));
+    assert.ok(webAppSrc.includes('ep_youtube_videos_cache'));
+  });
+
+  await t.test('public/youtube_videos.json & runtime cloud merge enable OTA video updates without iOS resubmission', () => {
+    const jsonData = JSON.parse(fs.readFileSync(new URL('../public/youtube_videos.json', import.meta.url), 'utf8'));
+    assert.equal(jsonData.videos?.['43192690']?.url, 'https://youtu.be/a-NvhKbt-bI');
+    assert.equal(REMOTE_YOUTUBE_VIDEO_URLS.length >= 2, true);
+
+    const merged = mergeYoutubeVideoMaps(undefined, {
+      updatedAt: '2026-12-26',
+      videos: {
+        '43205526': { url: 'https://youtu.be/demo1234567', title: 'テスト解説動画' }
+      }
+    });
+    assert.equal(merged['43192690']?.url, 'https://youtu.be/a-NvhKbt-bI');
+    assert.equal(merged['43205526']?.url, 'https://youtu.be/demo1234567');
+
+    setRuntimeYoutubeVideos({ videos: { '43205526': { url: 'https://youtu.be/demo1234567', title: 'テスト解説動画' } } });
+    assert.equal(getPaperYoutubeVideo({ pmid: '43205526' })?.url, 'https://youtu.be/demo1234567');
+    assert.equal(getPaperYoutubeVideo({ pmid: '43192690' })?.url, 'https://youtu.be/a-NvhKbt-bI');
+    // Reset runtime map to bundled defaults after test
+    setRuntimeYoutubeVideos(null);
   });
 });
 

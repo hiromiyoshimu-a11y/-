@@ -7,7 +7,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
-import { YOUTUBE_CHANNEL_URL, getPaperYoutubeVideo } from './youtubeVideos.js';
+import { YOUTUBE_CHANNEL_URL, REMOTE_YOUTUBE_VIDEO_URLS, getPaperYoutubeVideo, setRuntimeYoutubeVideos } from './youtubeVideos.js';
 import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, normalizeMedicalTerms, computeDatasetQualityStats, formatDataUpdateBadgeText } from './paperDisplayUtils.js';
 import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_MAX_CHUNKS, isValidPaperDataset, isValidKvAppKey, decodeKvPathSafeValue, buildKvUpdateUrl, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from './syncCryptoUtils.js';
 
@@ -886,12 +886,57 @@ const REMOTE_DATA_URLS = [
   'https://hiromiyoshimu-a11y.github.io/-/papers.json'
 ];
 
+const YOUTUBE_VIDEO_CACHE_KEY = 'ep_youtube_videos_cache';
+
+// 起動時にキャッシュ済みクラウド動画マップがあれば即復元
+try {
+  const cachedYt = JSON.parse(localStorage.getItem(YOUTUBE_VIDEO_CACHE_KEY) || 'null');
+  if (cachedYt && typeof cachedYt === 'object') {
+    setRuntimeYoutubeVideos(cachedYt);
+  }
+} catch {}
+
+/**
+ * クラウド上の最新 youtube_videos.json を取得して実行時動画マップを更新する。
+ * iOSアプリ本体を再申請・再ビルドせず、GitHub push だけで「解説動画あり！」タグを自動反映する。
+ */
+async function fetchLatestYoutubeVideos(reRenderIfUpdated = true) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  for (const remoteUrl of REMOTE_YOUTUBE_VIDEO_URLS) {
+    try {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 3000);
+      const res = await fetch(`${remoteUrl}?_=${Date.now()}`, { signal: controller.signal, cache: 'no-store' });
+      clearTimeout(tid);
+      if (res.ok) {
+        const parsed = await res.json();
+        if (parsed && typeof parsed === 'object') {
+          setRuntimeYoutubeVideos(parsed);
+          try {
+            localStorage.setItem(YOUTUBE_VIDEO_CACHE_KEY, JSON.stringify(parsed));
+          } catch {}
+          if (reRenderIfUpdated && allPapers.length > 0) {
+            renderPapers();
+            if (currentDetailPaper && document.getElementById('detailModal')?.style.display === 'flex') {
+              openDetail(String(currentDetailPaper.pmid));
+            }
+          }
+          return true;
+        }
+      }
+    } catch {}
+  }
+  return false;
+}
+
 /**
  * 論文データの読み込み (Network-First with Short Timeout: オンライン時は最新クラウドデータを優先取得し
  * 同梱旧データの残像表示を防止。オフライン・タイムアウト時は同梱 papers.json へフォールバック)
  */
 async function loadPaperData() {
   const paperListEl = document.getElementById('paperList');
+  // 解説動画リストも並行でクラウド最新化（失敗時はキャッシュ・同梱フォールバックを維持）
+  fetchLatestYoutubeVideos(true);
 
   // 1. オンライン時は最新クラウド papers.json を優先取得（スケルトン維持のまま旧データ残像を防ぐ）
   let data = null;
@@ -1196,6 +1241,9 @@ window.syncWithCloud = async function(isManual = false) {
 
   if (syncIcon) syncIcon.style.transform = 'rotate(360deg)';
   if (syncText) syncText.textContent = '同期中...';
+
+  // 解説動画マップもクラウドから最新取得
+  fetchLatestYoutubeVideos(true);
 
   let latestData = null;
   for (const url of REMOTE_DATA_URLS) {

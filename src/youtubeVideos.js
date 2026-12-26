@@ -24,6 +24,49 @@ export const PAPER_YOUTUBE_VIDEOS = {
   }
 };
 
+export const REMOTE_YOUTUBE_VIDEO_URLS = [
+  'https://raw.githubusercontent.com/hiromiyoshimu-a11y/-/main/public/youtube_videos.json',
+  'https://hiromiyoshimu-a11y.github.io/-/youtube_videos.json'
+];
+
+let runtimeYoutubeVideos = { ...PAPER_YOUTUBE_VIDEOS };
+
+/**
+ * クラウド取得した youtube_videos.json（{ videos: {...} } または直下マップ形式）を
+ * 同梱ベースマップへ安全にマージして返す（無効エントリは除外）。
+ */
+export function mergeYoutubeVideoMaps(baseMap = PAPER_YOUTUBE_VIDEOS, remoteData = null) {
+  const merged = { ...(baseMap || {}) };
+  if (!remoteData || typeof remoteData !== 'object') return merged;
+  const rawMap = (remoteData.videos && typeof remoteData.videos === 'object' && !Array.isArray(remoteData.videos))
+    ? remoteData.videos
+    : remoteData;
+  for (const [rawKey, entry] of Object.entries(rawMap)) {
+    const key = String(rawKey || '').trim();
+    if (!key || key === 'updatedAt' || !entry || typeof entry !== 'object') continue;
+    const url = String(entry.url || '').trim();
+    if (!/^https?:\/\//i.test(url)) continue;
+    const normKey = key.startsWith('10.') ? normalizeDoi(key).toLowerCase() : key;
+    merged[normKey] = {
+      url,
+      title: String(entry.title || '').trim()
+    };
+  }
+  return merged;
+}
+
+/**
+ * 実行時の動画マップを更新する（アプリ再ビルド・Apple再申請なしで新規動画を追加反映するため）。
+ */
+export function setRuntimeYoutubeVideos(remoteData) {
+  runtimeYoutubeVideos = mergeYoutubeVideoMaps(PAPER_YOUTUBE_VIDEOS, remoteData);
+  return runtimeYoutubeVideos;
+}
+
+export function getActiveYoutubeVideos() {
+  return runtimeYoutubeVideos;
+}
+
 function findDirectVideo(paper, videoMap) {
   if (!paper || !videoMap) return null;
   const pmid = String(paper.pmid || '').trim();
@@ -43,12 +86,13 @@ function findDirectVideo(paper, videoMap) {
  * 論文（または同一グループの関連論文）に紐づく解説動画情報を返す。
  * 見つからない場合は null。
  */
-export function getPaperYoutubeVideo(paper, relatedPapers = [], videoMap = PAPER_YOUTUBE_VIDEOS) {
-  const direct = findDirectVideo(paper, videoMap);
+export function getPaperYoutubeVideo(paper, relatedPapers = [], videoMap = null) {
+  const activeMap = videoMap || runtimeYoutubeVideos;
+  const direct = findDirectVideo(paper, activeMap);
   if (direct && direct.url) return direct;
   if (Array.isArray(relatedPapers)) {
     for (const rel of relatedPapers) {
-      const hit = findDirectVideo(rel, videoMap);
+      const hit = findDirectVideo(rel, activeMap);
       if (hit && hit.url) return hit;
     }
   }
