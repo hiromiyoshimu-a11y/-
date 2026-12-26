@@ -3791,7 +3791,14 @@ test('YouTube integration: channel link (@eppapers5min) & 解説動画あり！ 
 
   await t.test('public/youtube_videos.json & runtime cloud merge enable OTA video updates without iOS resubmission', () => {
     const jsonData = JSON.parse(fs.readFileSync(new URL('../public/youtube_videos.json', import.meta.url), 'utf8'));
+    assert.equal(jsonData.videos?.['43183691']?.url, 'https://youtu.be/aE8g_dcubYA');
+    assert.equal(jsonData.videos?.['43186713']?.url, 'https://youtu.be/bo8Jkq6_fhg');
+    assert.equal(jsonData.videos?.['43196887']?.url, 'https://youtu.be/yy6RFC_a2YU');
     assert.equal(jsonData.videos?.['43192690']?.url, 'https://youtu.be/a-NvhKbt-bI');
+    assert.equal(getPaperYoutubeVideo(getPaperOrFail('43183691'))?.url, 'https://youtu.be/aE8g_dcubYA');
+    assert.equal(getPaperYoutubeVideo(getPaperOrFail('43186713'))?.url, 'https://youtu.be/bo8Jkq6_fhg');
+    assert.equal(getPaperYoutubeVideo(getPaperOrFail('43196887'))?.url, 'https://youtu.be/yy6RFC_a2YU');
+    assert.equal(getPaperYoutubeVideo(getPaperOrFail('43192690'))?.url, 'https://youtu.be/a-NvhKbt-bI');
     assert.equal(REMOTE_YOUTUBE_VIDEO_URLS.length >= 2, true);
 
     const merged = mergeYoutubeVideoMaps(undefined, {
