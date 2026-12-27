@@ -1,11 +1,27 @@
 {
-  "updatedAt": "2026-12-26",
+  "updatedAt": "2026-12-27",
   "videos": {
-    "43183691": {
-      "url": "https://youtu.be/aE8g_dcubYA",
-      "title": "CARTO「CSIスコア」で12か月AF再発を予測 (Goda Sら, JCE)"
+    "42217599": {
+      "url": "https://youtu.be/nUBYkXeu12Y",
+      "title": "Affera「V/sフィルター」で瘢痕内の伝導路を可視化！0.04で拾い0.06で絞る｜群馬県立心臓血管センター（Heart Rhythm）解説"
     },
-    "10.1111/jce.70594": {
+    "42320660": {
+      "url": "https://youtu.be/PT41E2Su5jQ",
+      "title": "Afferaで瘢痕関連心房粗動を8分解析・100%停止！PF/RF使い分け＆Redo別部位の衝撃（Heart Rhythm）"
+    },
+    "42669133": {
+      "url": "https://youtu.be/K1ss_VDjeKc",
+      "title": "持続性AFの「低電位領域焼灼」に決着！？ 個別化LVZ焼灼で12か月非再発率+30.3%（NNT 3.3）｜JAMA最新RCT「IDEAL-AF」を5分で解説"
+    },
+    "43132205": {
+      "url": "https://youtu.be/a6c8V3WouJ4",
+      "title": "「安全なPFA」の新たな盲点！？ 食道死0%の一方で死因1位は「不整脈死 32.4%」｜FDA MAUDE 422例解析「TiFFANY研究」を5分で解説"
+    },
+    "43183242": {
+      "url": "https://youtu.be/Lw9MHBmXDi0",
+      "title": "PFAでも「密着」が1年成績を変える！？ EnSite X コンタクトインデックス併用で再発リスク57%減＆手技時間短縮｜ハーバード281例を5分で解説"
+    },
+    "43183691": {
       "url": "https://youtu.be/aE8g_dcubYA",
       "title": "CARTO「CSIスコア」で12か月AF再発を予測 (Goda Sら, JCE)"
     },
@@ -13,25 +29,65 @@
       "url": "https://youtu.be/bo8Jkq6_fhg",
       "title": "Affera Sphere-9 先端メッシュ残存物の病理解析 (Gad MMら, Heart Rhythm)"
     },
-    "10.1016/j.hrthm.2026.12.015": {
-      "url": "https://youtu.be/bo8Jkq6_fhg",
-      "title": "Affera Sphere-9 先端メッシュ残存物の病理解析 (Gad MMら, Heart Rhythm)"
+    "43192690": {
+      "url": "https://youtu.be/a-NvhKbt-bI",
+      "title": "de novo左房リエントリー性心房粗動のLimited対Extended戦略 (Tang Qら, Heart Rhythm)"
     },
     "43196887": {
       "url": "https://youtu.be/yy6RFC_a2YU",
       "title": "Durable PVIでのRedo AFどう攻める？ (Crowley R / Kistler PMら, JACC EP)"
     },
+    "43235578": {
+      "url": "https://youtu.be/Q7G23t-Pdz0",
+      "title": "PulseSelect後の肺静脈再伝導はどこで起きる？ICEでLSPV 52%→8%＆大径PV対策｜さいたま赤十字病院（Europace）"
+    },
+    "10.1111/jce.70594": {
+      "url": "https://youtu.be/aE8g_dcubYA",
+      "title": "CARTO「CSIスコア」で12か月AF再発を予測 (Goda Sら, JCE)"
+    },
+    "10.1016/j.hrthm.2026.12.015": {
+      "url": "https://youtu.be/bo8Jkq6_fhg",
+      "title": "Affera Sphere-9 先端メッシュ残存物の病理解析 (Gad MMら, Heart Rhythm)"
+    },
     "10.1016/j.jacep.2026.09.029": {
       "url": "https://youtu.be/yy6RFC_a2YU",
       "title": "Durable PVIでのRedo AFどう攻める？ (Crowley R / Kistler PMら, JACC EP)"
     },
-    "43192690": {
-      "url": "https://youtu.be/a-NvhKbt-bI",
-      "title": "de novo左房リエントリー性心房粗動のLimited対Extended戦略 (Tang Qら, Heart Rhythm)"
-    },
     "10.1016/j.hrthm.2026.12.003": {
       "url": "https://youtu.be/a-NvhKbt-bI",
       "title": "de novo左房リエントリー性心房粗動のLimited対Extended戦略 (Tang Qら, Heart Rhythm)"
+    },
+    "10.1093/europace/euag367": {
+      "url": "https://youtu.be/Q7G23t-Pdz0",
+      "title": "PulseSelect後の肺静脈再伝導はどこで起きる？ICEでLSPV 52%→8%＆大径PV対策｜さいたま赤十字病院（Europace）"
+    },
+    "10.1016/j.hrthm.2026.06.015": {
+      "url": "https://youtu.be/PT41E2Su5jQ",
+      "title": "Afferaで瘢痕関連心房粗動を8分解析・100%停止！PF/RF使い分け＆Redo別部位の衝撃（Heart Rhythm）"
+    },
+    "10.1016/j.hrthm.2026.05.041": {
+      "url": "https://youtu.be/nUBYkXeu12Y",
+      "title": "Affera「V/sフィルター」で瘢痕内の伝導路を可視化！0.04で拾い0.06で絞る｜群馬県立心臓血管センター（Heart Rhythm）解説"
+    },
+    "10.1016/j.hrcr.2026.07.024": {
+      "url": "https://youtu.be/AgtnwrrGD-E",
+      "title": "Affera自動マップで「ブロック完成」でも油断禁物！？0.02mVの超低電位3症例｜桜橋渡辺未来医療病院（HRCR 2026）を5分で解説"
+    },
+    "10.1016/j.hrthm.2025.10.010": {
+      "url": "https://youtu.be/7afisWOByvI",
+      "title": "PFA終了78分後に回復室で心停止！？ 冠動脈から53mm離れたPulseSelectで起きた遅発性冠攣縮｜日本発重要報告（Heart Rhythm 2026）を解説"
+    },
+    "10.1016/j.hrthm.2026.11.047": {
+      "url": "https://youtu.be/a6c8V3WouJ4",
+      "title": "「安全なPFA」の新たな盲点！？ 食道死0%の一方で死因1位は「不整脈死 32.4%」｜FDA MAUDE 422例解析「TiFFANY研究」を5分で解説"
+    },
+    "10.1001/jama.2026.17274": {
+      "url": "https://youtu.be/K1ss_VDjeKc",
+      "title": "持続性AFの「低電位領域焼灼」に決着！？ 個別化LVZ焼灼で12か月非再発率+30.3%（NNT 3.3）｜JAMA最新RCT「IDEAL-AF」を5分で解説"
+    },
+    "10.1111/jce.70595": {
+      "url": "https://youtu.be/Lw9MHBmXDi0",
+      "title": "PFAでも「密着」が1年成績を変える！？ EnSite X コンタクトインデックス併用で再発リスク57%減＆手技時間短縮｜ハーバード281例を5分で解説"
     }
   }
 }
