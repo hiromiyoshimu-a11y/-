@@ -1,14 +1,14 @@
 {
-  "quotaDate": "2026-12-26",
+  "quotaDate": "2026-12-27",
   "models": {
     "gemini-3.8-flash": {
-      "used": 2,
+      "used": 10,
       "exhausted": true,
       "invalid": false,
       "reason": "429-quota-exhausted"
     },
     "gemini-3.6-flash": {
-      "used": 3,
+      "used": 15,
       "exhausted": true,
       "invalid": false,
       "reason": "429-quota-exhausted"
@@ -20,23 +20,23 @@
       "reason": "429-quota-exhausted"
     },
     "gemini-3.5-flash": {
-      "used": 0,
+      "used": 2,
       "exhausted": true,
       "invalid": false,
       "reason": "429-quota-exhausted"
     },
     "gemini-3.5-flash-lite": {
-      "used": 146,
-      "exhausted": false,
+      "used": 27,
+      "exhausted": true,
       "invalid": false,
-      "reason": ""
+      "reason": "429-quota-exhausted"
     },
     "gemini-3.1-flash-lite": {
-      "used": 4,
-      "exhausted": false,
+      "used": 57,
+      "exhausted": true,
       "invalid": false,
-      "reason": ""
+      "reason": "429-quota-exhausted"
     }
   },
-  "updatedAt": "2026-12-27T02:53:13.153Z"
+  "updatedAt": "2026-12-27T09:02:25.317Z"
 }
