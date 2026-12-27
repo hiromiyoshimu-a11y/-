@@ -25,16 +25,23 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json', op
       const prevData = JSON.parse(fs.readFileSync(outputPath, 'utf-8'));
       if (prevData && Array.isArray(prevData.papers)) {
         prevData.papers.forEach(p => {
-          existingPmids.add(String(p.pmid));
-          existingPaperMap.set(String(p.pmid), p);
+          const normPmid = String(p.pmid || '').trim();
+          if (normPmid) {
+            existingPmids.add(normPmid);
+            existingPaperMap.set(normPmid, p);
+          }
         });
       }
     } catch {}
   }
 
   let newCount = 0;
-  const processedPapers = papers.map(paper => {
-    const pmidStr = String(paper.pmid);
+  const seenOutputPmids = new Set();
+  const processedPapers = papers.reduce((acc, paper) => {
+    const pmidStr = String(paper.pmid || '').trim();
+    if (!pmidStr || seenOutputPmids.has(pmidStr)) return acc;
+    seenOutputPmids.add(pmidStr);
+    const trimmedDoi = typeof paper.doi === 'string' ? paper.doi.trim() : paper.doi;
     const isBrandNew = !existingPmids.has(pmidStr);
 
     let firstSeen = todayStr;
@@ -53,8 +60,10 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json', op
       || (prev?.authors && String(prev.authors).trim())
       || '';
 
-    return {
+    acc.push({
       ...paper,
+      pmid: pmidStr,
+      doi: trimmedDoi,
       allAuthors: ensuredAllAuthors,
       titleJa: paper.titleJa ? sanitizeTranslatedTitle(paper.titleJa) : paper.titleJa,
       summaryJa: paper.summaryJa ? cleanSummaryIdempotently(paper.summaryJa, paper.abstract) : paper.summaryJa,
@@ -67,8 +76,9 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json', op
         : paper.abstractJa,
       isNew,
       firstSeen
-    };
-  });
+    });
+    return acc;
+  }, []);
 
   const journalNewCounts = {};
   processedPapers.forEach(p => {

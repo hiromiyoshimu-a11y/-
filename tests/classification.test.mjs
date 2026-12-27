@@ -3353,9 +3353,21 @@ test('Phase 70: citation preservation on merge (42430079), idempotent summary cl
 
   await t.test('idempotent summary cleaning (42836743 vs space)', () => {
     const p4283 = getPaperOrFail('42836743');
+    // 1. Dedicated fixture verifies cleanSummaryIdempotently never collapses "36例 vs 35例"
+    const vsAbs = 'We analyzed 235 patients; early recurrence occurred in 71 patients (36 vs 35, P=0.89).';
+    const vsFixture = '【背景】胸腔鏡下心房細動アブレーションにおける神経節叢アブレーションの早期再発への影響を検討した。\n【方法】AFACT試験の事後解析を実施した。\n【結果】235例中71例に早期再発を認め、神経節叢アブレーション群と対照群は36例 vs 35例であった（P=0.89）。\n【結論】神経節叢アブレーションは早期再発率に影響しなかった。';
+    const recleanedFixture = cleanSummaryIdempotently(vsFixture, vsAbs);
+    assert.ok(recleanedFixture.includes('神経節叢アブレーション'));
+    assert.ok(recleanedFixture.includes('36例 vs 35例'));
+    assert.equal(isSummaryComplete(recleanedFixture, vsAbs), true);
+
+    // 2. Live 42836743 summaryJa stays idempotent, guard-compliant, and keeps 神経節叢アブレーション (robust across fallback->primary phrasing)
     const recleaned4283 = cleanSummaryIdempotently(p4283.summaryJa, p4283.abstract);
     assert.ok(recleaned4283.includes('神経節叢アブレーション'));
-    assert.ok(recleaned4283.includes('36例 vs 35例'));
+    if ((p4283.summaryJa || '').includes('36例 vs 35例')) {
+      assert.ok(recleaned4283.includes('36例 vs 35例'));
+    }
+    assert.equal(cleanSummaryIdempotently(recleaned4283, p4283.abstract), recleaned4283);
     assert.equal(isSummaryComplete(recleaned4283, p4283.abstract), true, 'Re-cleaned 42836743 summaryJa must stay guard-compliant');
   });
 
@@ -3868,5 +3880,41 @@ test('Phase 76: single-source proper-noun guard on abstractJa (retranslation & b
     assert.equal(p4299.summaryQuality, 'primary');
     assert.equal(p4299.sampleSize, 38);
     assert.equal(getPaperYoutubeVideo(getPaperOrFail('43192690'))?.url, 'https://youtu.be/a-NvhKbt-bI');
+  });
+});
+
+test('Phase 77: Run #171 gate fixes — mid-sentence 連続例を対象とし guard (43186714), 42836743 primary-upgrade resilience, PMID/DOI trim & dedup', async (t) => {
+  await t.test('isSummaryComplete rejects 連続例を対象とし even when not immediately after 【方法】 (43186714 regression)', () => {
+    const midSentence = '【背景】左心耳閉鎖術後の遺残血流と血栓塞栓リスクを検討した。\n【方法】左心耳閉鎖術を施行した連続例を対象とし、術後CTで遺残血流を評価した。\n【結果】385例中1年時遺残血流は血栓塞栓リスク増加と関連した（HR 2.1, P=0.039）。\n【結論】1年時遺残血流の評価が重要である。';
+    assert.equal(isSummaryComplete(midSentence), false, 'Mid-sentence 連続例を対象とし must be rejected by isSummaryComplete');
+    const valid = midSentence.replace('連続例を対象とし', '連続385例を対象とし');
+    assert.equal(isSummaryComplete(valid), true);
+  });
+
+  await t.test('generateJsonReport trims whitespace from PMID and DOI and deduplicates', () => {
+    const tmpOut = '/tmp/test_p77_pmid_trim.json';
+    try { fs.unlinkSync(tmpOut); } catch {}
+    generateJsonReport([
+      { pmid: ' 42836743 ', doi: ' 10.1111/jce.70517 ', title: 'Test A', titleJa: 'テストA', abstract: 'Short', abstractJa: '', summaryJa: '', summaryStatus: 'pending' },
+      { pmid: '42836743', doi: '10.1111/jce.70517', title: 'Test A dup', titleJa: 'テストA', abstract: 'Short', abstractJa: '', summaryJa: '', summaryStatus: 'pending' }
+    ], tmpOut);
+    const saved = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
+    assert.equal(saved.papers.length, 1);
+    assert.equal(saved.papers[0].pmid, '42836743');
+    assert.equal(saved.papers[0].doi, '10.1111/jce.70517');
+    try { fs.unlinkSync(tmpOut); } catch {}
+  });
+
+  await t.test('Dataset-wide zero whitespace-padded PMIDs/DOIs & 42991385 intact', () => {
+    for (const p of papersData.papers || []) {
+      assert.equal(String(p.pmid || ''), String(p.pmid || '').trim(), `Whitespace-padded PMID: ${JSON.stringify(p.pmid)}`);
+      if (p.doi) {
+        assert.equal(String(p.doi), String(p.doi).trim(), `Whitespace-padded DOI in ${p.pmid}`);
+      }
+    }
+    const p4299 = getPaperOrFail('42991385');
+    assert.equal(p4299.summaryStatus, 'ok');
+    assert.equal(p4299.summaryQuality, 'primary');
+    assert.equal(p4299.sampleSize, 38);
   });
 });
