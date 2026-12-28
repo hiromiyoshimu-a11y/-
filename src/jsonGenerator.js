@@ -98,7 +98,7 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json', op
   const fallbackQualityCount = processedPapers.filter(p => p.summaryStatus === 'ok' && p.summaryQuality === 'fallback').length;
   const abstractJaNumMismatchCount = processedPapers.filter(p => hasPaperAbstract(p) && !validateTranslationNumbers(p.abstract, p.abstractJa).ok).length;
 
-  let syncSummaryMessage = '';
+  let syncSummaryMessage = `新着論文 ${newCount}件 を収集しました（うち要約完了 ${newSummarizedCount}件）。`;
   if (newCount > 0 && sortedNewJournals.length > 0) {
     const topJournals = sortedNewJournals.slice(0, 3).map(([name, c]) => `${name} (${c}件)`).join('、');
     const etc = sortedNewJournals.length > 3 ? ` など${sortedNewJournals.length}誌` : '';

@@ -435,7 +435,11 @@ test('Phase 12: Contact Index N=10, Conduction N=1323, SVC abstractJa, noun-phra
   assert.equal(isSummaryComplete('【背景】対象を検討した。\n【方法】そして\n【結論】有効性を示した。'), false);
 
   assert.equal(hasPaperAbstract({ abstract: 'gov registration: NCT07014423.' }), false);
-  assert.match(String(papersData.latestSyncInfo?.message || ''), /新着論文 \d+件 を収集しました（うち要約完了 \d+件）/);
+  const syncMsg = String(papersData.latestSyncInfo?.message || '');
+  const syncMsgMatch = syncMsg.match(/新着論文 (\d+)件 を収集しました（うち要約完了 (\d+)件）/);
+  assert.ok(syncMsgMatch, `latestSyncInfo.message must match expected format, got: ${JSON.stringify(syncMsg)}`);
+  assert.equal(Number(syncMsgMatch[1]), Number(papersData.latestSyncInfo?.newCount ?? -1), 'message newCount must match latestSyncInfo.newCount');
+  assert.equal(Number(syncMsgMatch[2]), Number(papersData.latestSyncInfo?.newSummarizedCount ?? -1), 'message newSummarizedCount must match latestSyncInfo.newSummarizedCount');
 });
 
 test('Phase 13: MAP-PFA display label, DOI deep link after PMID assignment, JAMA headings, noun fragments, and glossary', () => {
@@ -3916,5 +3920,67 @@ test('Phase 77: Run #171 gate fixes — mid-sentence 連続例を対象とし gu
     assert.equal(p4299.summaryStatus, 'ok');
     assert.equal(p4299.summaryQuality, 'primary');
     assert.equal(p4299.sampleSize, 38);
+  });
+});
+
+test('Phase 78: latestSyncInfo.message is non-empty when newCount===0 and matches internal counts', async (t) => {
+  await t.test('generateJsonReport produces non-empty message matching Phase 12 regex when newCount===0', () => {
+    const tmpOut = '/tmp/test_p78_zero_new.json';
+    try { fs.unlinkSync(tmpOut); } catch {}
+    fs.writeFileSync(tmpOut, JSON.stringify({
+      updatedAt: '2026-12-01',
+      papers: [{
+        pmid: '42991385',
+        journalAbbr: 'Heart Rhythm',
+        title: 'Seed paper',
+        titleJa: 'シード論文',
+        abstract: 'Short',
+        abstractJa: '',
+        summaryJa: '',
+        summaryStatus: 'pending',
+        firstSeen: '2026-12-01'
+      }]
+    }), 'utf8');
+
+    generateJsonReport([{
+      pmid: '42991385',
+      journalAbbr: 'Heart Rhythm',
+      title: 'Seed paper',
+      titleJa: 'シード論文',
+      abstract: 'Short',
+      abstractJa: '',
+      summaryJa: '',
+      summaryStatus: 'pending'
+    }], tmpOut);
+
+    const saved = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
+    assert.equal(saved.latestSyncInfo.newCount, 0);
+    assert.equal(saved.latestSyncInfo.newSummarizedCount, 0);
+    assert.equal(saved.latestSyncInfo.message, '新着論文 0件 を収集しました（うち要約完了 0件）。');
+    const m = saved.latestSyncInfo.message.match(/新着論文 (\d+)件 を収集しました（うち要約完了 (\d+)件）/);
+    assert.ok(m);
+    assert.equal(Number(m[1]), saved.latestSyncInfo.newCount);
+    assert.equal(Number(m[2]), saved.latestSyncInfo.newSummarizedCount);
+    try { fs.unlinkSync(tmpOut); } catch {}
+  });
+
+  await t.test('generateJsonReport preserves journal-prefixed message format when newCount>0', () => {
+    const tmpOut = '/tmp/test_p78_one_new.json';
+    try { fs.unlinkSync(tmpOut); } catch {}
+    generateJsonReport([{
+      pmid: '99999998',
+      journalAbbr: 'Heart Rhythm',
+      title: 'Brand new paper',
+      titleJa: '新着論文テスト',
+      abstract: 'Short',
+      abstractJa: '',
+      summaryJa: '',
+      summaryStatus: 'pending'
+    }], tmpOut);
+    const saved = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
+    assert.equal(saved.latestSyncInfo.newCount, 1);
+    assert.equal(saved.latestSyncInfo.newSummarizedCount, 0);
+    assert.equal(saved.latestSyncInfo.message, 'Heart Rhythm (1件)から新着論文 1件 を収集しました（うち要約完了 0件）。');
+    try { fs.unlinkSync(tmpOut); } catch {}
   });
 });
