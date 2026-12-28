@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { hasPaperAbstract } from './nonArticleFilter.js';
+import { computeDatasetQualityStats } from './paperDisplayUtils.js';
 import { validateTranslationNumbers, cleanSummaryArtifacts, cleanSummaryIdempotently, sanitizeTranslatedTitle, postProcessAbstractJa, selectBestAbstractJa } from './summarizer.js';
 import path from 'path';
 
@@ -91,11 +92,13 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json', op
   const sortedNewJournals = Object.entries(journalNewCounts)
     .sort((a, b) => b[1] - a[1]);
 
-  const newSummarizedCount = processedPapers.filter(p => p.isNew && (p.summaryJa || '').trim().length > 0).length;
-  const summarizedCount = processedPapers.filter(p => (p.summaryJa || '').trim().length > 0).length;
-  const pendingWithAbstractCount = processedPapers.filter(p => hasPaperAbstract(p) && !(p.summaryJa || '').trim()).length;
-  const pendingNoAbstractCount = processedPapers.filter(p => !hasPaperAbstract(p) && !(p.summaryJa || '').trim()).length;
-  const fallbackQualityCount = processedPapers.filter(p => p.summaryStatus === 'ok' && p.summaryQuality === 'fallback').length;
+  const qualityStats = computeDatasetQualityStats(processedPapers);
+  const newSummarizedCount = processedPapers.filter(p => p.isNew && p.summaryStatus === 'ok' && (p.summaryJa || '').trim().length > 0).length;
+  const summarizedCount = qualityStats.ok;
+  const pendingWithAbstractCount = qualityStats.pendingWithAbstract;
+  const pendingNoAbstractCount = qualityStats.pendingNoAbstract;
+  const fallbackQualityCount = qualityStats.fallback;
+  const failedCount = qualityStats.failed;
   const abstractJaNumMismatchCount = processedPapers.filter(p => hasPaperAbstract(p) && !validateTranslationNumbers(p.abstract, p.abstractJa).ok).length;
 
   let syncSummaryMessage = `新着論文 ${newCount}件 を収集しました（うち要約完了 ${newSummarizedCount}件）。`;
@@ -117,6 +120,7 @@ export function generateJsonReport(papers, outputPath = 'public/papers.json', op
       pendingWithAbstractCount,
       pendingNoAbstractCount,
       fallbackQualityCount,
+      failedCount,
       abstractJaNumMismatchCount,
       excludedEditorialCount: Number(options?.excludedEditorialCount || 0),
       journalCounts: journalNewCounts,

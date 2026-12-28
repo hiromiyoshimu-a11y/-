@@ -8,7 +8,7 @@ import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ens
 import { generateJsonReport } from '../src/jsonGenerator.js';
 import { PRIMARY_GEMINI_MODELS, LITE_GEMINI_MODELS, ALL_GEMINI_MODELS, DEPRECATED_UNAVAILABLE_MODEL_IDS, getPacificQuotaDate, computeEffectiveBatchCap, GeminiBudgetManager } from '../src/geminiModelPool.js';
 import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, computeDatasetQualityStats, formatDataUpdateBadgeText } from '../src/paperDisplayUtils.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, isPendingWithAbstract, isPendingNoAbstract, computeDatasetQualityStats, formatDataUpdateBadgeText } from '../src/paperDisplayUtils.js';
 import { YOUTUBE_CHANNEL_URL, REMOTE_YOUTUBE_VIDEO_URLS, getPaperYoutubeVideo, extractYoutubeVideoId, getYoutubeThumbnailUrl, mergeYoutubeVideoMaps, setRuntimeYoutubeVideos } from '../src/youtubeVideos.js';
 import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_IIS_HARD_PATH_LIMIT, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_CHUNK_DATA_LEN, KV_MAX_CHUNKS_LEGACY, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, getUrlPathLength, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
 
@@ -3987,5 +3987,49 @@ test('Phase 78: latestSyncInfo.message is non-empty when newCount===0 and matche
     assert.equal(saved.latestSyncInfo.newSummarizedCount, 0);
     assert.equal(saved.latestSyncInfo.message, 'Heart Rhythm (1件)から新着論文 1件 を収集しました（うち要約完了 0件）。');
     try { fs.unlinkSync(tmpOut); } catch {}
+  });
+});
+
+test('Phase 79: unified pendingWithAbstract/pendingNoAbstract predicates exclude failed papers across jsonGenerator, quality stats, and tests', async (t) => {
+  await t.test('generateJsonReport metadata strictly matches array counts and computeDatasetQualityStats when failed papers exist', () => {
+    const tmpOut = '/tmp/test_p79_failed_counts.json';
+    try { fs.unlinkSync(tmpOut); } catch {}
+    const longAbs = 'BACKGROUND: This prospective cohort study evaluated pulsed field ablation outcomes in 200 consecutive patients with persistent atrial fibrillation.';
+    const fixturePapers = [
+      { pmid: '90000001', journalAbbr: 'Heart Rhythm', title: 'OK primary', titleJa: '要約済み1', abstract: longAbs, abstractJa: '抄録1', summaryJa: '【背景】検討した。\n【方法】200例を評価した。\n【結果】成功率は90%であった。\n【結論】有効であった。', summaryStatus: 'ok', summaryQuality: 'primary' },
+      { pmid: '90000002', journalAbbr: 'Heart Rhythm', title: 'OK fallback', titleJa: '要約済み2', abstract: longAbs, abstractJa: '抄録2', summaryJa: '【背景】検討した。\n【方法】200例を評価した。\n【結果】成功率は88%であった。\n【結論】有効であった。', summaryStatus: 'ok', summaryQuality: 'fallback' },
+      { pmid: '90000003', journalAbbr: 'Heart Rhythm', title: 'Pending with abs', titleJa: '未生成1', abstract: longAbs, abstractJa: '抄録3', summaryJa: '', summaryStatus: 'pending' },
+      { pmid: '90000004', journalAbbr: 'Heart Rhythm', title: 'Pending no abs', titleJa: '抄録なし1', abstract: '抄録準備中', abstractJa: '', summaryJa: '', summaryStatus: 'pending' },
+      { pmid: '90000005', journalAbbr: 'Heart Rhythm', title: 'Failed with abs', titleJa: '失敗1', abstract: longAbs, abstractJa: '抄録5', summaryJa: '', summaryStatus: 'failed' },
+      { pmid: '90000006', journalAbbr: 'Heart Rhythm', title: 'Failed no abs', titleJa: '失敗2', abstract: '抄録準備中', abstractJa: '', summaryJa: '', summaryStatus: 'failed' }
+    ];
+
+    generateJsonReport(fixturePapers, tmpOut);
+    const saved = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
+    const stats = computeDatasetQualityStats(saved.papers, saved.latestSyncInfo);
+    const arrayPendingWithAbs = saved.papers.filter(p => isPendingWithAbstract(p)).length;
+    const arrayPendingNoAbs = saved.papers.filter(p => isPendingNoAbstract(p)).length;
+
+    assert.equal(saved.latestSyncInfo.summarizedCount, 2);
+    assert.equal(saved.latestSyncInfo.fallbackQualityCount, 1);
+    assert.equal(saved.latestSyncInfo.pendingWithAbstractCount, 1);
+    assert.equal(saved.latestSyncInfo.pendingNoAbstractCount, 1);
+    assert.equal(saved.latestSyncInfo.failedCount, 2);
+
+    assert.equal(saved.latestSyncInfo.pendingWithAbstractCount, arrayPendingWithAbs);
+    assert.equal(saved.latestSyncInfo.pendingNoAbstractCount, arrayPendingNoAbs);
+    assert.equal(stats.ok, saved.latestSyncInfo.summarizedCount);
+    assert.equal(stats.pendingWithAbstract, saved.latestSyncInfo.pendingWithAbstractCount);
+    assert.equal(stats.pendingNoAbstract, saved.latestSyncInfo.pendingNoAbstractCount);
+    assert.equal(stats.fallback, saved.latestSyncInfo.fallbackQualityCount);
+    assert.equal(stats.failed, saved.latestSyncInfo.failedCount);
+    assert.equal(stats.ok + stats.pendingWithAbstract + stats.pendingNoAbstract + stats.failed, stats.total);
+    assert.equal(stats.hasSyncInfoDiff, false);
+    try { fs.unlinkSync(tmpOut); } catch {}
+  });
+
+  await t.test('Quality dashboard retains failed count visibility in webApp.js', () => {
+    const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
+    assert.ok(webAppSrc.includes('stats.failed.toLocaleString()'), 'Quality dashboard must keep displaying failed count');
   });
 });

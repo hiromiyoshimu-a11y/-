@@ -573,6 +573,29 @@ export function normalizeDisplayJotai(text) {
 }
 
 /**
+ * 論文が「再生成待ち（抄録あり・未要約・failed除外）」かを判定する単一ソース述語。
+ * jsonGenerator・品質統計ダッシュボード・回帰テストで共通利用する。
+ */
+export function isPendingWithAbstract(paper) {
+  if (!paper) return false;
+  const hasSum = Boolean(String(paper.summaryJa || '').trim());
+  if (paper.summaryStatus === 'ok' && hasSum) return false;
+  if (paper.summaryStatus === 'failed') return false;
+  return hasPaperAbstract(paper);
+}
+
+/**
+ * 論文が「抄録なし待ち（抄録なし・未要約・failed除外）」かを判定する単一ソース述語。
+ */
+export function isPendingNoAbstract(paper) {
+  if (!paper) return false;
+  const hasSum = Boolean(String(paper.summaryJa || '').trim());
+  if (paper.summaryStatus === 'ok' && hasSum) return false;
+  if (paper.summaryStatus === 'failed') return false;
+  return !hasPaperAbstract(paper);
+}
+
+/**
  * papers.json の配列実数から品質ダッシュボード用の統計値を算出する。
  * latestSyncInfo と食い違う場合は配列実数を正とする。
  */
@@ -593,9 +616,9 @@ export function computeDatasetQualityStats(papers = [], latestSyncInfo = null) {
       else primary++;
     } else if (p?.summaryStatus === 'failed') {
       failed++;
-    } else if (hasPaperAbstract(p)) {
+    } else if (isPendingWithAbstract(p)) {
       pendingWithAbstract++;
-    } else {
+    } else if (isPendingNoAbstract(p)) {
       pendingNoAbstract++;
     }
   }
@@ -609,7 +632,8 @@ export function computeDatasetQualityStats(papers = [], latestSyncInfo = null) {
       (typeof latestSyncInfo.summarizedCount === 'number' && latestSyncInfo.summarizedCount !== ok) ||
       (typeof latestSyncInfo.pendingWithAbstractCount === 'number' && latestSyncInfo.pendingWithAbstractCount !== pendingWithAbstract) ||
       (typeof latestSyncInfo.pendingNoAbstractCount === 'number' && latestSyncInfo.pendingNoAbstractCount !== pendingNoAbstract) ||
-      (typeof latestSyncInfo.fallbackQualityCount === 'number' && latestSyncInfo.fallbackQualityCount !== fallback)
+      (typeof latestSyncInfo.fallbackQualityCount === 'number' && latestSyncInfo.fallbackQualityCount !== fallback) ||
+      (typeof latestSyncInfo.failedCount === 'number' && latestSyncInfo.failedCount !== failed)
     )
   );
 
