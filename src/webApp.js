@@ -3252,7 +3252,7 @@ window.openDetail = function(pmid, options = {}) {
   const modalYtThumbUrl = modalYtVideo ? getYoutubeThumbnailUrl(modalYtVideo.url) : '';
   const modalYtCardHtml = modalYtVideo
     ? `<a class="youtube-modal-card" href="${escapeHtml(modalYtVideo.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(modalYtVideo.title || 'YouTubeで解説動画を見る')}">
-        ${modalYtThumbUrl ? `<div class="youtube-modal-thumb"><img src="${escapeHtml(modalYtThumbUrl)}" alt="" loading="lazy" onerror="this.closest('.youtube-modal-thumb')?.remove()"><span class="youtube-modal-play" aria-hidden="true">▶</span></div>` : ''}
+        ${modalYtThumbUrl ? `<div class="youtube-modal-thumb"><img src="${escapeHtml(modalYtThumbUrl)}" alt="" loading="lazy" onerror="this.closest('.youtube-modal-thumb')?.remove()"></div>` : ''}
         <div class="youtube-modal-info">
           <div class="youtube-modal-cta">🎬 解説動画を見る (YouTube) ↗</div>
           ${modalYtVideo.title ? `<div class="youtube-modal-title">${escapeHtml(modalYtVideo.title)}</div>` : ''}
