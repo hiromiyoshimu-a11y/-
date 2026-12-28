@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-28",
   "videos": {
     "42217599": {
       "url": "https://youtu.be/nUBYkXeu12Y",
@@ -36,6 +36,14 @@
     "43196887": {
       "url": "https://youtu.be/yy6RFC_a2YU",
       "title": "Durable PVIでのRedo AFどう攻める？ (Crowley R / Kistler PMら, JACC EP)"
+    },
+    "43229881": {
+      "url": "https://youtu.be/DwDK9bV6wJs",
+      "title": "AfferaとCARTO、同じ0.50mV一致はわずか4%！最多一致0.20mVと解釈の注意点｜大阪医療センター×関西労災病院（JoA）"
+    },
+    "43231254": {
+      "url": "https://youtu.be/ea0OsbUUjDU",
+      "title": "PFA後の冠動脈狭窄は進行するのか？CTI焼灼後19か月OCT追跡で進行ゼロ＆サイレントスパズムの教訓（Circ A&E 2027）"
     },
     "43234165": {
       "url": "https://youtu.be/UDu5LhrYj1k",
@@ -96,6 +104,14 @@
     "10.1016/j.hrthm.2026.12.026": {
       "url": "https://youtu.be/UDu5LhrYj1k",
       "title": "CRT・LBBAP直後の陰性T波は「吉兆」だった！Cardiac Memoryで心不全・死亡40%減｜Memory-CRT Study（Heart Rhythm）"
+    },
+    "10.1161/circep.126.015393": {
+      "url": "https://youtu.be/ea0OsbUUjDU",
+      "title": "PFA後の冠動脈狭窄は進行するのか？CTI焼灼後19か月OCT追跡で進行ゼロ＆サイレントスパズムの教訓（Circ A&E 2027）"
+    },
+    "10.1002/joa3.70554": {
+      "url": "https://youtu.be/DwDK9bV6wJs",
+      "title": "AfferaとCARTO、同じ0.50mV一致はわずか4%！最多一致0.20mVと解釈の注意点｜大阪医療センター×関西労災病院（JoA）"
     }
   }
 }
