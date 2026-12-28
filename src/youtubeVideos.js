@@ -107,6 +107,24 @@ function findDirectVideo(paper, videoMap) {
 }
 
 /**
+ * YouTube URL（youtu.be / watch?v= / shorts / embed）から11文字の動画IDを抽出する。
+ */
+export function extractYoutubeVideoId(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  const m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#&]*&)?v=|shorts\/|embed\/))([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : '';
+}
+
+/**
+ * YouTube URLから公式サムネイル画像URL（16:9 mqdefault.jpg）を生成する。
+ */
+export function getYoutubeThumbnailUrl(url) {
+  const id = extractYoutubeVideoId(url);
+  return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : '';
+}
+
+/**
  * 論文（または同一グループの関連論文）に紐づく解説動画情報を返す。
  * 見つからない場合は null。
  */

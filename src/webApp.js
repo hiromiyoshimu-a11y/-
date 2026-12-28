@@ -7,7 +7,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { JOURNAL_SCHEDULES } from './journalScheduleData.js';
 import { normalizeDoi, buildDoiUrl, extractTrialAndGroupMetadata, groupPapersByTopic } from './doiUtils.js';
 import { isNonArticleRecord, hasPaperAbstract } from './nonArticleFilter.js';
-import { YOUTUBE_CHANNEL_URL, REMOTE_YOUTUBE_VIDEO_URLS, getPaperYoutubeVideo, setRuntimeYoutubeVideos } from './youtubeVideos.js';
+import { YOUTUBE_CHANNEL_URL, REMOTE_YOUTUBE_VIDEO_URLS, getPaperYoutubeVideo, getYoutubeThumbnailUrl, setRuntimeYoutubeVideos } from './youtubeVideos.js';
 import { findPaperByUrlParam, normalizeAbstractHeadings, getEffectiveSummary, matchesPaperSearch, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, normalizeMedicalTerms, computeDatasetQualityStats, formatDataUpdateBadgeText } from './paperDisplayUtils.js';
 import { generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, encryptSyncPayload, decodeSyncPayload, normalizeItemMap, recordItemChange, extractActiveIds, mergeSyncStates, buildSyncPayload, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_MAX_CHUNKS, isValidPaperDataset, isValidKvAppKey, decodeKvPathSafeValue, buildKvUpdateUrl, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from './syncCryptoUtils.js';
 
@@ -3249,16 +3249,24 @@ window.openDetail = function(pmid, options = {}) {
     .replace(/\b(BACKGROUND AND AIMS|BACKGROUND AND OBJECTIVES|BACKGROUND & AIMS|BACKGROUND|OBJECTIVES?|AIMS?|METHODS AND RESULTS|METHODS & RESULTS|METHODS|RESULTS|CONCLUSIONS?):\n?/gi, '<span class="abs-header-badge" style="text-transform:uppercase;">$1</span>');
 
   const modalYtVideo = getPaperYoutubeVideo(paper, modalSiblings);
-  const modalYtBtnHtml = modalYtVideo
-    ? `<a class="action-btn youtube-btn" href="${escapeHtml(modalYtVideo.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(modalYtVideo.title || 'YouTubeで解説動画を見る')}">🎬 解説動画を見る (YouTube) ↗</a>`
+  const modalYtThumbUrl = modalYtVideo ? getYoutubeThumbnailUrl(modalYtVideo.url) : '';
+  const modalYtCardHtml = modalYtVideo
+    ? `<a class="youtube-modal-card" href="${escapeHtml(modalYtVideo.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(modalYtVideo.title || 'YouTubeで解説動画を見る')}">
+        ${modalYtThumbUrl ? `<div class="youtube-modal-thumb"><img src="${escapeHtml(modalYtThumbUrl)}" alt="" loading="lazy" onerror="this.closest('.youtube-modal-thumb')?.remove()"><span class="youtube-modal-play" aria-hidden="true">▶</span></div>` : ''}
+        <div class="youtube-modal-info">
+          <div class="youtube-modal-cta">🎬 解説動画を見る (YouTube) ↗</div>
+          ${modalYtVideo.title ? `<div class="youtube-modal-title">${escapeHtml(modalYtVideo.title)}</div>` : ''}
+        </div>
+      </a>`
     : '';
 
   modalBody.innerHTML = `
     <div class="detail-title-ja">${escapeHtml(normalizeMedicalTerms(paper.titleJa || paper.title))}</div>
     <div class="detail-title-en">(${escapeHtml(paper.title)})</div>
 
+    ${modalYtCardHtml}
+
     <div class="action-row" style="flex-wrap: wrap; gap: 8px;">
-      ${modalYtBtnHtml}
       <button class="action-btn ${isRead ? 'primary' : ''}" onclick="toggleRead('${paper.pmid}'); openDetail('${paper.pmid}');">
         ${isRead ? '☑ 既読マーク中 (タップで未読化)' : '☐ 既読マークを付ける'}
       </button>
