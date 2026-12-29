@@ -9,24 +9,24 @@
     },
     "gemini-3.6-flash": {
       "used": 3,
-      "exhausted": false,
+      "exhausted": true,
       "invalid": false,
-      "reason": ""
+      "reason": "429-quota-exhausted"
     },
     "gemini-3.7-flash": {
       "used": 5,
-      "exhausted": false,
+      "exhausted": true,
       "invalid": false,
-      "reason": ""
+      "reason": "429-quota-exhausted"
     },
     "gemini-3.5-flash": {
       "used": 0,
-      "exhausted": false,
+      "exhausted": true,
       "invalid": false,
-      "reason": ""
+      "reason": "429-quota-exhausted"
     },
     "gemini-3.5-flash-lite": {
-      "used": 13,
+      "used": 27,
       "exhausted": false,
       "invalid": false,
       "reason": ""
@@ -38,5 +38,5 @@
       "reason": ""
     }
   },
-  "updatedAt": "2026-12-29T08:34:22.507Z"
+  "updatedAt": "2026-12-29T11:30:05.261Z"
 }
