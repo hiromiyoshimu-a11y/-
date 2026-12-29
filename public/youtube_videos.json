@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28",
+  "updatedAt": "2026-12-29",
   "videos": {
     "42217599": {
       "url": "https://youtu.be/nUBYkXeu12Y",
@@ -12,6 +12,10 @@
     "42669133": {
       "url": "https://youtu.be/K1ss_VDjeKc",
       "title": "持続性AFの「低電位領域焼灼」に決着！？ 個別化LVZ焼灼で12か月非再発率+30.3%（NNT 3.3）｜JAMA最新RCT「IDEAL-AF」を5分で解説"
+    },
+    "43014628": {
+      "url": "https://youtu.be/7cwL1iBNIZk",
+      "title": "最新PFA 3機種を前向き直接比較！PulseSelect・Varipulse・Afferaの1年成績と手技プロファイルの違い"
     },
     "43132205": {
       "url": "https://youtu.be/a6c8V3WouJ4",
@@ -120,6 +124,14 @@
     "10.1161/circep.125.014483": {
       "url": "https://youtu.be/g9JqFR2LPow",
       "title": "心サルコイドーシス＋高度房室ブロックに全員ICDは必要？LGE陰性は10年3.0%＆FDG-PET陽性でも低リスク（Circ A&E）"
+    },
+    "10.1016/j.hrthm.2026.11.008": {
+      "url": "https://youtu.be/7cwL1iBNIZk",
+      "title": "最新PFA 3機種を前向き直接比較！PulseSelect・Varipulse・Afferaの1年成績と手技プロファイルの違い"
+    },
+    "10.1016/j.amjcard.2014.03.011": {
+      "url": "https://youtu.be/EUavZ6P9ujU",
+      "title": "【名著解説・山部AT】ATP感受性ATの正体は小さなリエントリー！オルソ＆アンチキャプチャーと入口焼灼"
     }
   }
 }
