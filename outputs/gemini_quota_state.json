@@ -26,17 +26,17 @@
       "reason": "429-quota-exhausted"
     },
     "gemini-3.5-flash-lite": {
-      "used": 35,
+      "used": 69,
       "exhausted": false,
       "invalid": false,
       "reason": ""
     },
     "gemini-3.1-flash-lite": {
-      "used": 4,
+      "used": 7,
       "exhausted": false,
       "invalid": false,
       "reason": ""
     }
   },
-  "updatedAt": "2026-12-28T12:04:22.934Z"
+  "updatedAt": "2026-12-29T04:12:46.922Z"
 }
