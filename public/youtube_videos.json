@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29",
+  "updatedAt": "2026-12-30",
   "videos": {
     "42217599": {
       "url": "https://youtu.be/nUBYkXeu12Y",
@@ -9,9 +9,17 @@
       "url": "https://youtu.be/PT41E2Su5jQ",
       "title": "Afferaで瘢痕関連心房粗動を8分解析・100%停止！PF/RF使い分け＆Redo別部位の衝撃（Heart Rhythm）"
     },
+    "42378433": {
+      "url": "https://youtu.be/ZAjb1HUCbsk",
+      "title": "VARIPULSE「リアルタイムTPIガイドPFA」初回PV隔離97.1%・合併症ゼロ！それでも残るRIPV下壁の盲点とは？"
+    },
     "42669133": {
       "url": "https://youtu.be/K1ss_VDjeKc",
       "title": "持続性AFの「低電位領域焼灼」に決着！？ 個別化LVZ焼灼で12か月非再発率+30.3%（NNT 3.3）｜JAMA最新RCT「IDEAL-AF」を5分で解説"
+    },
+    "42974782": {
+      "url": "https://youtu.be/jiIK4SS3AhA",
+      "title": "第2世代VARIPULSE「Seq2」欧州19施設225例！総手技46.6分・実質PVI 13.5分・脳卒中ゼロ"
     },
     "43014628": {
       "url": "https://youtu.be/7cwL1iBNIZk",
@@ -33,6 +41,10 @@
       "url": "https://youtu.be/bo8Jkq6_fhg",
       "title": "Affera Sphere-9 先端メッシュ残存物の病理解析 (Gad MMら, Heart Rhythm)"
     },
+    "43192688": {
+      "url": "https://youtu.be/qhpfH_Seb8Q",
+      "title": "PFAの溶血・バブル・コアグラの正体は「局所熱」!? 血液応答メカニズムを完全解明"
+    },
     "43192690": {
       "url": "https://youtu.be/a-NvhKbt-bI",
       "title": "de novo左房リエントリー性心房粗動のLimited対Extended戦略 (Tang Qら, Heart Rhythm)"
@@ -41,6 +53,14 @@
       "url": "https://youtu.be/yy6RFC_a2YU",
       "title": "Durable PVIでのRedo AFどう攻める？ (Crowley R / Kistler PMら, JACC EP)"
     },
+    "43205530": {
+      "url": "https://youtu.be/qlsRbxH95HA",
+      "title": "WATCHMAN近傍のPFAに潜む「隠れた過熱49.1℃」！ICE異常なしでもなぜ？"
+    },
+    "43209255": {
+      "url": "https://youtu.be/dolZ5RGi1tw",
+      "title": "VOLT（Balloon-in-Basket PFA）欧州786例の実臨床！PVIデュラビリティ83%と世界初の冠攣縮"
+    },
     "43229881": {
       "url": "https://youtu.be/DwDK9bV6wJs",
       "title": "AfferaとCARTO、同じ0.50mV一致はわずか4%！最多一致0.20mVと解釈の注意点｜大阪医療センター×関西労災病院（JoA）"
@@ -48,6 +68,10 @@
     "43231245": {
       "url": "https://youtu.be/g9JqFR2LPow",
       "title": "心サルコイドーシス＋高度房室ブロックに全員ICDは必要？LGE陰性は10年3.0%＆FDG-PET陽性でも低リスク（Circ A&E）"
+    },
+    "43231247": {
+      "url": "https://youtu.be/6RDGhWOiz8k",
+      "title": "自宅の単誘導AI心電図81万件検証！発作性AFを2.5年前から予測できる？"
     },
     "43231254": {
       "url": "https://youtu.be/ea0OsbUUjDU",
@@ -132,6 +156,38 @@
     "10.1016/j.amjcard.2014.03.011": {
       "url": "https://youtu.be/EUavZ6P9ujU",
       "title": "【名著解説・山部AT】ATP感受性ATの正体は小さなリエントリー！オルソ＆アンチキャプチャーと入口焼灼"
+    },
+    "10.1093/europace/euag297": {
+      "url": "https://youtu.be/jiIK4SS3AhA",
+      "title": "第2世代VARIPULSE「Seq2」欧州19施設225例！総手技46.6分・実質PVI 13.5分・脳卒中ゼロ"
+    },
+    "doi_10.1093_europace_euag372": {
+      "url": "https://youtu.be/2dRSvlnoT24",
+      "title": "TAVI前後ペア14日間パッチ心電図で判明！AF・高度AVブロックが急増する一方、SVT・NSVT減少は「見かけの現象」？"
+    },
+    "10.1093/europace/euag372": {
+      "url": "https://youtu.be/2dRSvlnoT24",
+      "title": "TAVI前後ペア14日間パッチ心電図で判明！AF・高度AVブロックが急増する一方、SVT・NSVT減少は「見かけの現象」？"
+    },
+    "10.1111/jce.70376": {
+      "url": "https://youtu.be/ZAjb1HUCbsk",
+      "title": "VARIPULSE「リアルタイムTPIガイドPFA」初回PV隔離97.1%・合併症ゼロ！それでも残るRIPV下壁の盲点とは？"
+    },
+    "10.1016/j.hrthm.2026.11.058": {
+      "url": "https://youtu.be/qhpfH_Seb8Q",
+      "title": "PFAの溶血・バブル・コアグラの正体は「局所熱」!? 血液応答メカニズムを完全解明"
+    },
+    "10.1016/j.hrthm.2026.12.019": {
+      "url": "https://youtu.be/qlsRbxH95HA",
+      "title": "WATCHMAN近傍のPFAに潜む「隠れた過熱49.1℃」！ICE異常なしでもなぜ？"
+    },
+    "10.1093/europace/euag363": {
+      "url": "https://youtu.be/dolZ5RGi1tw",
+      "title": "VOLT（Balloon-in-Basket PFA）欧州786例の実臨床！PVIデュラビリティ83%と世界初の冠攣縮"
+    },
+    "10.1161/circep.126.014868": {
+      "url": "https://youtu.be/6RDGhWOiz8k",
+      "title": "自宅の単誘導AI心電図81万件検証！発作性AFを2.5年前から予測できる？"
     }
   }
 }
