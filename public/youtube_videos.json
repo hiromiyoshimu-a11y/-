@@ -1,6 +1,10 @@
 {
   "updatedAt": "2026-12-30",
   "videos": {
+    "42024567": {
+      "url": "https://youtu.be/buozrsz0njs",
+      "title": "内視鏡で直視するPFAバルーン「OptiShot」3Mデュラビリティ99.4%・回転なし100%！VISION AF"
+    },
     "42217599": {
       "url": "https://youtu.be/nUBYkXeu12Y",
       "title": "Affera「V/sフィルター」で瘢痕内の伝導路を可視化！0.04で拾い0.06で絞る｜群馬県立心臓血管センター（Heart Rhythm）解説"
@@ -204,6 +208,10 @@
     "10.1111/jce.70604": {
       "url": "https://youtu.be/Gj_uPRy6Bmc",
       "title": "LBBAP（左脚領域ペーシング）でもCLSは効く！精神・握力ストレス応答と運動時間+81秒を証明"
+    },
+    "10.1016/j.jacep.2026.04.009": {
+      "url": "https://youtu.be/buozrsz0njs",
+      "title": "内視鏡で直視するPFAバルーン「OptiShot」3Mデュラビリティ99.4%・回転なし100%！VISION AF"
     }
   }
 }
