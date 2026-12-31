@@ -223,10 +223,49 @@ export function getSummaryDisplayLabel(paper) {
   return (paper?.summaryJa || '').trim() ? '要約済' : '要約未生成';
 }
 
+function parseSummarySourceDateMs(pubDate) {
+  if (!pubDate) return 0;
+  const parsed = Date.parse(String(pubDate).trim());
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/**
+ * 同一グループ内の兄弟論文から、group-fallback 用のコピー元論文を決定的な優先順位で選定する。
+ * - 自分自身・summaryJaが空・summaryStatus==='pending' の論文は除外
+ * - 優先順位: (1) primary品質 > fallback品質 → (2) 掲載日の新しい順 → (3) 症例数の大きい順 → (4) PMID降順
+ */
+export function selectBestGroupSummarySource(paper, groupSiblings = []) {
+  if (!Array.isArray(groupSiblings) || groupSiblings.length === 0) return null;
+  const selfPmid = String(paper?.pmid || '');
+  const candidates = groupSiblings.filter((s) => {
+    if (!s || String(s.pmid || '') === selfPmid) return false;
+    if (s.summaryStatus === 'pending') return false;
+    return Boolean(String(s.summaryJa || '').trim());
+  });
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => {
+    const aPrimary = a.summaryQuality === 'primary' ? 1 : 0;
+    const bPrimary = b.summaryQuality === 'primary' ? 1 : 0;
+    if (bPrimary !== aPrimary) return bPrimary - aPrimary;
+
+    const aDate = parseSummarySourceDateMs(a.pubDate);
+    const bDate = parseSummarySourceDateMs(b.pubDate);
+    if (bDate !== aDate) return bDate - aDate;
+
+    const aSize = Number(a.sampleSize) || 0;
+    const bSize = Number(b.sampleSize) || 0;
+    if (bSize !== aSize) return bSize - aSize;
+
+    return String(b.pmid || '').localeCompare(String(a.pmid || ''));
+  });
+  return candidates[0];
+}
+
 /**
  * カード・検索・RCTフィルタ・詳細モーダルの全表示経路で共通利用する要約解決ヘルパー
  * 自身のsummaryJaがある場合はそれを返し、自身は未生成でも同一集約グループに要約済み論文がある場合は
- * グループ代表要約として参照情報を返す。
+ * 決定的な優先順位で選んだグループ代表要約として参照情報を返す。
  */
 export function getEffectiveSummary(paper, groupSiblings = []) {
   if (!hasPaperAbstract(paper)) {
@@ -236,13 +275,9 @@ export function getEffectiveSummary(paper, groupSiblings = []) {
   if (own) {
     return { status: 'ok', text: own, sourcePaper: paper };
   }
-  if (Array.isArray(groupSiblings) && groupSiblings.length > 0) {
-    const summarized = groupSiblings.find(
-      (s) => s && String(s.pmid) !== String(paper?.pmid) && String(s.summaryJa || '').trim()
-    );
-    if (summarized) {
-      return { status: 'group-fallback', text: String(summarized.summaryJa).trim(), sourcePaper: summarized };
-    }
+  const summarized = selectBestGroupSummarySource(paper, groupSiblings);
+  if (summarized) {
+    return { status: 'group-fallback', text: String(summarized.summaryJa).trim(), sourcePaper: summarized };
   }
   return { status: 'pending', text: '', sourcePaper: null };
 }

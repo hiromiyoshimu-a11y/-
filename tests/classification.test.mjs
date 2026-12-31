@@ -8,7 +8,7 @@ import { summarizeAbstract, cleanSummaryArtifacts, cleanSummaryIdempotently, ens
 import { generateJsonReport } from '../src/jsonGenerator.js';
 import { PRIMARY_GEMINI_MODELS, LITE_GEMINI_MODELS, ALL_GEMINI_MODELS, DEPRECATED_UNAVAILABLE_MODEL_IDS, getPacificQuotaDate, computeEffectiveBatchCap, GeminiBudgetManager } from '../src/geminiModelPool.js';
 import { isNonArticleRecord, hasPaperAbstract, getEditorialExclusionReason, isEditorialForFutureExclusion } from '../src/nonArticleFilter.js';
-import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, isPendingWithAbstract, isPendingNoAbstract, computeDatasetQualityStats, formatDataUpdateBadgeText } from '../src/paperDisplayUtils.js';
+import { findPaperByUrlParam, getSummaryDisplayLabel, normalizeAbstractHeadings, matchesPaperSearch, getEffectiveSummary, selectBestGroupSummarySource, isSubgroupSampleBadge, isCrossrefNoAbstract, isNewPaperWithinDays, getGroupNewStatus, matchesNewFilterForPaper, getEvidenceLevelMeta, matchesDesignFilter, computeFilterBarScrollState, normalizeDisplayJotai, MEDICAL_TERM_FIXES, normalizeMedicalTerms, isPendingWithAbstract, isPendingNoAbstract, computeDatasetQualityStats, formatDataUpdateBadgeText } from '../src/paperDisplayUtils.js';
 import { YOUTUBE_CHANNEL_URL, REMOTE_YOUTUBE_VIDEO_URLS, getPaperYoutubeVideo, extractYoutubeVideoId, getYoutubeThumbnailUrl, mergeYoutubeVideoMaps, setRuntimeYoutubeVideos } from '../src/youtubeVideos.js';
 import { ENCRYPTED_PREFIX, ENCRYPTED_PREFIX_V1, ENCRYPTED_PREFIX_V2, NTFY_BASE_URLS, NTFY_PRIMARY_BASE_URL, NTFY_LEGACY_BASE_URLS, KV_MAX_URL_PATH_LEN, KV_IIS_HARD_PATH_LIMIT, KV_MAX_VALUE_LEN, KV_MAX_URL_PAYLOAD_LEN, KV_CHUNK_DATA_LEN, KV_MAX_CHUNKS_LEGACY, SYNC_CODE_ALPHABET, generateSyncCode, isValidSyncCode, deriveSyncChannelId, deriveSyncChannelIdV2, deriveSyncChannelIdV3, deriveSyncKeyV2, encryptSyncPayload, encryptSyncPayloadV1, decryptSyncPayload, decodeSyncPayload, utf8ToBase64Url, recordItemChange, mergeItemMaps, mergeSyncStates, extractActiveIds, pruneTombstones, buildRegeneratedSyncState, attemptRegenerateSyncCode, splitEncryptedPayloadForNtfy, reassembleNtfyChunks, isValidPaperDataset, isValidKvAppKey, encodeKvPathSafeValue, decodeKvPathSafeValue, buildKvUpdateUrl, getUrlPathLength, isKvUrlWithinLimit, validateKvValueForSend, splitEncryptedPayloadForKv, parseKvChunkMeta, reassembleKvChunks, classifySyncHttpError, isSyncDecryptionError, formatPullPushStatusMessage, formatAllChannelsFailedMessage, createDebouncedSerialRunner } from '../src/syncCryptoUtils.js';
 
@@ -901,10 +901,15 @@ test('Phase 23: 43183229 voltage threshold non-false-positive & P auto-restore, 
   const flatEff = getEffectiveSummary(p4264, flatSiblings);
   assert.ok(['ok', 'group-fallback'].includes(flatEff.status), `Expected ok or group-fallback, got ${flatEff.status}`);
   assert.ok(flatEff.text.length > 0);
-  // Pending状態の代表コピーで group-fallback 機構自体も厳密検証する
+  // Pending状態の代表コピーで group-fallback 機構自体も厳密検証する（特定PMID固定ではなく決定的優先順位で検証）
   const pendingCopyEff = getEffectiveSummary({ ...p4264, summaryJa: '', summaryStatus: 'pending' }, flatSiblings);
+  const expectedSource = selectBestGroupSummarySource(p4264, flatSiblings);
   assert.equal(pendingCopyEff.status, 'group-fallback');
-  assert.equal(pendingCopyEff.sourcePaper?.pmid, '42860016');
+  assert.ok(pendingCopyEff.sourcePaper, 'group-fallback must select a sourcePaper');
+  assert.notEqual(String(pendingCopyEff.sourcePaper.pmid), '42646743', 'sourcePaper must be another sibling in the group');
+  assert.ok(flatSiblings.some(s => String(s.pmid) === String(pendingCopyEff.sourcePaper.pmid)), 'sourcePaper must belong to the same group');
+  assert.notEqual(pendingCopyEff.sourcePaper.summaryStatus, 'pending', 'sourcePaper must not be pending');
+  assert.equal(String(pendingCopyEff.sourcePaper.pmid), String(expectedSource?.pmid), 'sourcePaper must follow deterministic priority');
   assert.ok(pendingCopyEff.text.length > 0);
 
   // 4. Language defect cleanup & dataset-wide 0 remaining
@@ -2693,7 +2698,14 @@ test('Phase 61+62: 41623097/42865637/42663341, APK job npm test gate, CapacitorH
   assert.ok((p4266.abstractJa || '').includes('達成された'));
   for (const p of papersData.papers || []) {
     const all = `${p.titleJa || ''}\n${p.summaryJa || ''}\n${p.abstractJa || ''}`;
-    assert.equal(/増殖したPFREV|非増殖PFREV|変換失敗|25\s*kg\/m²以上/.test(all), false, `Phase 61 defect remains in PMID ${p.pmid}`);
+    assert.equal(/増殖したPFREV|非増殖PFREV|変換失敗/.test(all), false, `Phase 61 defect remains in PMID ${p.pmid}`);
+    // 原著抄録に ">25" があり "≥25 / >=25" がない論文（42663341等）のみ「25 kg/m²以上」を誤訳として禁止し、原著 "≥25"（42754001等）は正当訳として許容
+    const enAbs = String(p.abstract || '');
+    const hasStrictGt25 = /(?:BMI\s*|>\s*)>\s*25(?:\.0)?\b|(?:>|greater than|over)\s*25(?:\.0)?\s*kg\/m[²2]/i.test(enAbs);
+    const hasGte25 = /(?:≥|>=|at least)\s*25(?:\.0)?\s*(?:kg\/m[²2])?/i.test(enAbs);
+    if (hasStrictGt25 && !hasGte25) {
+      assert.equal(/25\s*kg\/m²以上/.test(all), false, `Phase 61 BMI >25 mistranslated as 以上 in PMID ${p.pmid}`);
+    }
   }
 
   // 2. APK build job gated by npm test
@@ -4031,5 +4043,43 @@ test('Phase 79: unified pendingWithAbstract/pendingNoAbstract predicates exclude
   await t.test('Quality dashboard retains failed count visibility in webApp.js', () => {
     const webAppSrc = fs.readFileSync(new URL('../src/webApp.js', import.meta.url), 'utf8');
     assert.ok(webAppSrc.includes('stats.failed.toLocaleString()'), 'Quality dashboard must keep displaying failed count');
+  });
+});
+
+test('Phase 80: deterministic group-fallback source priority & context-aware BMI >25 vs ≥25 check', async (t) => {
+  await t.test('getEffectiveSummary skips pending siblings and picks deterministically (primary > fallback, newer pubDate, larger sampleSize)', () => {
+    const selfPaper = { pmid: '100', abstract: 'Long enough clinical study abstract evaluating ablation outcomes in 200 patients with AF.', summaryJa: '', summaryStatus: 'pending' };
+    const pendingSibling = { pmid: '101', pubDate: '2026-12-30', sampleSize: 9999, summaryQuality: 'primary', summaryStatus: 'pending', summaryJa: 'stale text' };
+    const olderPrimary = { pmid: '102', pubDate: '2026-06-01', sampleSize: 500, summaryQuality: 'primary', summaryStatus: 'ok', summaryJa: 'older primary summary' };
+    const newerFallback = { pmid: '103', pubDate: '2026-12-20', sampleSize: 800, summaryQuality: 'fallback', summaryStatus: 'ok', summaryJa: 'newer fallback summary' };
+    const newerPrimary = { pmid: '104', pubDate: '2026-11-15', sampleSize: 300, summaryQuality: 'primary', summaryStatus: 'ok', summaryJa: 'newer primary summary' };
+
+    // Order-independent: regardless of input array order, newerPrimary wins over olderPrimary and newerFallback, and pendingSibling is never picked
+    const eff1 = getEffectiveSummary(selfPaper, [pendingSibling, newerFallback, olderPrimary, newerPrimary]);
+    const eff2 = getEffectiveSummary(selfPaper, [newerPrimary, olderPrimary, newerFallback, pendingSibling]);
+    assert.equal(eff1.status, 'group-fallback');
+    assert.equal(eff1.sourcePaper?.pmid, '104');
+    assert.equal(eff2.sourcePaper?.pmid, '104');
+
+    // When only pending sibling exists, stays pending
+    const effPendingOnly = getEffectiveSummary(selfPaper, [pendingSibling]);
+    assert.equal(effPendingOnly.status, 'pending');
+    assert.equal(effPendingOnly.sourcePaper, null);
+  });
+
+  await t.test('BMI ≥25 kg/m2 (42754001-style) allows 25 kg/m²以上 while BMI >25 kg/m2 (42663341-style) forbids it', () => {
+    const checkBmiViolation = (enAbs, jaText) => {
+      const hasStrictGt25 = /(?:BMI\s*|>\s*)>\s*25(?:\.0)?\b|(?:>|greater than|over)\s*25(?:\.0)?\s*kg\/m[²2]/i.test(enAbs);
+      const hasGte25 = /(?:≥|>=|at least)\s*25(?:\.0)?\s*(?:kg\/m[²2])?/i.test(enAbs);
+      return hasStrictGt25 && !hasGte25 && /25\s*kg\/m²以上/.test(jaText);
+    };
+    assert.equal(checkBmiViolation('Patients with BMI ≥25 kg/m2 were enrolled.', 'BMI 25 kg/m²以上の患者を登録した。'), false);
+    assert.equal(checkBmiViolation('Patients with BMI >25 kg/m2 were enrolled.', 'BMI 25 kg/m²以上の患者を登録した。'), true);
+    assert.equal(checkBmiViolation('Patients with BMI >25 kg/m2 were enrolled.', 'BMI 25 kg/m²超の患者を登録した。'), false);
+
+    // 42663341 remains strictly protected
+    const p4266 = getPaperOrFail('42663341');
+    assert.equal(checkBmiViolation(p4266.abstract || '', `${p4266.summaryJa || ''}\n${p4266.abstractJa || ''}`), false);
+    assert.ok((p4266.abstractJa || '').includes('25 kg/m²超'));
   });
 });
