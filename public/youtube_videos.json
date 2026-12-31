@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30",
+  "updatedAt": "2026-12-31",
   "videos": {
     "42024567": {
       "url": "https://youtu.be/buozrsz0njs",
@@ -20,6 +20,10 @@
     "42669133": {
       "url": "https://youtu.be/K1ss_VDjeKc",
       "title": "持続性AFの「低電位領域焼灼」に決着！？ 個別化LVZ焼灼で12か月非再発率+30.3%（NNT 3.3）｜JAMA最新RCT「IDEAL-AF」を5分で解説"
+    },
+    "42848334": {
+      "url": "https://youtu.be/eN3wRjspLdI",
+      "title": "発作性AFへのLVA焼灼で長期の心不全入院が5倍!? 76%が洞調律中に発症｜VOLCANO-AF 7年追跡"
     },
     "42974782": {
       "url": "https://youtu.be/jiIK4SS3AhA",
@@ -92,6 +96,10 @@
     "43235578": {
       "url": "https://youtu.be/Q7G23t-Pdz0",
       "title": "PulseSelect後の肺静脈再伝導はどこで起きる？ICEでLSPV 52%→8%＆大径PV対策｜さいたま赤十字病院（Europace）"
+    },
+    "43251678": {
+      "url": "https://youtu.be/2dRSvlnoT24",
+      "title": "TAVI前後ペア14日間パッチ心電図で判明！AF・高度AVブロックが急増する一方、SVT・NSVT減少は「見かけの現象」？"
     },
     "10.1111/jce.70594": {
       "url": "https://youtu.be/aE8g_dcubYA",
@@ -212,6 +220,10 @@
     "10.1016/j.jacep.2026.04.009": {
       "url": "https://youtu.be/buozrsz0njs",
       "title": "内視鏡で直視するPFAバルーン「OptiShot」3Mデュラビリティ99.4%・回転なし100%！VISION AF"
+    },
+    "10.1016/j.jacep.2026.08.022": {
+      "url": "https://youtu.be/eN3wRjspLdI",
+      "title": "発作性AFへのLVA焼灼で長期の心不全入院が5倍!? 76%が洞調律中に発症｜VOLCANO-AF 7年追跡"
     }
   }
 }
