@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-31",
+  "updatedAt": "2027-01-01",
   "videos": {
     "42024567": {
       "url": "https://youtu.be/buozrsz0njs",
@@ -16,6 +16,10 @@
     "42378433": {
       "url": "https://youtu.be/ZAjb1HUCbsk",
       "title": "VARIPULSE「リアルタイムTPIガイドPFA」初回PV隔離97.1%・合併症ゼロ！それでも残るRIPV下壁の盲点とは？"
+    },
+    "42626775": {
+      "url": "https://youtu.be/t6nrNa7dxd4",
+      "title": "3大PFAの僧帽弁輪峡部（MI）焼灼は単独45%の壁！偽ブロック38%＆副交感神経90%残存でVOMエタノールは依然必須!?"
     },
     "42669133": {
       "url": "https://youtu.be/K1ss_VDjeKc",
@@ -232,6 +236,10 @@
     "10.1002/joa3.70539": {
       "url": "https://youtu.be/ElAGjU3FLfs",
       "title": "頻拍が停止しても評価できるSVT新鑑別法「EAc timing」！評価可能率100%・特異度100%｜日大×さいたま赤十字×山形大"
+    },
+    "10.1161/circep.126.015125": {
+      "url": "https://youtu.be/t6nrNa7dxd4",
+      "title": "3大PFAの僧帽弁輪峡部（MI）焼灼は単独45%の壁！偽ブロック38%＆副交感神経90%残存でVOMエタノールは依然必須!?"
     }
   }
 }
