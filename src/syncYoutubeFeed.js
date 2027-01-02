@@ -4,7 +4,122 @@ import { pathToFileURL } from 'url';
 import { normalizeDoi } from './doiUtils.js';
 
 export const YOUTUBE_CHANNEL_ID = 'UCw3F1xjSDqcsarWVRef-5wQ';
+export const YOUTUBE_UPLOADS_PLAYLIST_ID = YOUTUBE_CHANNEL_ID.replace(/^UC/, 'UU');
 export const YOUTUBE_RSS_URL = `https://www.youtube.com/feeds/videos.xml?channel_id=${YOUTUBE_CHANNEL_ID}`;
+export const YOUTUBE_PLAYLIST_RSS_URL = `https://www.youtube.com/feeds/videos.xml?playlist_id=${YOUTUBE_UPLOADS_PLAYLIST_ID}`;
+
+export const YOUTUBE_USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+export const DEFAULT_RETRY_DELAYS_MS = [30_000, 60_000, 120_000];
+
+const DEFAULT_FETCH_HEADERS = {
+  'User-Agent': YOUTUBE_USER_AGENT,
+  Accept: 'application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+  'Accept-Language': 'ja,en-US;q=0.9,en;q=0.8'
+};
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function isRetryableHttpStatus(status) {
+  return status === 429 || (status >= 500 && status <= 599);
+}
+
+/**
+ * 単一フィードURLをリトライ付きで取得する（HTTP 429 / 5xx またはネットワークエラー時に 30s → 60s → 120s で最大4回試行）。
+ */
+export async function fetchFeedWithRetry(url, options = {}) {
+  const {
+    label = 'RSS',
+    fetchFn = fetch,
+    sleepFn = defaultSleep,
+    retryDelaysMs = DEFAULT_RETRY_DELAYS_MS,
+    headers = DEFAULT_FETCH_HEADERS,
+    logFn = console.log
+  } = options;
+
+  const maxAttempts = retryDelaysMs.length + 1;
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetchFn(url, { headers });
+      logFn(`[YouTube Sync] [${label}] attempt ${attempt}/${maxAttempts}: HTTP ${res.status} (${url})`);
+
+      if (res.ok) {
+        return await res.text();
+      }
+
+      lastError = new Error(`YouTube RSS fetch failed (${label}): HTTP ${res.status}`);
+      if (!isRetryableHttpStatus(res.status) || attempt === maxAttempts) {
+        throw lastError;
+      }
+    } catch (err) {
+      if (err === lastError) {
+        throw err;
+      }
+      lastError = err instanceof Error ? err : new Error(String(err));
+      logFn(`[YouTube Sync] [${label}] attempt ${attempt}/${maxAttempts}: network error (${lastError.message})`);
+      if (attempt === maxAttempts) {
+        throw lastError;
+      }
+    }
+
+    const delayMs = retryDelaysMs[attempt - 1];
+    logFn(`[YouTube Sync] [${label}] ${Math.round(delayMs / 1000)}秒後に再試行します...`);
+    await sleepFn(delayMs);
+  }
+
+  throw lastError || new Error(`YouTube RSS fetch failed (${label})`);
+}
+
+/**
+ * channel_id フィードをリトライ付きで試し、全試行失敗時は playlist_id（UC→UU）代替フィードへフォールバックする。
+ */
+export async function fetchYoutubeRssWithFallback(options = {}) {
+  const {
+    channelUrl = YOUTUBE_RSS_URL,
+    playlistUrl = YOUTUBE_PLAYLIST_RSS_URL,
+    fetchFn = fetch,
+    sleepFn = defaultSleep,
+    retryDelaysMs = DEFAULT_RETRY_DELAYS_MS,
+    headers = DEFAULT_FETCH_HEADERS,
+    logFn = console.log
+  } = options;
+
+  try {
+    const xml = await fetchFeedWithRetry(channelUrl, {
+      label: 'channel_id',
+      fetchFn,
+      sleepFn,
+      retryDelaysMs,
+      headers,
+      logFn
+    });
+    logFn(`[YouTube Sync] フィード取得成功: channel_id フィード (${channelUrl})`);
+    return { xml, source: 'channel_id', url: channelUrl };
+  } catch (channelErr) {
+    logFn(`[YouTube Sync] channel_id フィード全試行失敗 (${channelErr.message})。代替 playlist_id フィードへフォールバックします...`);
+    try {
+      const xml = await fetchFeedWithRetry(playlistUrl, {
+        label: 'playlist_id',
+        fetchFn,
+        sleepFn,
+        retryDelaysMs,
+        headers,
+        logFn
+      });
+      logFn(`[YouTube Sync] フィード取得成功: playlist_id 代替フィード (${playlistUrl})`);
+      return { xml, source: 'playlist_id', url: playlistUrl };
+    } catch (playlistErr) {
+      throw new Error(
+        `YouTube RSS fetch failed on both feeds (channel_id: ${channelErr.message}; playlist_id: ${playlistErr.message})`
+      );
+    }
+  }
+}
 
 function decodeXmlEntities(str) {
   return String(str || '')
@@ -13,6 +128,30 @@ function decodeXmlEntities(str) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'");
+}
+
+export function cleanYoutubeTitle(title) {
+  return String(title || '')
+    .replace(/\s*【[^】]*(?:5分で診る|EP\d+|Other\d+|SP\d+)[^】]*】\s*$/g, '')
+    .replace(/\s*#shorts\b.*$/i, '')
+    .trim();
+}
+
+export function extractYoutubeVideoId(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return '';
+  if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+  const patterns = [
+    /(?:youtu\.be\/)([A-Za-z0-9_-]{11})/,
+    /[?&]v=([A-Za-z0-9_-]{11})/,
+    /\/shorts\/([A-Za-z0-9_-]{11})/,
+    /\/embed\/([A-Za-z0-9_-]{11})/
+  ];
+  for (const re of patterns) {
+    const m = raw.match(re);
+    if (m) return m[1];
+  }
+  return '';
 }
 
 /**
@@ -85,10 +224,7 @@ export function mergeRssIntoYoutubeVideos(existingData, rssEntries, papers = [])
       continue;
     }
 
-    const cleanTitle = entry.title
-      .replace(/\s*【[^】]*(?:5分で診る|EP\d+)[^】]*】\s*$/g, '')
-      .replace(/\s*#shorts\b.*$/i, '')
-      .trim();
+    const cleanTitle = cleanYoutubeTitle(entry.title);
 
     for (const k of keys) {
       if (!entry.isShort) nonShortKeys.add(k);
@@ -111,6 +247,106 @@ export function mergeRssIntoYoutubeVideos(existingData, rssEntries, papers = [])
   };
 }
 
+/**
+ * RSS障害時の手動登録フォールバック：1件の動画を指定DOI/PMIDで youtube_videos.json 形式にマージする。
+ * - 既に同じ video_id（url）が登録済みの場合は重複追加しない。
+ * - 既存キーは一切破壊しない。
+ */
+export function mergeManualVideoIntoYoutubeVideos(existingData, manualInput, papers = []) {
+  const existingVideos = (existingData && typeof existingData.videos === 'object' && existingData.videos)
+    ? { ...existingData.videos }
+    : {};
+
+  const videoId = extractYoutubeVideoId(manualInput?.videoId);
+  if (!videoId) {
+    throw new Error(`Invalid video_id: "${manualInput?.videoId || ''}"`);
+  }
+
+  const rawKey = String(manualInput?.doiOrPmid || '').trim();
+  if (!rawKey) {
+    throw new Error('Manual registration requires doi_or_pmid');
+  }
+
+  const url = `https://youtu.be/${videoId}`;
+  const alreadyRegistered = Object.values(existingVideos).some((v) => v && v.url === url);
+  if (alreadyRegistered) {
+    return {
+      data: {
+        updatedAt: existingData?.updatedAt || new Date().toISOString().split('T')[0],
+        videos: existingVideos
+      },
+      addedCount: 0,
+      skippedDuplicate: true,
+      keys: []
+    };
+  }
+
+  const pmidByDoi = new Map();
+  const doiByPmid = new Map();
+  const paperByKey = new Map();
+  for (const p of papers) {
+    const d = normalizeDoi(p?.doi).toLowerCase();
+    const pm = String(p?.pmid || '').trim();
+    if (d && pm) {
+      pmidByDoi.set(d, pm);
+      doiByPmid.set(pm, d);
+    }
+    if (d) paperByKey.set(d, p);
+    if (pm) paperByKey.set(pm, p);
+  }
+
+  let doi = '';
+  let pmid = '';
+  if (/^\d{7,9}$/.test(rawKey)) {
+    pmid = rawKey;
+    doi = doiByPmid.get(pmid) || '';
+  } else {
+    doi = normalizeDoi(rawKey).toLowerCase();
+    pmid = pmidByDoi.get(doi) || '';
+  }
+
+  const keys = [pmid, doi].filter(Boolean);
+  if (keys.length === 0) {
+    throw new Error(`Could not resolve valid DOI or PMID from: "${rawKey}"`);
+  }
+
+  const matchedPaper = paperByKey.get(pmid) || paperByKey.get(doi) || null;
+  const fallbackTitle = matchedPaper?.titleJa || matchedPaper?.title || videoId;
+  const resolvedTitle = cleanYoutubeTitle(manualInput?.title) || fallbackTitle;
+
+  let addedCount = 0;
+  for (const k of keys) {
+    if (!existingVideos[k]) addedCount++;
+    existingVideos[k] = {
+      url,
+      title: resolvedTitle
+    };
+  }
+
+  return {
+    data: {
+      updatedAt: new Date().toISOString().split('T')[0],
+      videos: existingVideos
+    },
+    addedCount,
+    skippedDuplicate: false,
+    keys
+  };
+}
+
+export async function fetchYoutubeVideoTitle(videoId, options = {}) {
+  const { fetchFn = fetch, headers = DEFAULT_FETCH_HEADERS } = options;
+  const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`;
+  try {
+    const res = await fetchFn(oembedUrl, { headers });
+    if (!res.ok) return '';
+    const json = await res.json();
+    return String(json?.title || '').trim();
+  } catch {
+    return '';
+  }
+}
+
 async function main() {
   const ytJsonPath = 'public/youtube_videos.json';
   const papersJsonPath = 'public/papers.json';
@@ -123,24 +359,45 @@ async function main() {
     ? JSON.parse(fs.readFileSync(papersJsonPath, 'utf-8'))
     : { papers: [] };
 
-  const res = await fetch(YOUTUBE_RSS_URL, { headers: { 'User-Agent': 'EP-PFA-Papers-Sync/1.0' } });
-  if (!res.ok) {
-    throw new Error(`YouTube RSS fetch failed: HTTP ${res.status}`);
+  const manualVideoId = String(process.env.MANUAL_VIDEO_ID || '').trim();
+  const manualDoiOrPmid = String(process.env.MANUAL_DOI_OR_PMID || '').trim();
+  const manualTitleInput = String(process.env.MANUAL_VIDEO_TITLE || '').trim();
+
+  if (manualVideoId) {
+    console.log(`[YouTube Sync] 手動登録モード: video_id=${manualVideoId}, doi_or_pmid=${manualDoiOrPmid}`);
+    const extractedId = extractYoutubeVideoId(manualVideoId);
+    const resolvedTitle = manualTitleInput || (extractedId ? await fetchYoutubeVideoTitle(extractedId) : '');
+    const { data: nextData, addedCount, skippedDuplicate, keys } = mergeManualVideoIntoYoutubeVideos(
+      existingData,
+      { videoId: manualVideoId, doiOrPmid: manualDoiOrPmid, title: resolvedTitle },
+      papersData.papers || []
+    );
+
+    if (skippedDuplicate) {
+      console.log(`[YouTube Sync] 変更なし（video_id=${extractedId} はすでに登録済みのため重複追加をスキップ・登録キー計 ${Object.keys(nextData.videos).length}件）`);
+      return;
+    }
+
+    fs.writeFileSync(ytJsonPath, JSON.stringify(nextData, null, 2) + '\n', 'utf-8');
+    const uniqueUrls = new Set(Object.values(nextData.videos).map(v => v.url));
+    console.log(`[YouTube Sync] ✅ 手動登録完了: keys=[${keys.join(', ')}] → 登録動画 ${uniqueUrls.size}本（キー計 ${Object.keys(nextData.videos).length}件、新規追加キー ${addedCount}件）`);
+    return;
   }
-  const xml = await res.text();
+
+  const { xml, source } = await fetchYoutubeRssWithFallback();
   const entries = parseYoutubeRssEntries(xml);
   const { data: nextData, addedCount } = mergeRssIntoYoutubeVideos(existingData, entries, papersData.papers || []);
 
   const prevVideosStr = JSON.stringify(existingData.videos || {});
   const nextVideosStr = JSON.stringify(nextData.videos || {});
   if (prevVideosStr === nextVideosStr) {
-    console.log(`[YouTube Sync] 変更なし（RSS ${entries.length}件確認・登録キー計 ${Object.keys(nextData.videos).length}件）`);
+    console.log(`[YouTube Sync] 変更なし（取得元: ${source} / RSS ${entries.length}件確認・登録キー計 ${Object.keys(nextData.videos).length}件）`);
     return;
   }
 
   fs.writeFileSync(ytJsonPath, JSON.stringify(nextData, null, 2) + '\n', 'utf-8');
   const uniqueUrls = new Set(Object.values(nextData.videos).map(v => v.url));
-  console.log(`[YouTube Sync] ✅ 更新完了: RSS ${entries.length}件 → 登録動画 ${uniqueUrls.size}本（キー計 ${Object.keys(nextData.videos).length}件、新規追加キー ${addedCount}件）`);
+  console.log(`[YouTube Sync] ✅ 更新完了（取得元: ${source}）: RSS ${entries.length}件 → 登録動画 ${uniqueUrls.size}本（キー計 ${Object.keys(nextData.videos).length}件、新規追加キー ${addedCount}件）`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

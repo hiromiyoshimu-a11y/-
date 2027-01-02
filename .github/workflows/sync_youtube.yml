@@ -8,6 +8,22 @@ on:
     - cron: '10 10 * * *'
     - cron: '10 15 * * *'
   workflow_dispatch:
+    inputs:
+      video_id:
+        description: '手動登録する YouTube 動画ID または URL（空欄なら通常のRSS同期を実行）'
+        required: false
+        default: ''
+        type: string
+      doi_or_pmid:
+        description: '手動登録時に紐づける DOI または PMID（例: 10.1002/joa3.70567）'
+        required: false
+        default: ''
+        type: string
+      title:
+        description: '手動登録時の動画タイトル（任意・空欄時はoEmbed/papers.jsonから自動補完）'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -15,7 +31,7 @@ permissions:
 jobs:
   sync-youtube:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,7 +41,11 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Fetch @eppapers5min RSS and update public/youtube_videos.json
+      - name: Fetch @eppapers5min RSS (or manual registration) and update public/youtube_videos.json
+        env:
+          MANUAL_VIDEO_ID: ${{ inputs.video_id }}
+          MANUAL_DOI_OR_PMID: ${{ inputs.doi_or_pmid }}
+          MANUAL_VIDEO_TITLE: ${{ inputs.title }}
         run: node src/syncYoutubeFeed.js
 
       - name: Commit and push if updated
