@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01",
+  "updatedAt": "2027-01-02",
   "videos": {
     "42024567": {
       "url": "https://youtu.be/buozrsz0njs",
@@ -112,6 +112,10 @@
     "43258947": {
       "url": "https://youtu.be/yIZrzKsrP_E",
       "title": "伝説のVT回路図「Stevensonモデル」誕生の舞台裏！2誌リジェクト→BASIC自作でPPI誕生→パワポ光沢紙3部郵送"
+    },
+    "43260814": {
+      "url": "https://youtu.be/DXW0CX2i8c0",
+      "title": "徐脈で閾値が急上昇！？Micra植込み後の「マイクロディスロッジメント」を見抜く鍵｜Phase 4ブロックとの鑑別"
     },
     "10.1111/jce.70594": {
       "url": "https://youtu.be/aE8g_dcubYA",
@@ -252,6 +256,10 @@
     "10.1016/j.hrthm.2026.09.049": {
       "url": "https://youtu.be/yIZrzKsrP_E",
       "title": "伝説のVT回路図「Stevensonモデル」誕生の舞台裏！2誌リジェクト→BASIC自作でPPI誕生→パワポ光沢紙3部郵送"
+    },
+    "10.1002/joa3.70567": {
+      "url": "https://youtu.be/DXW0CX2i8c0",
+      "title": "徐脈で閾値が急上昇！？Micra植込み後の「マイクロディスロッジメント」を見抜く鍵｜Phase 4ブロックとの鑑別"
     }
   }
 }
